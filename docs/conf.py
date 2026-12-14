@@ -16,6 +16,8 @@ import os
 import sys
 # Add project root so autodoc can find the topo package
 sys.path.insert(0, os.path.abspath('..'))
+# Add docs/_ext so Sphinx can load the local extensions (srcline)
+sys.path.insert(0, os.path.abspath('_ext'))
 
 
 # -- Project information -----------------------------------------------------
@@ -92,6 +94,7 @@ extensions = [
     'sphinx.ext.napoleon',
     'sphinx.ext.githubpages',
     'myst_parser',          # parse Markdown (.md) sources, e.g. the tutorials
+    'srcline',              # local: the :srcline: role (docs/_ext/srcline.py)
 ]
 
 # Generate anchor slugs for Markdown headings up to level 3 so intra-page links
