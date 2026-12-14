@@ -47,11 +47,12 @@ def get_I(idx, qs, distance_pair):
     if idx == 0:
         for i in range(n_atoms):
             for j in range(n_atoms):
-                if i != j:
-                    I += form_factor_np[idx, i] * form_factor_np[idx, j]
+                I += form_factor_np[idx, i] * form_factor_np[idx, j]
     # Iq, otherwise
     else:
         for i in range(n_atoms):
+            # self term (i == j): sin(qr)/(qr) -> 1 as r -> 0, so it adds f_i(q)^2
+            I += form_factor_np[idx, i] * form_factor_np[idx, i]
             for j in range(n_atoms):
                 if i != j:
                     I += form_factor_np[idx, i] * form_factor_np[idx, j] * sin(qs[idx] * distance_pair[i, j]) / (
