@@ -137,6 +137,10 @@ OpenMM takes the union of a force’s interaction groups. If the same pair were
 admitted to both forces, OpenMM would add both potentials without raising an
 error.
 
+The code that sets these groups is shown in :doc:`nonbonded_flow`, together with
+the way the groups are replicated in multi-copy runs and kept inside the nascent
+chain during synthesis on the ribosome.
+
 .. _idr-ashbaugh-hatch:
 
 How IDR-involving pairs interact: the AH lambda form

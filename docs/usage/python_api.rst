@@ -221,6 +221,8 @@ trajectory afterwards (:doc:`../tutorials/A4_multicopy`):
 The copies are guaranteed non-interacting: bonded terms are duplicated per copy
 and each ``CustomNonbondedForce`` is restricted to intra-copy interaction groups,
 so the total energy is exactly ``n_copies ×`` the single-chain energy.
+The code that replicates the interaction groups of each force is shown in
+:doc:`nonbonded_flow`.
 
 
 Score native contacts (*Q*)

@@ -47,6 +47,7 @@ see :doc:`citation` for the full list with DOIs.
    :caption: The TOPO model
 
    usage/model_theory
+   usage/nonbonded_flow
 
 .. toctree::
    :maxdepth: 1

@@ -625,6 +625,8 @@ See the {doc}`API reference <../topo>` for the autodocumented `topo.csp.protocol
 - {doc}`synthesis_control`: the concise `csp.ini` control-options reference.
 - {doc}`../usage/model_theory`: the TOPO Gō-model force field in full (the RNC
   Hamiltonian CSP uses, restricted to the synthesized residues).
+- {doc}`nonbonded_flow`: which force evaluates each nascent–nascent and
+  nascent–ribosome pair, with the code that sets it.
 - {doc}`API reference <../topo>`: the shared low-level engine `topo.csp.core`
   (`run_length`, `RunParams`), `topo.csp.ribosome`, and `topo.csp.kinetics`.
 - Tutorial B.2 (`tutorials/B2_ribosome_synthesis/`): runnable, validated CSP examples on

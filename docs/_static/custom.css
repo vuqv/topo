@@ -158,3 +158,38 @@ details.changelog-entry[open] > summary {
 details.changelog-entry > summary .headerlink {
     font-size: 1rem;
 }
+
+/* Flowcharts written with nested ``container`` directives (usage/nonbonded_flow).
+   Tints are translucent so the boxes read on the light and the dark theme. */
+.flowchart { display: flex; flex-direction: column; align-items: stretch; margin: 1rem 0 1.6rem; }
+.flowchart .flow-node, .flowchart .flow-skip {
+    border: 1.5px solid var(--color-foreground-border, #9aa0a6); border-radius: 8px;
+    padding: 0.45rem 0.8rem; background: var(--color-background-secondary, #f6f7f8);
+    min-width: 0; overflow-wrap: anywhere;
+}
+.flowchart .flow-node > p, .flowchart .flow-skip > p { margin: 0.15rem 0; font-size: 0.9rem; line-height: 1.4; }
+.flowchart .flow-node > p:first-child { font-weight: 600; }
+.flowchart .flow-node > p:last-child:not(:first-child) { font-size: 0.82rem; }
+.flowchart .flow-go { border-color: #2b6cb0; background: rgba(43, 108, 176, 0.10); }
+.flowchart .flow-ah { border-color: #c2660a; background: rgba(217, 119, 6, 0.12); }
+.flowchart .flow-mc { border-color: #0f766e; background: rgba(15, 118, 110, 0.12); }
+.flowchart .flow-rb { border-color: #6b46c1; background: rgba(107, 70, 193, 0.12); }
+.flowchart .flow-q { border-style: dashed; border-width: 2px; }
+.flowchart .flow-skip { border-style: dotted; text-align: center; color: var(--color-foreground-secondary, #5a5c63); }
+.flowchart .flow-arrow { text-align: center; margin: 0.1rem 0; }
+.flowchart .flow-arrow > p { margin: 0; font-size: 1.2rem; line-height: 1.2; }
+.flowchart .flow-split { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(0, 2.4fr); gap: 0.8rem; margin-top: 0.4rem; align-items: start; }
+.flowchart .flow-split.flow-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.flowchart .flow-branch { display: flex; flex-direction: column; min-width: 0; }
+.flowchart .flow-label { align-self: center; margin-bottom: 0.3rem; }
+.flowchart .flow-label > p { margin: 0; font-size: 0.8rem; font-weight: 600; border: 1px solid currentColor; border-radius: 10px; padding: 0 0.55rem; }
+code.srcline { font-size: 0.78rem; white-space: normal; overflow-wrap: anywhere; }
+span.flow-key-go, span.flow-key-ah, span.flow-key-mc, span.flow-key-rb, span.flow-key-q {
+    border: 1.5px solid var(--color-foreground-border, #9aa0a6); border-radius: 4px;
+    padding: 0 0.4rem; margin-right: 0.3rem; font-size: 0.82rem; white-space: nowrap;
+}
+span.flow-key-go { border-color: #2b6cb0; background: rgba(43, 108, 176, 0.10); }
+span.flow-key-ah { border-color: #c2660a; background: rgba(217, 119, 6, 0.12); }
+span.flow-key-mc { border-color: #0f766e; background: rgba(15, 118, 110, 0.12); }
+span.flow-key-rb { border-color: #6b46c1; background: rgba(107, 70, 193, 0.12); }
+span.flow-key-q { border-style: dashed; border-width: 2px; }
