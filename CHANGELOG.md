@@ -6,6 +6,10 @@ All notable changes to TOPO are documented here. The format is loosely based on
 ## [Unreleased]
 
 ### Added
+- **Tutorial C.1: temperature replica-exchange MD (T-REMD)**, the first of a new
+  Part C, "Advanced tutorials". Runs T-REMD on 1JO8 with a hand-written driver or
+  openmmtools, then uses MBAR for the heat capacity, melting temperature and
+  folding stability. Example data are included.
 - **IDR parameter set `calvados2`** (`disordered: { model: calvados2 }`):
   `lambda_ij = (lambda_i + lambda_j) / 2` from the CALVADOS 2 per-residue
   stickiness of Tesei & Lindorff-Larsen, Open Res. Europe 2, 94 (2022), with

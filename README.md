@@ -202,6 +202,7 @@ Ready-to-run, ordered examples live in [`tutorials/`](tutorials/):
 | 7  | `A7_idr_mixed_protein`           | Mark tails/loops intrinsically disordered (IDR regions).  |
 | 8  | `B1_translation_cylinder`        | Co-translational synthesis through an analytic tunnel.    |
 | 9  | `B2_ribosome_synthesis`          | Co-translational synthesis on a CG ribosome.             |
+| 10 | `C1_temperature_remd`            | T-REMD and MBAR: heat capacity, Tm, folding stability.    |
 
 ## Documentation
 

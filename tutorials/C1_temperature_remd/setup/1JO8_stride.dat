@@ -1,0 +1,162 @@
+REM  -------------------- Secondary structure summary -------------------  ~~~~
+REM                                                                        ~~~~
+CHN  1JO8.pdb A                                                            ~~~~
+REM                                                                        ~~~~
+REM                .         .         .         .         .               ~~~~
+SEQ  1    PWATAEYDYDAAEDNELTFVENDKIINIEFVDDDWWLGELEKDGSKGLFP   50          ~~~~
+STR         EEE   B   TTTB  BTTTEEEEEEETTTTTEEEEEETTTT EEEEE               ~~~~
+REM                                                                        ~~~~
+REM                                                                        ~~~~
+SEQ  51   SNYVSLGN                                             58          ~~~~
+STR       GGGEEE                                                           ~~~~
+REM                                                                        ~~~~
+REM                                                                        ~~~~
+REM                                                                        ~~~~
+LOC  310Helix     SER    51 A      TYR     53 A                            ~~~~
+LOC  Strand       ALA     3 A      ALA      5 A                            ~~~~
+LOC  Strand       ASP    23 A      GLU     29 A                            ~~~~
+LOC  Strand       TRP    35 A      LEU     40 A                            ~~~~
+LOC  Strand       LYS    46 A      PRO     50 A                            ~~~~
+LOC  Strand       VAL    54 A      LEU     56 A                            ~~~~
+LOC  TurnI        GLU    13 A      GLU     16 A                            ~~~~
+LOC  TurnII       VAL    20 A      ASP     23 A                            ~~~~
+LOC  TurnI        ASP    32 A      TRP     35 A                            ~~~~
+LOC  TurnI        LEU    40 A      ASP     43 A                            ~~~~
+LOC  TurnIV       GLU    41 A      GLY     44 A                            ~~~~
+LOC  GammaInv     GLU    29 A      VAL     31 A                            ~~~~
+REM                                                                        ~~~~
+REM  --------------- Detailed secondary structure assignment-------------  ~~~~
+REM                                                                        ~~~~
+REM  |---Residue---|    |--Structure--|   |-Phi-|   |-Psi-|  |-Area-|      ~~~~
+ASG  PRO A    1    1    C          Coil    360.00    170.95      85.2      ~~~~
+ASG  TRP A    2    2    C          Coil   -114.34    165.39      94.9      ~~~~
+ASG  ALA A    3    3    E        Strand   -143.69    164.02       0.0      ~~~~
+ASG  THR A    4    4    E        Strand   -112.56    130.33      20.4      ~~~~
+ASG  ALA A    5    5    E        Strand    -65.52    130.47       3.1      ~~~~
+ASG  GLU A    6    6    C          Coil    -90.09    -24.89      89.8      ~~~~
+ASG  TYR A    7    7    C          Coil   -143.13    155.40     128.1      ~~~~
+ASG  ASP A    8    8    C          Coil    -63.92    143.23      87.7      ~~~~
+ASG  TYR A    9    9    B        Bridge   -130.24    125.14      24.1      ~~~~
+ASG  ASP A   10   10    C          Coil   -101.42    122.37     121.3      ~~~~
+ASG  ALA A   11   11    C          Coil    -59.06    148.62      36.3      ~~~~
+ASG  ALA A   12   12    C          Coil   -123.71     -2.08      75.9      ~~~~
+ASG  GLU A   13   13    T          Turn   -141.03    161.32     121.1      ~~~~
+ASG  ASP A   14   14    T          Turn    -66.50    -22.88     174.5      ~~~~
+ASG  ASN A   15   15    T          Turn    -92.26      8.63      92.1      ~~~~
+ASG  GLU A   16   16    B        Bridge   -106.44    153.95      30.9      ~~~~
+ASG  LEU A   17   17    C          Coil    -80.39    160.18       3.1      ~~~~
+ASG  THR A   18   18    C          Coil   -126.43    131.44      75.5      ~~~~
+ASG  PHE A   19   19    B        Bridge   -155.55    169.34       1.8      ~~~~
+ASG  VAL A   20   20    T          Turn   -120.44    160.83      63.7      ~~~~
+ASG  GLU A   21   21    T          Turn    -46.36    136.79     104.1      ~~~~
+ASG  ASN A   22   22    T          Turn     80.32     -8.65     123.9      ~~~~
+ASG  ASP A   23   23    E        Strand    -67.21    147.52      28.2      ~~~~
+ASG  LYS A   24   24    E        Strand    -96.56    139.54      90.6      ~~~~
+ASG  ILE A   25   25    E        Strand   -117.57    124.92       0.0      ~~~~
+ASG  ILE A   26   26    E        Strand   -115.57    165.84      53.5      ~~~~
+ASG  ASN A   27   27    E        Strand     51.03     51.11      93.3      ~~~~
+ASG  ILE A   28   28    E        Strand    -70.45    135.75       4.6      ~~~~
+ASG  GLU A   29   29    E        Strand   -121.27    124.15      99.8      ~~~~
+ASG  PHE A   30   30    T          Turn    -85.94     69.98     108.0      ~~~~
+ASG  VAL A   31   31    T          Turn    -75.40    -19.95      86.6      ~~~~
+ASG  ASP A   32   32    T          Turn   -152.80    167.88      88.7      ~~~~
+ASG  ASP A   33   33    T          Turn    -69.03    -40.08     133.8      ~~~~
+ASG  ASP A   34   34    T          Turn   -104.74    -16.37      99.6      ~~~~
+ASG  TRP A   35   35    E        Strand   -130.14    129.64      84.8      ~~~~
+ASG  TRP A   36   36    E        Strand   -117.69    159.94      40.3      ~~~~
+ASG  LEU A   37   37    E        Strand   -105.39    138.98      66.9      ~~~~
+ASG  GLY A   38   38    E        Strand   -159.15   -178.49       4.0      ~~~~
+ASG  GLU A   39   39    E        Strand   -125.55    133.35      46.5      ~~~~
+ASG  LEU A   40   40    E        Strand    -71.75    132.17       1.4      ~~~~
+ASG  GLU A   41   41    T          Turn    -57.66    -38.64     118.1      ~~~~
+ASG  LYS A   42   42    T          Turn    -74.75    -21.69     106.2      ~~~~
+ASG  ASP A   43   43    T          Turn   -145.78     -0.87      98.3      ~~~~
+ASG  GLY A   44   44    T          Turn     77.99      1.73      34.4      ~~~~
+ASG  SER A   45   45    C          Coil    -70.11    150.81      44.3      ~~~~
+ASG  LYS A   46   46    E        Strand   -130.16    149.90     137.3      ~~~~
+ASG  GLY A   47   47    E        Strand    168.66   -177.82       5.2      ~~~~
+ASG  LEU A   48   48    E        Strand    -86.34    152.63      44.7      ~~~~
+ASG  PHE A   49   49    E        Strand   -156.21    153.44       0.0      ~~~~
+ASG  PRO A   50   50    E        Strand    -74.73    130.16      19.4      ~~~~
+ASG  SER A   51   51    G      310Helix    -60.20    -30.09      11.9      ~~~~
+ASG  ASN A   52   52    G      310Helix    -71.77     -5.47     136.7      ~~~~
+ASG  TYR A   53   53    G      310Helix    -82.89     -7.08      81.6      ~~~~
+ASG  VAL A   54   54    E        Strand   -130.14    162.64      13.7      ~~~~
+ASG  SER A   55   55    E        Strand   -128.76    127.59      50.1      ~~~~
+ASG  LEU A   56   56    E        Strand    -58.84    141.77      84.4      ~~~~
+ASG  GLY A   57   57    C          Coil     72.47   -164.74      20.1      ~~~~
+ASG  ASN A   58   58    C          Coil    -82.39    360.00     175.7      ~~~~
+REM                                                                        ~~~~
+REM  ------------------ Mainchain hydrogen bonds ------------------------  ~~~~
+REM                                                                        ~~~~
+REM  Definition of Stickle et al., J.Mol.Biol. 226:1143-1159, 1992         ~~~~
+REM  A1 is the angle between the planes of donor complex and O..N-C        ~~~~
+REM  A2 is the angle between the planes of acceptor complex and N..O=C     ~~~~
+REM                                                                        ~~~~
+HBT  31                                                                    ~~~~
+HBI  0                                                                     ~~~~
+HBC  31      1JO8.pdb A   58                                               ~~~~
+REM                                                                        ~~~~
+REM  |--Residue 1--|     |--Residue 2--|  N-O N..O=C O..N-C     A1     A2  ~~~~
+ACC  PRO A    1    0 ->  ILE A   28   27  3.0  169.2  126.4    4.6    2.4  ~~~~
+ACC  TRP A    2    1 ->  GLY A   57   56  3.0  136.1  118.6    6.3   36.8  ~~~~
+DNR  ALA A    3    2 ->  ILE A   25   24  3.0  160.6  109.5   14.5   33.0  ~~~~
+ACC  ALA A    3    2 ->  ILE A   25   24  3.0  151.5  109.1    2.6   58.3  ~~~~
+DNR  THR A    4    3 ->  SER A   55   54  3.0  151.0  112.5    3.6   69.1  ~~~~
+ACC  THR A    4    3 ->  SER A   55   54  3.0  152.7  110.9    9.3   56.6  ~~~~
+DNR  ALA A    5    4 ->  ASP A   23   22  3.0  168.0  119.6    4.5   42.5  ~~~~
+ACC  ALA A    5    4 ->  ASN A   22   21  3.0  134.3  122.9    1.0   43.1  ~~~~
+DNR  GLU A    6    5 ->  TYR A   53   52  3.0  148.4  120.5   15.1   47.3  ~~~~
+DNR  TYR A    9    8 ->  PHE A   19   18  3.0  146.8  113.9   12.1   80.1  ~~~~
+ACC  TYR A    9    8 ->  PHE A   19   18  3.0  155.9  108.5    4.7    4.4  ~~~~
+ACC  GLU A   13   12 ->  GLU A   16   15  3.2  122.6  128.2   15.1   77.2  ~~~~
+ACC  ASN A   15   14 ->  LEU A   48   47  3.0  146.6  113.4    1.5    3.4  ~~~~
+DNR  GLU A   16   15 ->  GLU A   13   12  3.2  122.6  128.2   15.1   77.2  ~~~~
+DNR  LEU A   17   16 ->  LEU A   48   47  3.0  146.4  107.6    6.2   51.2  ~~~~
+DNR  PHE A   19   18 ->  TYR A    9    8  3.0  155.9  108.5    4.7    4.4  ~~~~
+ACC  PHE A   19   18 ->  TYR A    9    8  3.0  146.8  113.9   12.1   80.1  ~~~~
+ACC  VAL A   20   19 ->  ASP A   23   22  3.0  147.8  132.9    1.2   54.7  ~~~~
+DNR  ASN A   22   21 ->  ALA A    5    4  3.0  134.3  122.9    1.0   43.1  ~~~~
+DNR  ASP A   23   22 ->  VAL A   20   19  3.0  147.8  132.9    1.2   54.7  ~~~~
+ACC  ASP A   23   22 ->  ALA A    5    4  3.0  168.0  119.6    4.5   42.5  ~~~~
+ACC  LYS A   24   23 ->  GLU A   41   40  3.0  142.1  120.8    7.1   78.5  ~~~~
+DNR  ILE A   25   24 ->  ALA A    3    2  3.0  151.5  109.1    2.6   58.3  ~~~~
+ACC  ILE A   25   24 ->  ALA A    3    2  3.0  160.6  109.5   14.5   33.0  ~~~~
+DNR  ILE A   26   25 ->  GLU A   39   38  3.0  155.5  116.5    1.3   26.4  ~~~~
+ACC  ILE A   26   25 ->  GLU A   39   38  3.0  152.0  118.9   20.7   27.8  ~~~~
+DNR  ILE A   28   27 ->  PRO A    1    0  3.0  169.2  126.4    4.6    2.4  ~~~~
+DNR  GLU A   29   28 ->  LEU A   37   36  3.0  157.3  112.3    7.9   37.6  ~~~~
+ACC  GLU A   29   28 ->  VAL A   31   30  3.0   91.9   95.3   22.6   35.8  ~~~~
+ACC  GLU A   29   28 ->  LEU A   37   36  3.0  155.1  118.7    5.5    9.5  ~~~~
+DNR  VAL A   31   30 ->  GLU A   29   28  3.0   91.9   95.3   22.6   35.8  ~~~~
+DNR  ASP A   32   31 ->  TRP A   35   34  3.2  174.0  127.5   58.9   87.9  ~~~~
+ACC  ASP A   34   33 ->  SER A   51   50  3.0  131.3  110.5    0.4   78.1  ~~~~
+ACC  TRP A   35   34 ->  ASP A   32   31  3.2  174.0  127.5   58.9   87.9  ~~~~
+DNR  TRP A   36   35 ->  PHE A   49   48  3.0  166.2  110.9    7.7   25.0  ~~~~
+ACC  TRP A   36   35 ->  PHE A   49   48  3.0  164.2  105.0   19.8   22.5  ~~~~
+DNR  LEU A   37   36 ->  GLU A   29   28  3.0  155.1  118.7    5.5    9.5  ~~~~
+ACC  LEU A   37   36 ->  GLU A   29   28  3.0  157.3  112.3    7.9   37.6  ~~~~
+DNR  GLY A   38   37 ->  GLY A   47   46  3.0  155.0  110.9    8.7   60.8  ~~~~
+ACC  GLY A   38   37 ->  GLY A   47   46  3.0  168.0  105.1    7.0   17.0  ~~~~
+DNR  GLU A   39   38 ->  ILE A   26   25  3.0  152.0  118.9   20.7   27.8  ~~~~
+ACC  GLU A   39   38 ->  ILE A   26   25  3.0  155.5  116.5    1.3   26.4  ~~~~
+DNR  LEU A   40   39 ->  SER A   45   44  3.0  162.5  106.3    8.1   31.9  ~~~~
+ACC  LEU A   40   39 ->  GLY A   44   43  3.0  151.0  137.6   12.4   44.5  ~~~~
+DNR  GLU A   41   40 ->  LYS A   24   23  3.0  142.1  120.8    7.1   78.5  ~~~~
+DNR  GLY A   44   43 ->  LEU A   40   39  3.0  151.0  137.6   12.4   44.5  ~~~~
+ACC  SER A   45   44 ->  LEU A   40   39  3.0  162.5  106.3    8.1   31.9  ~~~~
+DNR  GLY A   47   46 ->  GLY A   38   37  3.0  168.0  105.1    7.0   17.0  ~~~~
+ACC  GLY A   47   46 ->  GLY A   38   37  3.0  155.0  110.9    8.7   60.8  ~~~~
+DNR  LEU A   48   47 ->  ASN A   15   14  3.0  146.6  113.4    1.5    3.4  ~~~~
+ACC  LEU A   48   47 ->  LEU A   17   16  3.0  146.4  107.6    6.2   51.2  ~~~~
+DNR  PHE A   49   48 ->  TRP A   36   35  3.0  164.2  105.0   19.8   22.5  ~~~~
+ACC  PHE A   49   48 ->  TRP A   36   35  3.0  166.2  110.9    7.7   25.0  ~~~~
+ACC  PRO A   50   49 ->  TYR A   53   52  3.1  131.2  128.5    0.4   63.9  ~~~~
+DNR  SER A   51   50 ->  ASP A   34   33  3.0  131.3  110.5    0.4   78.1  ~~~~
+ACC  SER A   51   50 ->  VAL A   54   53  3.3  125.8  125.3    5.5   69.9  ~~~~
+DNR  TYR A   53   52 ->  PRO A   50   49  3.1  131.2  128.5    0.4   63.9  ~~~~
+ACC  TYR A   53   52 ->  GLU A    6    5  3.0  148.4  120.5   15.1   47.3  ~~~~
+DNR  VAL A   54   53 ->  SER A   51   50  3.3  125.8  125.3    5.5   69.9  ~~~~
+DNR  SER A   55   54 ->  THR A    4    3  3.0  152.7  110.9    9.3   56.6  ~~~~
+ACC  SER A   55   54 ->  THR A    4    3  3.0  151.0  112.5    3.6   69.1  ~~~~
+DNR  GLY A   57   56 ->  TRP A    2    1  3.0  136.1  118.6    6.3   36.8  ~~~~
