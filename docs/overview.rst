@@ -10,7 +10,8 @@ their native contacts and switch to a transferable, sequence-dependent
 potential, so ordered and disordered parts coexist in one chain
 (:doc:`usage/disordered_regions`).
 
-The model supports two workflows, each with its own set of tutorials:
+The model supports two workflows, each with its own set of tutorials, plus
+:ref:`advanced tutorials <overview-advanced>`:
 
 * :ref:`A. Coarse-grained simulation of folded and disordered proteins <overview-simulation>`:
   take a fully-formed structure and study how it moves, unfolds, and comes
@@ -92,3 +93,17 @@ coarse-grained ribosome).
 * :doc:`Synthesis in cylinder ribosome model <usage/cylinder_synthesis>`
 * :doc:`Synthesis control options (csp.ini) <usage/synthesis_control>`
 * :doc:`Using TOPO from Python <usage/python_api>`
+
+
+.. _overview-advanced:
+
+C. Advanced tutorials
+---------------------
+
+Enhanced sampling and free-energy analysis on top of the Part A model.
+
+.. rubric:: Tutorials
+
+* :doc:`C.1 · Temperature replica-exchange MD (T-REMD) <tutorials/C1_temperature_remd>`:
+  run T-REMD (parallel tempering) with a hand-written driver or openmmtools, then
+  use MBAR to get the heat capacity, melting temperature and folding stability.

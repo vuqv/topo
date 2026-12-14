@@ -1,0 +1,5 @@
+# Run outputs
+out/
+analysis/
+practice_*/
+seg_*.log

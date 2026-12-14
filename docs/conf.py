@@ -100,6 +100,8 @@ extensions = [
 # Generate anchor slugs for Markdown headings up to level 3 so intra-page links
 # like `[step 5](#5-visualize-optional)` in the tutorial READMEs resolve.
 myst_heading_anchors = 3
+# Render $$...$$ equations in Markdown (tutorial C.1).
+myst_enable_extensions = ['dollarmath']
 try:
     import rst2pdf
     extensions.insert(0, 'rst2pdf.pdfbuilder')

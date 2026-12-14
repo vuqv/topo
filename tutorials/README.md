@@ -6,10 +6,10 @@ proteins, built on [OpenMM](https://openmm.org/).
 
 Each subfolder is one self-contained example: it ships the input files you
 need, and its `README.md` walks you through the run step by step and explains
-the concepts involved. The tutorials fall into two parts: (A) simulating a
-folded protein with the coarse-grained model, and (B) co-translational
-synthesis (growing the chain on the ribosome). Work through them in order; Part B
-builds on Part A.
+the concepts involved. The tutorials fall into three parts: (A) simulating a
+folded protein with the coarse-grained model, (B) co-translational
+synthesis (growing the chain on the ribosome), and (C) advanced tutorials.
+Start with Part A; Parts B and C both build on it and are independent of each other.
 
 ## New to TOPO? Start here
 
@@ -117,6 +117,14 @@ biology and which model to use, and
 |---|----------|------------|
 | B.1 | [Synthesis through an analytic tunnel](B1_translation_cylinder.md) | The exit tunnel is modelled analytically as a cylindrical bore through an infinite wall (a "hole in a wall"), with no explicit ribosome beads. The nascent chain is the only system, so it is fast and never jams, and the protein folds co-translationally as it extrudes and clears the bore. |
 | B.2 | [Synthesis on a coarse-grained ribosome](B2_ribosome_synthesis.md) | The ribosome-based counterpart: grow the chain through TOPO's own truncated coarse-grained ribosome (`ribosome_trunc.pdb`, standalone, no CHARMM inputs), with codon-resolved kinetics and equilibrium-PTC seeding, then eject the completed protein. Worked on 4c5c (306 aa) and P0CX28 (106 aa). |
+
+## Part C: Advanced tutorials
+
+Enhanced sampling and free-energy analysis on top of the Part A model.
+
+| # | Tutorial | What you learn |
+|---|----------|----------------|
+| C.1 | [Temperature replica-exchange MD (T-REMD)](C1_temperature_remd.md) | Run T-REMD (parallel tempering) with a hand-written driver or openmmtools, then use MBAR to get the heat capacity, melting temperature and folding stability. |
 
 The ready-to-run files for each tutorial (PDB, `md.ini`, `run_simulation.py`,
 …) live in the matching folder under

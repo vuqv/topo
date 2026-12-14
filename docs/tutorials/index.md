@@ -31,3 +31,11 @@ A7_idr_mixed
 B1_translation_cylinder
 B2_ribosome_synthesis
 ```
+
+```{toctree}
+:maxdepth: 1
+:hidden:
+:caption: "Part C: Advanced tutorials"
+
+C1_temperature_remd
+```

@@ -1,0 +1,5 @@
+n_residues: 58
+intra_domains:
+  B:
+    residues: [1-58]
+    nscale: 1.4
