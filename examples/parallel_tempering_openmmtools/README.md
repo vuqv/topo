@@ -5,8 +5,12 @@ coarse-grained model. [`remd_openmmtools.py`](remd_openmmtools.py) builds the
 system with TOPO's public API (`topo.engine.build_system`) and hands the plain
 `openmm.System` to the [openmmtools](https://openmmtools.readthedocs.io/)
 `ParallelTemperingSampler`, which manages the N replicas, the Gibbs all-pairs
-exchange scheme, online free-energy estimation, and NetCDF storage /
-checkpointing / restart.
+exchange scheme, and NetCDF storage / checkpointing / restart. The coordinates of
+every replica are stored at every iteration. Online free-energy estimation is
+switched off, because it slows long runs; do MBAR afterwards (see Analyze).
+
+[Tutorial C.1](../../tutorials/C1_temperature_remd/README.md) uses this script on
+a real protein and shows how to analyse the output with MBAR.
 
 This folder is **self-contained** — the input structure, domain definition,
 STRIDE file, and [`md.ini`](md.ini) all live here. Run everything from this
@@ -17,6 +21,7 @@ directory.
 | File | Purpose |
 | --- | --- |
 | [`remd_openmmtools.py`](remd_openmmtools.py) | the REMD driver |
+| [`export_openmmtools.py`](export_openmmtools.py) | sorts the output by temperature: one DCD per rung, plus energy and replica-position tables |
 | [`md.ini`](md.ini) | base MD settings (system, dt, friction, device) |
 | [`analyze.ipynb`](analyze.ipynb) | notebook to explore the output (mixing, walker diffusion, energy overlap, MBAR free energies, structure demux) |
 | `P0CX28_clean.pdb`, `domain.yaml`, `P0CX28_clean_stride.dat` | the demo system (single domain, calibrated) |
@@ -25,6 +30,7 @@ directory.
 
 ```bash
 conda install -c conda-forge openmmtools
+conda install -c conda-forge mpi4py     # optional: one process per replica
 ```
 
 (OpenMM and TOPO are already in your environment.)
@@ -41,6 +47,14 @@ python remd_openmmtools.py -f md.ini --tmin 300 --tmax 500 --nreplicas 8 \
 - `--exchange-interval` — MD steps per iteration between exchange attempts.
 - `--cycles` — number of exchange iterations (default: `md_steps //
   exchange-interval`). Total steps per replica = `cycles × exchange-interval`.
+- `--checkpoint-interval`, `--restart`, `--max-hours` — checkpointing and restart.
+
+To run the replicas in parallel, start one process per replica with MPI:
+
+```bash
+mpirun -np 8 python remd_openmmtools.py -f md.ini --tmin 300 --tmax 500 --nreplicas 8 \
+    --exchange-interval 1000 --cycles 100
+```
 
 Set `device = GPU` in the `md.ini` for large systems; for this 106-bead demo the
 run is exchange-overhead-bound, so CPU is just as fast.
@@ -49,7 +63,7 @@ run is exchange-overhead-bound, so CPU is just as fast.
 
 | File | Contents |
 | --- | --- |
-| `remd_remd.nc` | all replicas, all iterations (energies, states, periodic coordinates) |
+| `remd_remd.nc` | all replicas, all iterations (energies, states, coordinates) |
 | `remd_remd_checkpoint.nc` | restart checkpoint |
 | `remd.log` | openmmtools per-iteration log (progress, timing, ETA) |
 | `remd.psf`, `P0CX28_clean_CA.pdb` | topology / CG reference from the build step |
@@ -69,9 +83,12 @@ r.read_replica_thermodynamic_states()                      # replica -> temperat
 r.read_sampler_states(iteration=i)                         # demux one temperature
 ```
 
-> **Note:** coordinates are stored only every `checkpoint_interval` iterations, so
-> the structural ensemble is coarser than the energy/state records. The notebook
-> handles this.
+To get one trajectory per temperature, in the same format as the
+[from-scratch driver](../parallel_tempering_scratch), export the NetCDF:
+
+```bash
+python export_openmmtools.py out/remd_remd.nc --psf out/remd.psf -o out/demux
+```
 
 ## Tuning the ladder
 

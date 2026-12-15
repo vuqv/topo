@@ -2,7 +2,8 @@
 """
 remd_scratch.py -- temperature replica-exchange MD (parallel tempering), hand-written.
 
-Adapted from TOPO ``examples/parallel_tempering_scratch/remd.py`` for production REMD of 1JO8 (heat capacity, Tm, P(Q) at Tm).
+The same driver as TOPO ``examples/parallel_tempering_scratch/remd_scratch.py``, used here
+for production REMD of 1JO8 (heat capacity, Tm, P(Q) at Tm).
 
 Changes relative to the TOPO example
 ------------------------------------

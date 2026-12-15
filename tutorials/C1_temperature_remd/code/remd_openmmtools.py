@@ -2,8 +2,8 @@
 """
 remd_openmmtools.py -- parallel-tempering REMD via openmmtools.multistate.
 
-Adapted from TOPO ``examples/parallel_tempering_openmmtools/remd_openmmtools.py``
-for production REMD of 1JO8 (heat capacity, Tm, P(Q) at Tm).
+The same driver as TOPO ``examples/parallel_tempering_openmmtools/remd_openmmtools.py``,
+used here for production REMD of 1JO8 (heat capacity, Tm, P(Q) at Tm).
 
 Changes relative to the TOPO example
 ------------------------------------
@@ -110,6 +110,12 @@ def build_on_root(cfg, mpicomm):
 def main():
     args = parse_args()
     wall_start = time.time()
+    # mpiplus treats SLURM_PROCID, which SLURM sets in every job, as an MPI launch,
+    # so a plain `python remd_openmmtools.py` inside a SLURM job would try to start
+    # MPI and abort. Use MPI only when an MPI launcher set a rank variable.
+    if not any(v in os.environ for v in ('OMPI_COMM_WORLD_RANK', 'PMI_RANK',
+                                         'PMIX_RANK', 'MPI_LOCALRANKID')):
+        mpiplus.mpiplus.disable_mpi = True
     mpicomm = mpiplus.get_mpicomm()
     rank = 0 if mpicomm is None else mpicomm.rank
     nranks = 1 if mpicomm is None else mpicomm.size
@@ -155,7 +161,8 @@ def main():
 
         ref_state = states.ThermodynamicState(system=system,
                                               temperature=args.tmin * unit.kelvin)
-        sampler_state = states.SamplerState(positions=positions, box_vectors=None)
+        box_vectors = system.getDefaultPeriodicBoxVectors() if cfg.pbc else None
+        sampler_state = states.SamplerState(positions=positions, box_vectors=box_vectors)
 
         move = mcmc.LangevinDynamicsMove(timestep=cfg.dt,
                                          collision_rate=tau_t,
