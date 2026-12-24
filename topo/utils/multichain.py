@@ -54,6 +54,7 @@ def replicate_system_intra_only(template_system: mm.System, n_copies: int) -> mm
 
     n = template_system.getNumParticles()
     full = mm.System()
+    full.setDefaultPeriodicBoxVectors(*template_system.getDefaultPeriodicBoxVectors())
 
     # particles
     for _ in range(n_copies):

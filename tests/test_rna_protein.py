@@ -199,3 +199,14 @@ def test_runner_with_both_inputs(tmp_path):
     assert CharmmPsfFile(cfg.output_path(".psf")).topology.getNumAtoms() == n
     assert len(PDBFile(cfg.output_path("_start.pdb")).getPositions()) == n
     assert len(PDBFile(str(tmp_path / "traj/P0CX28_clean_CA.pdb")).getPositions()) == N_RES
+
+
+def test_copies_keep_the_periodic_box(tmp_path):
+    protein = topo.models.buildCoarseGrainModel(str(PDB), box_dimension=[12, 13, 14],
+                                                check_forces=False)
+    full, _, positions = topo.make_noninteracting_copies(
+        protein.system, protein.topology, protein.positions, n_copies=2)
+    box = [v[i].value_in_unit(unit.nanometer)
+           for i, v in enumerate(full.getDefaultPeriodicBoxVectors())]
+    assert box == [12, 13, 14]
+    mm.Context(full, mm.VerletIntegrator(0.001), mm.Platform.getPlatformByName("Reference"))

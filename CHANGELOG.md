@@ -91,6 +91,10 @@ All notable changes to TOPO are documented here. The format is loosely based on
   colon ("Tutorial A.1: ..."). No commands, keys, numbers or technical statements
   were changed.
 
+### Fixed
+- Multi-copy runs (`n_copies` > 1) with `pbc = yes` failed at start-up, because the
+  copied system lost its periodic box.
+
 ## [2026.3] — 2026-07-21
 
 Headline: **SAXS-calibrated IDR defaults** — a generic cohesion term and transferable
