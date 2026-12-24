@@ -102,4 +102,9 @@ contact distance.
 
 ## Limits
 
-One RNA chain per system, constant temperature, and no base pairing.
+- **One RNA chain per system.** Several RNA chains with the same protein, such as a duplex,
+  are not supported: a PDB file with more than one RNA chain stops the run with an error.
+  `n_copies` does not change this. It runs independent copies, each with one protein and one
+  RNA, that do not interact with each other.
+- Constant temperature.
+- No base pairing.

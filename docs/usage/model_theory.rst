@@ -779,7 +779,8 @@ phosphate (P), sugar (S) and base (B). One more phosphate follows the last nucle
 because the last stacking term needs it, so N nucleotides give 3N + 1 beads. The
 parameters are those of Zhang, Maity and Nguyen, *Biophys. J.* 125, 3456 (2026), SI
 Tables S1–S4 (:mod:`topo.parameters.rna_parameters`). There is no base pairing and no
-explicit Mg\ :sup:`2+`.
+explicit Mg\ :sup:`2+`. A system can contain one RNA chain; several interacting RNA chains
+are not supported (``n_copies`` makes independent copies that do not interact).
 
 .. math::
 

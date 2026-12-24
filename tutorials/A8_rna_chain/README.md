@@ -63,6 +63,13 @@ Rg = 26.78 +/- 0.05 A
 This is rU30 at 20 °C. The measured value is 26.8 ± 0.6 Å, and the published simulation of the
 model gives 26.29 Å (Zhang, Maity and Nguyen, *Biophys. J.* 125, 3456, 2026).
 
+## Limit: one RNA chain per system
+
+A system can contain only one RNA chain (one strand). Two or more RNA chains that interact
+with each other, such as a duplex, are not supported. `n_copies` is something else: it runs
+independent copies of the whole system, and the RNA of one copy does not feel the RNA of
+another.
+
 ## Try next
 
 - **Another sequence.** Use 30 A's. Adenines stack more strongly than uracils; a
