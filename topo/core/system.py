@@ -84,7 +84,11 @@ class system:
     idr_non_bonded_force : :code:`mm.CustomNonbondedForce`
         Stores the OpenMM :code:`CustomNonbondedForce` implementing the Ashbaugh-Hatch
         12-6 for every pair touching a disordered (IDR) bead. :code:`None` for a
-        fully-folded build.
+        fully-folded build. Also evaluates RNA excluded volume (lambda = 0).
+    harmonicAngleForce : :code:`mm.HarmonicAngleForce`
+        RNA bond angles. :code:`None` for a protein.
+    stackingForce : :code:`mm.CustomCompoundBondForce`
+        Stacking between consecutive RNA bases. :code:`None` for a protein.
     forceGroups : :code:`collections.OrderedDict`
         A dict that uses force names as keys and their corresponding force
         as values.
@@ -133,6 +137,10 @@ class system:
         self.topology = self.structure.topology
         self.positions = self.structure.positions
 
+        self._init_attributes(model)
+
+    def _init_attributes(self, model: str) -> None:
+        """Set every attribute that does not depend on the input structure."""
         self.model = model
         # particle properties
         self.particles_mass = None
@@ -158,6 +166,9 @@ class system:
         self.angles_indexes = []
         self.n_angles = None
         self.gaussianAngleForce = None
+        # RNA only (topo.core.rna)
+        self.harmonicAngleForce = None
+        self.stackingForce = None
 
         self.torsions = OrderedDict()
         self.torsions_indexes = []
@@ -173,6 +184,7 @@ class system:
         # Ashbaugh-Hatch contact force for pairs touching a disordered (IDR) bead.
         # Stays None for a fully-folded build.
         self.idr_non_bonded_force = None
+        self.idr_force_label = 'IDR Non-Bonded Energy'
 
         # Define parameters for DH potential Force
         self.yukawaForce = None
@@ -1173,7 +1185,15 @@ class system:
 
         if self.idr_non_bonded_force is not None:
             self.system.addForce(self.idr_non_bonded_force)
-            self.forceGroups['IDR Non-Bonded Energy'] = self.idr_non_bonded_force
+            self.forceGroups[self.idr_force_label] = self.idr_non_bonded_force
+
+        if self.harmonicAngleForce is not None:
+            self.system.addForce(self.harmonicAngleForce)
+            self.forceGroups['Harmonic Angle Energy'] = self.harmonicAngleForce
+
+        if self.stackingForce is not None:
+            self.system.addForce(self.stackingForce)
+            self.forceGroups['Stacking Energy'] = self.stackingForce
 
     def dumpStructure(self, output_file: str) -> None:
         """

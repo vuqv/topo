@@ -18,6 +18,7 @@ this module. A future nascent-chain (translation) runner can reuse the same
 build/setup/finalize helpers and supply its own driver loop.
 """
 from dataclasses import dataclass
+import json
 from pathlib import Path
 from typing import Any, Optional
 import time
@@ -62,7 +63,12 @@ def build_system(cfg) -> BuiltSystem:
     PSF topology (and a ``_multi.psf`` for multi-copy runs), and add a
     ``CMMotionRemover`` only when ``nstcomm`` is set.
     """
-    cgModel = topo.models.buildCoarseGrainModel(cfg.pdb_file, **cfg.build_kwargs())
+    rna = getattr(cfg, 'rna_sequence', None) is not None
+    if rna:
+        cfg.check_rna()
+        cgModel = topo.models.buildRNAModel(cfg.rna_sequence, **cfg.rna_kwargs())
+    else:
+        cgModel = topo.models.buildCoarseGrainModel(cfg.pdb_file, **cfg.build_kwargs())
     print("Model built successfully...")
 
     # Single chain by default; replicate into non-interacting copies if requested.
@@ -77,16 +83,21 @@ def build_system(cfg) -> BuiltSystem:
     # a multi-copy run additionally writes <outname>_multi.psf for the combined DCD.
     cgModel.dumpTopology(cfg.output_path('.psf'))               # single-chain
 
-    # Also write the native structure in CG (CA-only) resolution. After
-    # buildCoarseGrainModel, cgModel.topology/positions hold only the alpha
-    # carbons, so this is the input structure coarse-grained -- a reference for
-    # aligning the simulated trajectory to the native CG state. Named from the
-    # input pdb_file basename (e.g. P0CX28_clean.pdb -> P0CX28_clean_CA.pdb) so
-    # it is tied to the source structure rather than the run's outname.
-    ca_native = str(Path(cfg.output_dir) / f'{Path(cfg.pdb_file).stem}_CA.pdb')
-    cgModel.dumpStructure(ca_native)
-    if not getattr(cfg, 'quiet', False):
-        print(f"Wrote native CG (CA-only) structure to {ca_native}")
+    if rna:
+        # On restart, keep the files of the original run: its seed set the start.
+        if not cfg.restart:
+            _write_rna_record(cfg, cgModel)
+    else:
+        # Also write the native structure in CG (CA-only) resolution. After
+        # buildCoarseGrainModel, cgModel.topology/positions hold only the alpha
+        # carbons, so this is the input structure coarse-grained -- a reference for
+        # aligning the simulated trajectory to the native CG state. Named from the
+        # input pdb_file basename (e.g. P0CX28_clean.pdb -> P0CX28_clean_CA.pdb) so
+        # it is tied to the source structure rather than the run's outname.
+        ca_native = str(Path(cfg.output_dir) / f'{Path(cfg.pdb_file).stem}_CA.pdb')
+        cgModel.dumpStructure(ca_native)
+        if not getattr(cfg, 'quiet', False):
+            print(f"Wrote native CG (CA-only) structure to {ca_native}")
 
     if cfg.n_copies > 1:
         pmd.openmm.load_topology(topology, system=system, xyz=positions).save(
@@ -100,6 +111,18 @@ def build_system(cfg) -> BuiltSystem:
 
     return BuiltSystem(cgModel=cgModel, system=system,
                        topology=topology, positions=positions)
+
+
+def _write_rna_record(cfg, model) -> None:
+    """Write the starting RNA structure and what is needed to rebuild it."""
+    model.dumpStructure(cfg.output_path('_start.pdb'))
+    record = dict(sequence=model.sequence, n_nucleotides=len(model.sequence),
+                  n_beads=model.n_atoms, seed=model.seed,
+                  temperature_K=cfg.ref_t.value_in_unit(unit.kelvin),
+                  phosphate_charge=cfg.rna_phosphate_charge,
+                  terminal_charge=cfg.rna_terminal_charge,
+                  init_position=cfg.init_position)
+    Path(cfg.output_path('_rna.json')).write_text(json.dumps(record, indent=2) + '\n')
 
 
 def setup_simulation(cfg, built: BuiltSystem,
@@ -123,6 +146,8 @@ def setup_simulation(cfg, built: BuiltSystem,
 
     # Resolve the checkpoint path (defaults to <output_dir>/<outname>.chk).
     checkpoint = cfg.checkpoint_path()
+    built_source = (f"pdb_file '{cfg.pdb_file}'" if cfg.pdb_file
+                    else "coordinates generated from rna_sequence")
 
     # Coordinate / velocity sourcing:
     #   restart=yes + checkpoint present -> positions AND velocities from checkpoint.
@@ -132,7 +157,7 @@ def setup_simulation(cfg, built: BuiltSystem,
     restart_active = cfg.restart and Path(checkpoint).is_file()
     if cfg.restart and not restart_active:
         src = (f"init_position '{cfg.init_position}'" if cfg.init_position
-               else f"pdb_file '{cfg.pdb_file}'")
+               else built_source)
         print(f"[warning] restart=yes but checkpoint not found ({checkpoint}); "
               f"starting fresh from {src} with Boltzmann velocities at {cfg.ref_t}.")
 
@@ -158,7 +183,7 @@ def setup_simulation(cfg, built: BuiltSystem,
             coord_source = f"init_position ({cfg.init_position})"
         else:
             init_pos = built.positions
-            coord_source = f"pdb_file ({cfg.pdb_file})"
+            coord_source = (f"pdb_file ({cfg.pdb_file})" if cfg.pdb_file else built_source)
 
         # Use the input coordinates as-is (no shift into the positive octant):
         # an automatic translation would corrupt carefully placed coordinates,

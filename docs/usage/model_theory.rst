@@ -769,6 +769,47 @@ practice the term acts as a soft excluded volume. An earlier pure
 ~1000× too soft and has been replaced by this O'Brien-consistent form.
 
 
+.. _rna-model:
+
+Unstructured RNA
+-----------------
+
+TOPO can simulate an isolated, unstructured RNA chain with three beads per nucleotide:
+phosphate (P), sugar (S) and base (B). One more phosphate follows the last nucleotide,
+because the last stacking term needs it, so N nucleotides give 3N + 1 beads. The
+parameters are those of Zhang, Maity and Nguyen, *Biophys. J.* 125, 3456 (2026), SI
+Tables S1–S4 (:mod:`topo.parameters.rna_parameters`). There is no base pairing and no
+explicit Mg\ :sup:`2+`.
+
+.. math::
+
+   U = \sum_\text{bonds} k_b (r - r_0)^2
+     + \sum_\text{angles} k_\theta (\theta - \theta_0)^2
+     + \sum_{i} U^\mathrm{stack}_{i,i+1} + U^\mathrm{AH}_{\lambda = 0} + U^\mathrm{el}
+
+Bases i and i+1 stack with
+
+.. math::
+
+   U^\mathrm{stack}_{i,i+1} = \frac{-h + k_B (T - T_m)\, s}
+        {1 + k_r (r - r_0)^2 + k_\phi \Delta\phi_1^2 + k_\phi \Delta\phi_2^2}
+
+where r is the base–base distance and the two dihedrals run along the backbone. The 16
+steps have their own h, s, T\ :sub:`m` and r\ :sub:`0`, which gives the chain its
+sequence dependence. The depth depends on the temperature, so a run with RNA must keep
+one temperature: ``anneal = yes`` is refused.
+
+The excluded volume is the Ashbaugh–Hatch force of disordered residues with λ = 0 and
+ε = 0.8368 kJ/mol. Phosphates carry charge −1 in the Yukawa force; the terminal
+phosphate is neutral by default. Only directly bonded beads are excluded, so
+neighbouring phosphates repel each other.
+
+Three points differ from the publication: ε (0.2 in place of 1 kcal/mol), the phosphate
+charge (−1 in place of a reduced charge that depends on temperature and ions), and the
+P(i)–S(i) and S(i)–P(i+1) bond lengths, which are swapped in SI Table S1 and corrected
+here. The bonds are always harmonic; ``constraints`` has no effect on them.
+
+
 Temperature, dynamics, and ensembles
 ------------------------------------
 

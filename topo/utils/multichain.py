@@ -43,8 +43,9 @@ def replicate_system_intra_only(template_system: mm.System, n_copies: int) -> mm
     *and* preserves whatever partition its creator set (see
     :meth:`topo.core.system.system.addCustomNonBondedForce`).
 
-    Supported forces: ``HarmonicBondForce``, ``CustomAngleForce``,
-    ``PeriodicTorsionForce``, ``CustomTorsionForce``, ``CustomNonbondedForce``.
+    Supported forces: ``HarmonicBondForce``, ``HarmonicAngleForce``, ``CustomAngleForce``,
+    ``PeriodicTorsionForce``, ``CustomTorsionForce``, ``CustomCompoundBondForce``,
+    ``CustomNonbondedForce``.
     ``CMMotionRemover`` is skipped (add a fresh one to the full system if wanted);
     any other force type raises ``NotImplementedError``.
     """
@@ -81,6 +82,39 @@ def replicate_system_intra_only(template_system: mm.System, n_copies: int) -> mm
                 for i in range(force.getNumBonds()):
                     p1, p2, length, k = force.getBondParameters(i)
                     nf.addBond(p1 + off, p2 + off, length, k)
+            full.addForce(nf)
+
+        elif isinstance(force, mm.HarmonicAngleForce):
+            nf = mm.HarmonicAngleForce()
+            nf.setName(force.getName())
+            nf.setUsesPeriodicBoundaryConditions(force.usesPeriodicBoundaryConditions())
+            nf.setForceGroup(force.getForceGroup())
+            for c in range(n_copies):
+                off = c * n
+                for i in range(force.getNumAngles()):
+                    p1, p2, p3, angle, k = force.getAngleParameters(i)
+                    nf.addAngle(p1 + off, p2 + off, p3 + off, angle, k)
+            full.addForce(nf)
+
+        elif isinstance(force, mm.CustomCompoundBondForce):
+            nf = mm.CustomCompoundBondForce(force.getNumParticlesPerBond(),
+                                            force.getEnergyFunction())
+            nf.setName(force.getName())
+            nf.setForceGroup(force.getForceGroup())
+            nf.setUsesPeriodicBoundaryConditions(force.usesPeriodicBoundaryConditions())
+            for i in range(force.getNumPerBondParameters()):
+                nf.addPerBondParameter(force.getPerBondParameterName(i))
+            for i in range(force.getNumGlobalParameters()):
+                nf.addGlobalParameter(force.getGlobalParameterName(i),
+                                      force.getGlobalParameterDefaultValue(i))
+            for i in range(force.getNumTabulatedFunctions()):
+                nf.addTabulatedFunction(force.getTabulatedFunctionName(i),
+                                        _copy.deepcopy(force.getTabulatedFunction(i)))
+            for c in range(n_copies):
+                off = c * n
+                for i in range(force.getNumBonds()):
+                    particles, params = force.getBondParameters(i)
+                    nf.addBond([p + off for p in particles], params)
             full.addForce(nf)
 
         elif isinstance(force, mm.CustomAngleForce):

@@ -110,6 +110,12 @@ class SimulationConfig:
     domain_def: Optional[str] = None
     stride_output_file: Optional[str] = None
 
+    # isolated RNA chain (topo.core.rna), used instead of pdb_file
+    rna_sequence: Optional[str] = None      # RNA sequence, or a FASTA / plain-text file
+    rna_seed: Optional[int] = None          # starting coordinates; random when unset
+    rna_phosphate_charge: float = -1.0
+    rna_terminal_charge: float = 0.0
+
     # output: all generated files go to <output_dir>/<outname><suffix>, so a run
     # is one self-contained folder (default traj/traj.dcd, traj.log, traj.psf, ...).
     output_dir: str = 'traj'
@@ -156,6 +162,28 @@ class SimulationConfig:
         if self.stride_output_file is not None:
             kwargs['stride_output_file'] = self.stride_output_file
         return kwargs
+
+    def check_rna(self) -> None:
+        """Raise ``ValueError`` for settings that cannot be combined with an RNA."""
+        if self.rna_sequence is None:
+            return
+        if self.pdb_file is not None:
+            raise ValueError("rna_sequence and pdb_file cannot be combined yet: only an "
+                             "isolated RNA chain is supported.")
+        if not self.tcoupl:
+            raise ValueError("rna_sequence needs tcoupl = yes: the stacking energy depends "
+                             "on the temperature ref_t.")
+        if self.anneal:
+            raise ValueError("anneal = yes cannot be used with rna_sequence: the stacking "
+                             "energy is defined for one temperature, ref_t.")
+
+    def rna_kwargs(self) -> dict:
+        """Keyword arguments for :func:`topo.models.buildRNAModel`."""
+        return dict(temperature=self.ref_t.value_in_unit(unit.kelvin),
+                    minimize=self.minimize, seed=self.rna_seed,
+                    phosphate_charge=self.rna_phosphate_charge,
+                    terminal_charge=self.rna_terminal_charge,
+                    box_dimension=self.box_dimension, check_forces=not self.restart)
 
     def output_path(self, suffix: str = '') -> str:
         """
@@ -488,6 +516,18 @@ def read_simulation_config(config_file: str, verbose: bool = True) -> Simulation
     cfg.stride_output_file = params.get('stride_output_file', cfg.stride_output_file)
     if cfg.stride_output_file:
         log(f'STRIDE output file: {cfg.stride_output_file}')
+
+    cfg.rna_sequence = params.get('rna_sequence', cfg.rna_sequence)
+    if cfg.rna_sequence is not None:
+        seed_val = str(params.get('rna_seed', '')).strip()
+        cfg.rna_seed = int(seed_val) if seed_val else None
+        cfg.rna_phosphate_charge = float(params.get('rna_phosphate_charge',
+                                                     cfg.rna_phosphate_charge))
+        cfg.rna_terminal_charge = float(params.get('rna_terminal_charge',
+                                                    cfg.rna_terminal_charge))
+        log(f'RNA: {cfg.rna_sequence} (seed: '
+            f'{"random" if cfg.rna_seed is None else cfg.rna_seed})')
+    cfg.check_rna()
 
     cfg.output_dir = params.get('output_dir', cfg.output_dir)
     cfg.outname = params.get('outname', cfg.outname)

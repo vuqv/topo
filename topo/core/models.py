@@ -3,6 +3,7 @@
 
 from typing import Any
 
+from .rna import rna_system
 from .system import system
 from ..utils.nonbonded import build_nonbonded_interaction
 
@@ -206,3 +207,64 @@ class models:
                                       check_large_forces=check_forces)
 
         return topo_model
+
+    @staticmethod
+    def buildRNAModel(sequence: str,
+                       temperature: float,
+                       minimize: bool = False,
+                       seed: int = None,
+                       phosphate_charge: float = -1.0,
+                       terminal_charge: float = 0.0,
+                       box_dimension: Any = None,
+                       check_forces: bool = True):
+        """
+        Build an isolated, unstructured RNA chain (three beads per nucleotide).
+
+        See :mod:`topo.core.rna` for the model. The bonds are always harmonic.
+
+        Parameters
+        ----------
+        sequence : str
+            RNA sequence, 5' to 3', or the path of a FASTA / plain-text file. T is read as U.
+        temperature : float
+            Temperature of the run in kelvin. It sets the stacking depth, so the run must
+            stay at this temperature.
+        minimize : bool, optional (default: False)
+            If True, minimize the starting coordinates.
+        seed : int, optional
+            Seed of the starting coordinates; random when not given.
+        phosphate_charge : float, optional (default: -1)
+            Change it only to compare with the published model, which uses a reduced charge.
+        terminal_charge : float, optional (default: 0)
+            Charge of the phosphate after the last nucleotide. -1 suits a fragment of a
+            longer message.
+        box_dimension : float or array, optional
+            If set, use PBC (cubic if float, rectangular if [x,y,z]).
+        check_forces : bool, optional (default: True)
+            If True, report the energies and largest force of the starting coordinates.
+
+        Returns
+        -------
+        topo.core.rna.rna_system
+        """
+        model = rna_system(sequence, seed=seed, phosphate_charge=phosphate_charge,
+                            terminal_charge=terminal_charge)
+        print(f'Building RNA model: {len(model.sequence)} nucleotides, {model.n_atoms} beads, '
+              f'T = {float(temperature):g} K, seed = {model.seed}, '
+              f'charges P = {phosphate_charge:g}, terminal P = {terminal_charge:g}')
+
+        use_pbc = bool(box_dimension)
+        if use_pbc:
+            box = box_dimension if isinstance(box_dimension, (list, tuple)) else [box_dimension] * 3
+            vectors = ((box[0], 0, 0), (0, box[1], 0), (0, 0, box[2]))
+            model.topology.setPeriodicBoxVectors(vectors)
+            model.system.setDefaultPeriodicBoxVectors(*model.topology.getPeriodicBoxVectors())
+
+        model.addHarmonicBondForces()
+        model.harmonicBondForce.setUsesPeriodicBoundaryConditions(use_pbc)
+        model.addYukawaForces(use_pbc)
+        model.addExcludedVolumeForce(use_pbc)
+        model.addHarmonicAngleForces(use_pbc)
+        model.addStackingForce(temperature, use_pbc)
+        model.createSystemObject(minimize=minimize, check_large_forces=check_forces)
+        return model

@@ -107,7 +107,7 @@ description).
      -
    * - ``pdb_file``
      - str (``—``)
-     - yes
+     - yes, unless ``rna_sequence`` is set
      - Input structure (``.pdb`` / ``.cif``) used to build the model (topology, force field) and, by default, the initial coordinates.
    * - ``model``
      - str (``topo``)
@@ -121,6 +121,26 @@ description).
      - str (``—``)
      - no
      - Path to a precomputed STRIDE output. If omitted, STRIDE is run automatically on the structure (and cached to ``{prefix}_stride.dat``).
+   * - Isolated RNA chain: optional, replaces ``pdb_file``
+     -
+     -
+     -
+   * - ``rna_sequence``
+     - str (``—``)
+     - no
+     - RNA sequence, 5′ to 3′, or the path of a FASTA / text file (``.fa``, ``.fasta``, ``.fna``, ``.txt``). T is read as U. Needs ``tcoupl = yes``; cannot be combined with ``pdb_file`` or ``anneal``. See :ref:`rna-model`.
+   * - ``rna_seed``
+     - int (random)
+     - no
+     - Seed of the generated starting coordinates. The value used is written to ``<outname>_rna.json``.
+   * - ``rna_phosphate_charge``
+     - float (``-1``)
+     - no
+     - Charge of each phosphate. Change it only to compare with the published model.
+   * - ``rna_terminal_charge``
+     - float (``0``)
+     - no
+     - Charge of the phosphate after the last nucleotide.
    * - Integration & bonds
      -
      -
