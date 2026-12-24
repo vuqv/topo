@@ -36,6 +36,10 @@
 # --- Scratch sandbox for exploratory simulation runs (never committed) ---
 /sandbox/
 
+# --- Working notes, papers and files made by Claude (never committed) ---
+/review/
+/Claude outputs/
+
 # --- CodeGraph local index (machine-local tooling, never committed) ---
 /.codegraph/
 
