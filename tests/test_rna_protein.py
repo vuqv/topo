@@ -24,7 +24,7 @@ pytestmark = pytest.mark.skipif(not PDB.exists(), reason=f"fixture PDB missing: 
 
 N_RES = 106
 SEQ = "GACUUGCAAG"
-RMIN_2 = {"P": 2.36, "S": 3.26, "PT": 2.36, "A": 3.14, "C": 3.03, "G": 3.37, "U": 3.03}  # A
+RMIN_2 = {"P": 1.89, "S": 2.61, "PT": 1.89, "A": 2.52, "C": 2.43, "G": 2.70, "U": 2.43}  # A
 KINDS = {"folded": 0, "mixed": 20, "disordered": N_RES}      # last disordered residue
 AH = "IDR and RNA Non-Bonded Energy"
 T = 310.0
@@ -142,7 +142,7 @@ def test_exclusions_are_those_of_the_parts(tmp_path, kind):
 def test_contact_distance_of_a_disordered_lysine(tmp_path):
     model = build(tmp_path, "disordered")
     lys = next(i for i, a in enumerate(model.atoms) if a.residue.name == "LYS")
-    assert model.rmin_matrix[lys, model.rna_start] == pytest.approx(0.5932, abs=1e-4)
+    assert model.rmin_matrix[lys, model.rna_start] == pytest.approx(0.5462, abs=1e-4)
 
 
 def test_protein_bonds_stay_rigid_and_rna_bonds_flexible(tmp_path):

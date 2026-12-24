@@ -817,8 +817,9 @@ With a protein, every pair is evaluated by one short-range force:
    * - RNA–RNA, RNA–IDR, RNA–folded
      - Ashbaugh–Hatch, λ = 0
 
-The contact distance of an RNA–protein pair is the sum of the two :math:`R_\mathrm{min}/2`
-values. Charged residues also interact with the phosphates through the Yukawa force,
+Each RNA bead has one :math:`R_\mathrm{min}/2`, used with RNA and protein alike: P 1.89,
+S 2.61, A 2.52, G 2.70, C and U 2.43 Å (SI Table S3). The contact distance of a pair is the
+sum of the two values, except between two bases, where it is 3.2 Å. Charged residues also interact with the phosphates through the Yukawa force,
 which is the only attraction between protein and RNA. The protein keeps its own exclusion
 rule (1-2 and 1-3 pairs). Without periodic boundaries nothing keeps the two molecules
 together, so set ``pbc`` and ``box_dimension``.

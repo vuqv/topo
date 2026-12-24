@@ -26,15 +26,13 @@ BASES = ("A", "C", "G", "U")
 MASS = {"P": 78.9596, "S": 117.0557, "PT": 80.9742,
         "A": 134.0472, "C": 110.036, "G": 150.132, "U": 111.02}
 
-# Radius R_i (A), SI Table S3. For RNA-RNA pairs only: the contact distance is
-# R_i + R_j, except between two bases, where it is BASE_BASE_CONTACT.
-RADIUS = {"P": 1.89, "S": 2.61, "PT": 1.89,
+# Rmin/2 (A), the radius R_i of SI Table S3. The published repulsion,
+# eps*[(R/r)^12 - 2(R/r)^6 + 1] for r < R = R_i + R_j, has its minimum at R, so R_i is an
+# Rmin/2 as printed and needs no factor 2^(1/6). Used for every partner, RNA or protein;
+# the only exception is a pair of bases, whose contact distance is BASE_BASE_CONTACT.
+RMIN_2 = {"P": 1.89, "S": 2.61, "PT": 1.89,
           "A": 2.52, "C": 2.43, "G": 2.70, "U": 2.43}
 BASE_BASE_CONTACT = 3.2
-
-# Rmin/2 (A) on TOPO's protein convention, for contacts between RNA and protein.
-RMIN_2 = {"P": 2.36, "S": 3.26, "PT": 2.36,
-          "A": 3.14, "C": 3.03, "G": 3.37, "U": 3.03}
 
 EPSILON_KJ = 0.8368            # 0.2 kcal/mol
 
@@ -94,4 +92,4 @@ def contact_distance(type_i: str, type_j: str) -> float:
     """RNA-RNA contact distance (A) between two bead types."""
     if type_i in BASES and type_j in BASES:
         return BASE_BASE_CONTACT
-    return RADIUS[type_i] + RADIUS[type_j]
+    return RMIN_2[type_i] + RMIN_2[type_j]
