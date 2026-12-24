@@ -4,7 +4,7 @@
 from typing import Any
 
 from ..parameters import rna_parameters
-from .rna import append_rna, mixed_matrices, rna_system
+from .rna import append_rna, has_rna, mixed_matrices, rna_system
 from .system import system
 from ..utils.nonbonded import build_nonbonded_interaction
 
@@ -290,8 +290,8 @@ class models:
 
     @staticmethod
     def buildProteinRNAModel(structure_file: str,
-                             sequence: str,
-                             temperature: float,
+                             sequence: str = None,
+                             temperature: float = None,
                              seed: int = None,
                              phosphate_charge: float = -1.0,
                              terminal_charge: float = 0.0,
@@ -310,7 +310,10 @@ class models:
         Parameters
         ----------
         structure_file : str
-            Protein structure (PDB/CIF).
+            Protein structure (PDB/CIF). Without ``sequence`` it must also contain the RNA
+            chain, all-atom: the RNA then starts from the position it has in the file, and
+            ``seed`` and ``rna_distance`` are not used. The file sets the starting
+            coordinates only; no protein-RNA contact becomes a native contact.
         sequence, temperature, seed, phosphate_charge, terminal_charge
             See :meth:`buildRNAModel`. ``seed`` also sets the RNA's starting position.
         rna_distance : float, optional (default: 1.0)
@@ -325,10 +328,18 @@ class models:
             The protein beads come first; ``rna_start`` is the index of the first RNA bead,
             and ``rna`` holds the :class:`~topo.core.rna.rna_system` it was built from.
         """
+        if temperature is None:
+            raise ValueError("buildProteinRNAModel needs a temperature (K).")
+        if sequence is not None and has_rna(structure_file):
+            raise ValueError(f"{structure_file} already contains RNA; remove the RNA sequence, or "
+                             f"the RNA from the file.")
         rna = rna_system(sequence, seed=seed, phosphate_charge=phosphate_charge,
-                         terminal_charge=terminal_charge)
+                         terminal_charge=terminal_charge,
+                         structure_file=structure_file if sequence is None else None)
+        start = ('coordinates from the structure file' if sequence is None
+                 else f'seed = {rna.seed}, {rna_distance:g} nm from the protein')
         print(f'Adding RNA: {len(rna.sequence)} nucleotides, {rna.n_atoms} beads, '
-              f'T = {float(temperature):g} K, seed = {rna.seed}, {rna_distance:g} nm from the protein')
+              f'T = {float(temperature):g} K, {start}')
         model = models.buildCoarseGrainModel(structure_file, rna=rna, rna_temperature=temperature,
                                              rna_distance=rna_distance, **protein_options)
         model.rna = rna

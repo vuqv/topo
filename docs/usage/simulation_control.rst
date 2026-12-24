@@ -108,7 +108,7 @@ description).
    * - ``pdb_file``
      - str (``—``)
      - yes, unless ``rna_sequence`` is set
-     - Input structure (``.pdb`` / ``.cif``) used to build the model (topology, force field) and, by default, the initial coordinates.
+     - Input structure (``.pdb`` / ``.cif``) used to build the model (topology, force field) and, by default, the initial coordinates. It may hold a protein in complex with one RNA chain, all-atom; do not set ``rna_sequence`` then. See :ref:`rna-from-structure`.
    * - ``model``
      - str (``topo``)
      - no
@@ -128,11 +128,11 @@ description).
    * - ``rna_sequence``
      - str (``—``)
      - no
-     - RNA sequence, 5′ to 3′, or the path of a FASTA / text file (``.fa``, ``.fasta``, ``.fna``, ``.txt``). T is read as U. Needs ``tcoupl = yes``; cannot be combined with ``anneal``. See :ref:`rna-model`.
+     - Not needed when ``pdb_file`` contains the RNA. RNA sequence, 5′ to 3′, or the path of a FASTA / text file (``.fa``, ``.fasta``, ``.fna``, ``.txt``). T is read as U. Needs ``tcoupl = yes``; cannot be combined with ``anneal``. See :ref:`rna-model`.
    * - ``rna_seed``
      - int (random)
      - no
-     - Seed of the generated starting coordinates. The value used is written to ``<outname>_rna.json``.
+     - Seed of the generated starting coordinates; not used for an RNA read from ``pdb_file``. The value used is written to ``<outname>_rna.json``.
    * - ``rna_phosphate_charge``
      - float (``-1``)
      - no
@@ -144,7 +144,7 @@ description).
    * - ``rna_distance``
      - float (``1.0``)
      - no
-     - With ``pdb_file``: starting distance (nm) between the protein and the closest RNA bead. The direction and orientation follow ``rna_seed``.
+     - With ``pdb_file`` and ``rna_sequence``: starting distance (nm) between the protein and the closest RNA bead. The direction and orientation follow ``rna_seed``.
    * - Integration & bonds
      -
      -

@@ -110,7 +110,8 @@ class SimulationConfig:
     domain_def: Optional[str] = None
     stride_output_file: Optional[str] = None
 
-    # RNA chain (topo.core.rna): alone, or with a protein when pdb_file is also set
+    # RNA chain (topo.core.rna): alone, or with a protein when pdb_file is also set. An RNA
+    # that is already in pdb_file is used as it is, without rna_sequence.
     rna_sequence: Optional[str] = None      # RNA sequence, or a FASTA / plain-text file
     rna_seed: Optional[int] = None          # starting coordinates; random when unset
     rna_phosphate_charge: float = -1.0
@@ -164,15 +165,27 @@ class SimulationConfig:
             kwargs['stride_output_file'] = self.stride_output_file
         return kwargs
 
+    def _rna_in_pdb_file(self) -> bool:
+        from topo.core.rna import has_rna                  # here, to avoid a circular import
+        return (self.pdb_file is not None and Path(self.pdb_file).is_file()
+                and has_rna(self.pdb_file))
+
+    def has_rna(self) -> bool:
+        """True if the run has an RNA chain, from ``rna_sequence`` or in ``pdb_file``."""
+        return self.rna_sequence is not None or self._rna_in_pdb_file()
+
     def check_rna(self) -> None:
         """Raise ``ValueError`` for settings that cannot be combined with an RNA."""
-        if self.rna_sequence is None:
+        if not self.has_rna():
             return
+        if self.rna_sequence is not None and self._rna_in_pdb_file():
+            raise ValueError(f"{self.pdb_file} already contains RNA; remove rna_sequence, or the "
+                             f"RNA from the file.")
         if not self.tcoupl:
-            raise ValueError("rna_sequence needs tcoupl = yes: the stacking energy depends "
+            raise ValueError("A run with RNA needs tcoupl = yes: the stacking energy depends "
                              "on the temperature ref_t.")
         if self.anneal:
-            raise ValueError("anneal = yes cannot be used with rna_sequence: the stacking "
+            raise ValueError("anneal = yes cannot be used with RNA: the stacking "
                              "energy is defined for one temperature, ref_t.")
 
     def rna_kwargs(self) -> dict:
@@ -181,6 +194,7 @@ class SimulationConfig:
                       phosphate_charge=self.rna_phosphate_charge,
                       terminal_charge=self.rna_terminal_charge)
         if self.pdb_file is not None:
+            kwargs['sequence'] = self.rna_sequence
             return dict(kwargs, rna_distance=self.rna_distance, **self.build_kwargs())
         return dict(kwargs, minimize=self.minimize, box_dimension=self.box_dimension,
                     check_forces=not self.restart)
@@ -518,7 +532,7 @@ def read_simulation_config(config_file: str, verbose: bool = True) -> Simulation
         log(f'STRIDE output file: {cfg.stride_output_file}')
 
     cfg.rna_sequence = params.get('rna_sequence', cfg.rna_sequence)
-    if cfg.rna_sequence is not None:
+    if cfg.has_rna():
         seed_val = str(params.get('rna_seed', '')).strip()
         cfg.rna_seed = int(seed_val) if seed_val else None
         cfg.rna_phosphate_charge = float(params.get('rna_phosphate_charge',
@@ -526,8 +540,11 @@ def read_simulation_config(config_file: str, verbose: bool = True) -> Simulation
         cfg.rna_terminal_charge = float(params.get('rna_terminal_charge',
                                                     cfg.rna_terminal_charge))
         cfg.rna_distance = float(params.get('rna_distance', cfg.rna_distance))
-        log(f'RNA: {cfg.rna_sequence} (seed: '
-            f'{"random" if cfg.rna_seed is None else cfg.rna_seed})')
+        if cfg.rna_sequence is None:
+            log(f'RNA: read from {cfg.pdb_file}')
+        else:
+            log(f'RNA: {cfg.rna_sequence} (seed: '
+                f'{"random" if cfg.rna_seed is None else cfg.rna_seed})')
     cfg.check_rna()
 
     cfg.output_dir = params.get('output_dir', cfg.output_dir)

@@ -824,6 +824,30 @@ which is the only attraction between protein and RNA. The protein keeps its own 
 rule (1-2 and 1-3 pairs). Without periodic boundaries nothing keeps the two molecules
 together, so set ``pbc`` and ``box_dimension``.
 
+.. _rna-from-structure:
+
+.. rubric:: Starting from a protein–RNA complex
+
+When ``pdb_file`` contains an RNA chain, TOPO reads the sequence and the starting position
+of the RNA from it, and ``rna_sequence`` must not be set:
+
+.. code-block:: ini
+
+   pdb_file = complex.pdb     ; all-atom protein and RNA
+   minimize = yes
+
+The phosphate bead is at the center of mass of P, OP1, OP2 and O5′, the sugar bead at that
+of the other sugar atoms with O3′, and the base bead at that of the base. The phosphate of
+the first nucleotide may be absent; it and the terminal phosphate are then placed with
+ideal bonds and angles.
+
+The file sets the starting coordinates of the RNA only. The RNA has no native structure,
+and protein–RNA contacts of the complex do not become native contacts, so the RNA can
+leave its binding site. Prepare the file with one RNA chain without breaks, all heavy
+atoms present, and only A, C, G and U; anything else stops the run with a message that
+names the residue. Use ``minimize = yes``, because beads of a tight complex can start
+closer than their contact distance.
+
 Three points differ from the publication: ε (0.2 in place of 1 kcal/mol), the phosphate
 charge (−1 in place of a reduced charge that depends on temperature and ions), and the
 P(i)–S(i) and S(i)–P(i+1) bond lengths, which are swapped in SI Table S1 and corrected

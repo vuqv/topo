@@ -63,12 +63,11 @@ def build_system(cfg) -> BuiltSystem:
     PSF topology (and a ``_multi.psf`` for multi-copy runs), and add a
     ``CMMotionRemover`` only when ``nstcomm`` is set.
     """
-    rna = getattr(cfg, 'rna_sequence', None) is not None
+    rna = cfg.has_rna()
     if rna:
         cfg.check_rna()
         if cfg.pdb_file is not None:
-            cgModel = topo.models.buildProteinRNAModel(cfg.pdb_file, cfg.rna_sequence,
-                                                       **cfg.rna_kwargs())
+            cgModel = topo.models.buildProteinRNAModel(cfg.pdb_file, **cfg.rna_kwargs())
         else:
             cgModel = topo.models.buildRNAModel(cfg.rna_sequence, **cfg.rna_kwargs())
     else:
@@ -124,7 +123,9 @@ def _write_rna_record(cfg, model) -> None:
     rna = model.rna if mixed else model
     record = dict(sequence=rna.sequence, n_nucleotides=len(rna.sequence),
                   n_beads=rna.n_atoms, first_bead=model.rna_start if mixed else 0, seed=rna.seed,
-                  protein=cfg.pdb_file, distance_nm=cfg.rna_distance if mixed else None,
+                  protein=cfg.pdb_file,
+                  start="pdb_file" if rna.seed is None else "generated",
+                  distance_nm=cfg.rna_distance if mixed and rna.seed is not None else None,
                   temperature_K=cfg.ref_t.value_in_unit(unit.kelvin),
                   phosphate_charge=cfg.rna_phosphate_charge,
                   terminal_charge=cfg.rna_terminal_charge,
