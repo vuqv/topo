@@ -48,6 +48,12 @@ Conditional files:
   ``anneal = yes``: the quench-phase trajectory and log, kept separate from the
   production ``.dcd`` / ``.log`` so the hot phase never contaminates your
   production ensemble. See :doc:`../tutorials/A6_anneal`.
+* ``<outname>_start.pdb`` / ``<outname>_rna.json``: written when the system contains an
+  RNA chain: the starting structure of the whole system (protein and RNA beads), and the
+  RNA sequence, seed, charges, temperature and index of the first RNA bead. In a run of
+  protein with RNA, the ``.psf``, ``.dcd`` and ``_final.pdb`` files hold both molecules,
+  protein first, while ``<pdb_prefix>_CA.pdb`` holds the protein only. See
+  :doc:`../tutorials/A8_rna_chain` and :doc:`../tutorials/A9_protein_rna`.
 * ``<pdb_prefix>_stride.dat``: cached STRIDE hydrogen-bond output, written next
   to the input PDB (not in the run folder) the first time the model is built.
   Reused automatically on later runs; delete to force regeneration.

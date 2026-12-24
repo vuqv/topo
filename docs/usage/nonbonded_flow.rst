@@ -439,8 +439,8 @@ The builder then creates one or two contact forces from the matrices:
 .. literalinclude:: ../../topo/core/models.py
    :language: python
    :caption: topo/core/models.py
-   :start-at: if idr is None:
-   :end-at: idr_idx, folded_idx, idr['epsilon_kj'])
+   :start-at: if idr is None and rna is None:
+   :end-at: idr_idx + rna_idx, folded_idx, epsilon_kj)
    :lineno-match:
    :dedent:
 
@@ -458,6 +458,11 @@ disordered × folded:
    :end-at: self.idr_non_bonded_force.addInteractionGroup(idr_idx, folded_idx)
    :lineno-match:
    :dedent:
+
+When the system contains an RNA chain (:ref:`rna-model`), its beads are added to the
+disordered ones in these groups, with :math:`\lambda_{ij} = 0` for every pair that
+includes an RNA bead. The Ashbaugh–Hatch force is then created even if the protein has
+no disordered residue, and the Gō force keeps folded × folded pairs only.
 
 Both forces read the same matrix of well positions. The Gō force reads the
 matrix of well depths. The Ashbaugh–Hatch force reads

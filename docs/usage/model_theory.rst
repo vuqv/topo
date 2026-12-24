@@ -691,8 +691,9 @@ chain uses. See :ref:`theory-rmin2-transferable` immediately after the table.
 
 Only the 20 standard amino acids are parameterized; structures containing
 non-standard or modified residues (e.g. phosphorylated residues) are not
-supported and raise an error at build time. RNA sites P, R, BR are defined for
-planned nucleic-acid support.
+supported and raise an error at build time. The RNA sites P, R and BR are the
+beads of the coarse-grained ribosome. The mobile RNA chain has its own bead types and
+parameters: see :ref:`rna-model`.
 
 .. _theory-rmin2-transferable:
 

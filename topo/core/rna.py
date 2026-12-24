@@ -78,7 +78,7 @@ def _unit(v):
 
 
 def _place(a, b, c, length, angle, dihedral):
-    """Position of d with |cd| = length, angle b-c-d and dihedral a-b-c-d."""
+    """Position of d, at ``length`` from c, with angle b-c-d and dihedral a-b-c-d."""
     bc = _unit(c - b)
     n = _unit(np.cross(b - a, bc))
     m = np.cross(n, bc)

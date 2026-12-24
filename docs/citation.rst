@@ -141,6 +141,11 @@ MD engine (always). All dynamics run on OpenMM:
   for molecular dynamics. *PLoS Comput. Biol.* **13**\ (7):e1005659 (2017).
   https://doi.org/10.1371/journal.pcbi.1005659
 
+RNA model. If your simulation contains an RNA chain (:ref:`rna-model`), cite the source of
+its parameters:
+
+* Zhang, Maity & Nguyen. *Biophys. J.* **125**:3456 (2026).
+
 Codon dwell-time datasets. If you run synthesis with a species dwell-time
 table (see :doc:`usage/codon_dwell_times`), cite the source dataset:
 

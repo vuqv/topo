@@ -12,6 +12,11 @@ All notable changes to TOPO are documented here. The format is loosely based on
   electrostatics. Parameters from Zhang, Maity & Nguyen, Biophys. J. 125, 3456 (2026),
   with `eps = 0.2` kcal/mol for the excluded volume. RNA and protein interact through
   excluded volume and electrostatics only. Protein-only simulations are unchanged.
+- **Protein–RNA complex from one structure file.** When `pdb_file` contains an RNA chain,
+  its sequence and starting coordinates are read from the file and `rna_sequence` must not
+  be set. RNA in `pdb_file` was ignored before; remove it from the file to simulate the
+  protein alone.
+- **Tutorials A.8 (an RNA chain) and A.9 (protein with RNA).**
 - **Tutorial C.1: temperature replica-exchange MD (T-REMD)**, the first of a new
   Part C, "Advanced tutorials". Runs T-REMD on 1JO8 with a hand-written driver or
   openmmtools, then uses MBAR for the heat capacity, melting temperature and
@@ -24,6 +29,8 @@ All notable changes to TOPO are documented here. The format is loosely based on
   remain TOPO's, so this is not the published CALVADOS 2 force field.
 
 ### Changed
+- The Ashbaugh–Hatch force is evaluated directly from `R_ij`, without converting it to
+  `sigma_ij`. The function is the same; its OpenMM global parameter `rmin_scale` is gone.
 - **BREAKING: the per-amino-acid `Rmin_2` table is now `rvdw * 2^(1/6)` from the
   full-precision transferable residue vdW radii.** The previous values were
   O'Brien's rounded radii; the new ones differ by at most 1.4%. This shifts the

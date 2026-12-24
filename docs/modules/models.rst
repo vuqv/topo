@@ -1,12 +1,14 @@
 Models
 ======
 
-The ``models`` module provides a single entry point for building the TOPO
-coarse-grained system: :meth:`~topo.core.models.models.buildCoarseGrainModel`. It
+The ``models`` module builds the TOPO coarse-grained system. For a protein the
+entry point is :meth:`~topo.core.models.models.buildCoarseGrainModel`. It
 reads a structure, keeps the alpha-carbon atoms, and assembles the full force
 field (bonds, angles, periodic torsions, Yukawa electrostatics, and the
 structure-based contact potential), returning a :class:`topo.core.system.system`
-object ready to simulate.
+object ready to simulate. :meth:`~topo.core.models.models.buildRNAModel` builds an
+unstructured RNA chain and :meth:`~topo.core.models.models.buildProteinRNAModel` a protein
+with an RNA chain (:ref:`rna-model`).
 
 .. note::
 

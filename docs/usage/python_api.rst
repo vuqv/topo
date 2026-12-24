@@ -13,6 +13,7 @@ The most useful names are re-exported at the top level of the ``topo`` package:
    import topo
    # model building
    topo.models.buildCoarseGrainModel
+   topo.models.buildRNAModel, topo.models.buildProteinRNAModel
    topo.system
    # config + reporter
    topo.read_simulation_config, topo.SimulationConfig, topo.topoReporter
@@ -25,7 +26,8 @@ The most useful names are re-exported at the top level of the ``topo`` package:
 Build a model from a structure
 ------------------------------
 
-:meth:`topo.models.buildCoarseGrainModel` is the single entry point. It reads a
+:meth:`topo.models.buildCoarseGrainModel` is the entry point for a protein (for RNA, see
+:ref:`python-rna`). It reads a
 structure, keeps the Cα atoms, and assembles the full force field (bonds, angles,
 torsions, Yukawa electrostatics, and the structure-based contacts). It returns a
 :class:`topo.core.system.system` object holding the OpenMM ``System``,
@@ -93,6 +95,31 @@ Useful attributes and methods of the returned object:
 * ``cg.dumpForceFieldData("ff.txt")``: dump all force-field parameters to text.
 * ``cg.reportEnergy(simulation, header=...)``: print the total and per-force-group
   energy of a simulation's current state.
+
+
+.. _python-rna:
+
+Build a model with RNA
+----------------------
+
+.. code-block:: python
+
+   # an RNA chain on its own
+   rna = topo.models.buildRNAModel("GACUUGCAAG", temperature=300, seed=1)
+
+   # a protein with an RNA generated from its sequence
+   cg = topo.models.buildProteinRNAModel(
+       "P0CX28_clean.pdb", "GACUUGCAAG", temperature=300, seed=1,
+       rna_distance=1.0, domain_def="domain.yaml", box_dimension=20)
+
+   # a protein-RNA complex: sequence and starting position are read from the file
+   cg = topo.models.buildProteinRNAModel(
+       "5EN1_complex.pdb", temperature=300, minimize=True, box_dimension=20)
+
+The stacking energy depends on ``temperature``, so run the dynamics at the same value. In
+the mixed models the protein beads come first and ``cg.rna_start`` is the index of the
+first RNA bead. Further keyword arguments go to ``buildCoarseGrainModel``. The model is
+described in :ref:`rna-model`.
 
 
 Run dynamics yourself
