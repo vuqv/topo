@@ -855,6 +855,27 @@ charge (−1 in place of a reduced charge that depends on temperature and ions),
 P(i)–S(i) and S(i)–P(i+1) bond lengths, which are swapped in SI Table S1 and corrected
 here. The bonds are always harmonic; ``constraints`` has no effect on them.
 
+.. _rna-limits:
+
+.. rubric:: Limitations and planned extensions
+
+Limitations of the current RNA model:
+
+* One RNA chain per system. Several interacting RNA chains, such as a duplex or many RNAs
+  in a condensate, are not supported.
+* No base pairing, tertiary stacking or explicit Mg\ :sup:`2+`.
+* No attraction between RNA and protein other than charge.
+* One temperature per run.
+
+Extensions to consider:
+
+* **Several RNA chains in one system.** The code numbers the beads as a single chain, so
+  bonds, angles, stacking and exclusions would have to be built chain by chain. The input
+  (``rna_sequence`` and ``pdb_file``) and the starting placement would have to accept more
+  than one chain. The energy function itself would not change.
+* **A residue–nucleotide contact table**, for attraction beyond charge. It can use the same
+  Ashbaugh–Hatch force with λ > 0 for chosen pairs.
+
 
 Temperature, dynamics, and ensembles
 ------------------------------------

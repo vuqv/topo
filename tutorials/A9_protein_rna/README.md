@@ -108,3 +108,6 @@ contact distance.
   RNA, that do not interact with each other.
 - Constant temperature.
 - No base pairing.
+
+Limits of the model and planned extensions are listed in
+[Unstructured RNA](../usage/model_theory.rst).

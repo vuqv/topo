@@ -132,6 +132,6 @@ Settled by Quyen, 2026-12-24:
 
 ## Known limits
 
-- One RNA chain per system. Bead indexing assumes a single chain (P, S, B, ..., terminal phosphate).
+- One RNA chain per system. Bead indexing assumes a single chain (P, S, B, ..., terminal phosphate). To extend later (Quyen, 2026-12-25): build bonds, angles, stacking and exclusions per chain, and accept several chains in the input and the starting placement.
 - No base pairing, tertiary stacking or explicit Mg²⁺.
 - No protein–RNA attraction other than charge. In a test from PDB 5EN1 (7 nucleotides) the RNA left its binding site in less than 0.1 ns.

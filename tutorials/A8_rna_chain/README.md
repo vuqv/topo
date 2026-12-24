@@ -70,6 +70,9 @@ with each other, such as a duplex, are not supported. `n_copies` is something el
 independent copies of the whole system, and the RNA of one copy does not feel the RNA of
 another.
 
+Limits of the model and planned extensions are listed in
+[Unstructured RNA](../usage/model_theory.rst).
+
 ## Try next
 
 - **Another sequence.** Use 30 A's. Adenines stack more strongly than uracils; a
