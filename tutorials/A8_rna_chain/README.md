@@ -1,0 +1,73 @@
+# Tutorial A.8: An RNA chain
+
+**Goal:** simulate an unstructured RNA from its sequence and measure its radius of
+gyration (Rg).
+
+**Time:** about 2 minutes on a T4 GPU.
+
+**Prerequisite:** [Tutorial A.1](A1_single_domain.md) for the runner and
+[Tutorial A.4](A4_multicopy.md) for many copies in one run.
+
+---
+
+## The model in brief
+
+Each nucleotide has three beads: phosphate (P), sugar (S) and base (B). One more phosphate
+follows the last nucleotide, so N nucleotides give 3N + 1 beads. Neighbouring bases stack,
+phosphates repel each other, and all beads have a hard core. There is **no base pairing**: use
+this model for unstructured RNA only. Details: [Unstructured RNA](../usage/model_theory.rst).
+
+## Files in this folder
+
+| File | Role |
+|------|------|
+| `md.ini` | Simulation settings, with the RNA sequence. |
+| `rg.py` | Computes Rg after the run. |
+
+There is no PDB file and no `domain.yaml`: everything follows from the sequence.
+
+## The input
+
+```ini
+rna_sequence = UUUUUUUUUUUUUUUUUUUUUUUUUUUUUU   ; 5' to 3', or the path of a FASTA file
+rna_seed = 1
+tcoupl = yes
+ref_t = 293.15
+```
+
+- `rna_sequence`: A, C, G and U; T is read as U.
+- `rna_seed`: sets the shape of the generated starting chain. Without it the seed is random; the
+  value used is saved in `traj/traj_rna.json`.
+- `ref_t` also sets the stacking energy, so the temperature must stay constant. A run with
+  `anneal = yes` or `tcoupl = no` stops with an error.
+
+All options are listed in [Simulation control options](../usage/simulation_control.rst).
+
+## Run it
+
+```bash
+topo-mdrun -f md.ini
+python rg.py
+```
+
+Besides the usual files (see [Tutorial A.3](A3_restart.md)), `traj/` holds `traj_start.pdb` (the
+starting chain) and `traj_rna.json` (sequence, seed and charges).
+
+## What to look for
+
+```
+160 frames, 100 copies
+Rg = 26.78 +/- 0.05 A
+```
+
+This is rU30 at 20 °C. The measured value is 26.8 ± 0.6 Å, and the published simulation of the
+model gives 26.29 Å (Zhang, Maity and Nguyen, *Biophys. J.* 125, 3456, 2026).
+
+## Try next
+
+- **Another sequence.** Use 30 A's. Adenines stack more strongly than uracils; a
+  long run gives 25.5 Å.
+- **Longer sampling.** The demo is 15 ns per copy. For a measurement use 300 ns
+  (`md_steps = 20_000_000`).
+- **No GPU?** Set `device = CPU` and lower `n_copies` to 5 and `md_steps` to 100_000.
+- **RNA with a protein:** [Tutorial A.9](A9_protein_rna.md).

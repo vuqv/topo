@@ -21,6 +21,8 @@ A4_multicopy
 A5_opt_nscal
 A6_anneal
 A7_idr_mixed
+A8_rna_chain
+A9_protein_rna
 ```
 
 ```{toctree}

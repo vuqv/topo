@@ -200,9 +200,11 @@ Ready-to-run, ordered examples live in [`tutorials/`](tutorials/):
 | 5  | `A5_opt_nscal`                   | Automatically calibrate the contact `nscale`.            |
 | 6  | `A6_anneal_quench`               | Temperature ramps to melt/quench and observe (un)folding.|
 | 7  | `A7_idr_mixed_protein`           | Mark tails/loops intrinsically disordered (IDR regions).  |
-| 8  | `B1_translation_cylinder`        | Co-translational synthesis through an analytic tunnel.    |
-| 9  | `B2_ribosome_synthesis`          | Co-translational synthesis on a CG ribosome.             |
-| 10 | `C1_temperature_remd`            | T-REMD and MBAR: heat capacity, Tm, folding stability.    |
+| 8  | `A8_rna_chain`                   | An unstructured RNA chain, built from its sequence.       |
+| 9  | `A9_protein_rna`                 | One protein with one RNA, from a sequence or a complex.   |
+| 10 | `B1_translation_cylinder`        | Co-translational synthesis through an analytic tunnel.    |
+| 11 | `B2_ribosome_synthesis`          | Co-translational synthesis on a CG ribosome.             |
+| 12 | `C1_temperature_remd`            | T-REMD and MBAR: heat capacity, Tm, folding stability.    |
 
 ## Running a full study (protocol for users and AI agents)
 
