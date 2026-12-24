@@ -245,7 +245,8 @@ def test_stacking_minimum_and_periodicity(step):
 
 def test_stacking_uses_the_run_temperature():
     for temperature in (280.0, 310.0):
-        force = build(temperature=temperature).stackingForce
+        model = build(temperature=temperature)               # owns the force: keep it alive
+        force = model.stackingForce
         assert force.getNumBonds() == len(SEQ) - 1
         assert force.getGlobalParameterName(0) == "stacking_T"
         assert force.getGlobalParameterDefaultValue(0) == temperature
