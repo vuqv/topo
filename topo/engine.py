@@ -66,7 +66,11 @@ def build_system(cfg) -> BuiltSystem:
     rna = getattr(cfg, 'rna_sequence', None) is not None
     if rna:
         cfg.check_rna()
-        cgModel = topo.models.buildRNAModel(cfg.rna_sequence, **cfg.rna_kwargs())
+        if cfg.pdb_file is not None:
+            cgModel = topo.models.buildProteinRNAModel(cfg.pdb_file, cfg.rna_sequence,
+                                                       **cfg.rna_kwargs())
+        else:
+            cgModel = topo.models.buildRNAModel(cfg.rna_sequence, **cfg.rna_kwargs())
     else:
         cgModel = topo.models.buildCoarseGrainModel(cfg.pdb_file, **cfg.build_kwargs())
     print("Model built successfully...")
@@ -87,7 +91,7 @@ def build_system(cfg) -> BuiltSystem:
         # On restart, keep the files of the original run: its seed set the start.
         if not cfg.restart:
             _write_rna_record(cfg, cgModel)
-    else:
+    if cfg.pdb_file is not None:
         # Also write the native structure in CG (CA-only) resolution. After
         # buildCoarseGrainModel, cgModel.topology/positions hold only the alpha
         # carbons, so this is the input structure coarse-grained -- a reference for
@@ -95,7 +99,7 @@ def build_system(cfg) -> BuiltSystem:
         # input pdb_file basename (e.g. P0CX28_clean.pdb -> P0CX28_clean_CA.pdb) so
         # it is tied to the source structure rather than the run's outname.
         ca_native = str(Path(cfg.output_dir) / f'{Path(cfg.pdb_file).stem}_CA.pdb')
-        cgModel.dumpStructure(ca_native)
+        cgModel.dumpStructure(ca_native, protein_only=True)
         if not getattr(cfg, 'quiet', False):
             print(f"Wrote native CG (CA-only) structure to {ca_native}")
 
@@ -114,10 +118,13 @@ def build_system(cfg) -> BuiltSystem:
 
 
 def _write_rna_record(cfg, model) -> None:
-    """Write the starting RNA structure and what is needed to rebuild it."""
+    """Write the starting structure and what is needed to rebuild the RNA."""
     model.dumpStructure(cfg.output_path('_start.pdb'))
-    record = dict(sequence=model.sequence, n_nucleotides=len(model.sequence),
-                  n_beads=model.n_atoms, seed=model.seed,
+    mixed = cfg.pdb_file is not None
+    rna = model.rna if mixed else model
+    record = dict(sequence=rna.sequence, n_nucleotides=len(rna.sequence),
+                  n_beads=rna.n_atoms, first_bead=model.rna_start if mixed else 0, seed=rna.seed,
+                  protein=cfg.pdb_file, distance_nm=cfg.rna_distance if mixed else None,
                   temperature_K=cfg.ref_t.value_in_unit(unit.kelvin),
                   phosphate_charge=cfg.rna_phosphate_charge,
                   terminal_charge=cfg.rna_terminal_charge,

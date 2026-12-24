@@ -6,12 +6,12 @@ All notable changes to TOPO are documented here. The format is loosely based on
 ## [Unreleased]
 
 ### Added
-- **Isolated, unstructured RNA chain** (`rna_sequence` in `md.ini`, or
-  `topo.models.buildRNAModel`): three beads per nucleotide with harmonic bonds and
-  angles, stacking between consecutive bases, excluded volume and electrostatics.
-  Parameters from Zhang, Maity & Nguyen, Biophys. J. 125, 3456 (2026), with
-  `eps = 0.2` kcal/mol for the excluded volume. It cannot yet be combined with a
-  protein. Protein-only simulations are unchanged.
+- **Unstructured RNA chain, alone or with a protein** (`rna_sequence` in `md.ini`, or
+  `topo.models.buildRNAModel` / `buildProteinRNAModel`): three beads per nucleotide with
+  harmonic bonds and angles, stacking between consecutive bases, excluded volume and
+  electrostatics. Parameters from Zhang, Maity & Nguyen, Biophys. J. 125, 3456 (2026),
+  with `eps = 0.2` kcal/mol for the excluded volume. RNA and protein interact through
+  excluded volume and electrostatics only. Protein-only simulations are unchanged.
 - **Tutorial C.1: temperature replica-exchange MD (T-REMD)**, the first of a new
   Part C, "Advanced tutorials". Runs T-REMD on 1JO8 with a hand-written driver or
   openmmtools, then uses MBAR for the heat capacity, melting temperature and

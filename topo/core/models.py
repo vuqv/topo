@@ -3,7 +3,8 @@
 
 from typing import Any
 
-from .rna import rna_system
+from ..parameters import rna_parameters
+from .rna import append_rna, mixed_matrices, rna_system
 from .system import system
 from ..utils.nonbonded import build_nonbonded_interaction
 
@@ -23,7 +24,10 @@ class models:
                      stride_output_file: str = None,
                      box_dimension: Any = None,
                      constraints: Any = 'AllBonds',
-                     check_forces: bool = True):
+                     check_forces: bool = True,
+                     rna: rna_system = None,
+                     rna_temperature: float = None,
+                     rna_distance: float = 1.0):
         """
         Build a topology-based coarse-grained model for a folded protein system.
 
@@ -58,6 +62,8 @@ class models:
             input structure. Set False when restarting from a checkpoint, where
             the input-structure energy is irrelevant (the loaded state, not the
             PDB geometry, is what gets simulated).
+        rna, rna_temperature, rna_distance
+            RNA chain to add; use :meth:`buildProteinRNAModel` instead of setting these.
 
         Returns
         -------
@@ -148,6 +154,9 @@ class models:
         else:
             use_pbc = False
 
+        if rna is not None:
+            append_rna(topo_model, rna, rna_temperature, rna_distance, use_pbc)
+
         topo_model.addYukawaForces(use_pbc)
 
         # non-bonded interaction
@@ -169,6 +178,10 @@ class models:
                 f"(domain_def={domain_def!r}, stride_output_file={stride_output_file!r}): {e}"
             ) from e
 
+        n_protein = len(rmin_2)
+        if rna is not None:
+            rmin_matrix, energy_matrix = mixed_matrices(rmin_matrix, energy_matrix, rmin_2, rna)
+            rmin_2 = list(rmin_2) + list(rna.particle_rmin_2)
         print(f'  contact matrices: {rmin_matrix.shape}')
 
         # Store the matrices on the model for later use
@@ -186,18 +199,24 @@ class models:
         # keeps {folded} x {folded} (a native contact, desolvation barrier and all),
         # while every pair touching an IDR bead goes to the Ashbaugh-Hatch 12-6. The
         # partition is computed once, here, and neither force's groups are widened later.
-        if idr is None:
+        # RNA beads join the disordered ones: their pairs are Ashbaugh-Hatch with lambda = 0.
+        if idr is None and rna is None:
             topo_model.addCustomNonBondedForce(rmin_matrix, energy_matrix, use_pbc)
         else:
-            idr_idx = [int(i) for i in idr['idx']]
-            folded_idx = sorted(set(range(topo_model.n_atoms)) - set(idr_idx))
+            idr_idx = [] if idr is None else [int(i) for i in idr['idx']]
+            epsilon_kj = rna_parameters.EPSILON_KJ if idr is None else idr['epsilon_kj']
+            if rna is not None and epsilon_kj != rna_parameters.EPSILON_KJ:
+                raise ValueError(f"The IDR model uses epsilon = {epsilon_kj} kJ/mol and the RNA "
+                                 f"{rna_parameters.EPSILON_KJ}; one force cannot hold both.")
+            folded_idx = sorted(set(range(n_protein)) - set(idr_idx))
+            rna_idx = list(range(n_protein, topo_model.n_atoms))
             print(f'  disorder: {len(idr_idx)} IDR bead(s), {len(folded_idx)} folded '
-                  f'(epsilon = {idr["epsilon_kj"]} kJ/mol)')
+                  f'(epsilon = {epsilon_kj} kJ/mol)' + (f', {len(rna_idx)} RNA' if rna_idx else ''))
             topo_model.addCustomNonBondedForce(rmin_matrix, energy_matrix, use_pbc,
                                                interaction_group=(folded_idx, folded_idx))
             topo_model.addIDRNonBondedForce(rmin_matrix,
-                                            energy_matrix / idr['epsilon_kj'], use_pbc,
-                                            idr_idx, folded_idx, idr['epsilon_kj'])
+                                            energy_matrix / epsilon_kj, use_pbc,
+                                            idr_idx + rna_idx, folded_idx, epsilon_kj)
 
         # Generate the system object and add previously generated forces. The
         # bond-distance check always runs (it validates the built geometry); the
@@ -267,4 +286,50 @@ class models:
         model.addHarmonicAngleForces(use_pbc)
         model.addStackingForce(temperature, use_pbc)
         model.createSystemObject(minimize=minimize, check_large_forces=check_forces)
+        return model
+
+    @staticmethod
+    def buildProteinRNAModel(structure_file: str,
+                             sequence: str,
+                             temperature: float,
+                             seed: int = None,
+                             phosphate_charge: float = -1.0,
+                             terminal_charge: float = 0.0,
+                             rna_distance: float = 1.0,
+                             **protein_options):
+        """
+        Build one protein (folded, disordered or both) together with one RNA chain.
+
+        Every pair with an RNA bead has excluded volume only (Ashbaugh-Hatch, lambda = 0),
+        and charged residues interact with the phosphates through the Yukawa force. The
+        protein's own terms are those of :meth:`buildCoarseGrainModel`.
+
+        Without periodic boundaries nothing keeps the two molecules together: use
+        ``box_dimension`` to set the concentration.
+
+        Parameters
+        ----------
+        structure_file : str
+            Protein structure (PDB/CIF).
+        sequence, temperature, seed, phosphate_charge, terminal_charge
+            See :meth:`buildRNAModel`. ``seed`` also sets the RNA's starting position.
+        rna_distance : float, optional (default: 1.0)
+            Starting distance (nm) between the protein and the closest RNA bead.
+        **protein_options
+            Passed to :meth:`buildCoarseGrainModel` (``domain_def``, ``constraints``,
+            ``box_dimension``, ``minimize``, ...).
+
+        Returns
+        -------
+        topo.core.system
+            The protein beads come first; ``rna_start`` is the index of the first RNA bead,
+            and ``rna`` holds the :class:`~topo.core.rna.rna_system` it was built from.
+        """
+        rna = rna_system(sequence, seed=seed, phosphate_charge=phosphate_charge,
+                         terminal_charge=terminal_charge)
+        print(f'Adding RNA: {len(rna.sequence)} nucleotides, {rna.n_atoms} beads, '
+              f'T = {float(temperature):g} K, seed = {rna.seed}, {rna_distance:g} nm from the protein')
+        model = models.buildCoarseGrainModel(structure_file, rna=rna, rna_temperature=temperature,
+                                             rna_distance=rna_distance, **protein_options)
+        model.rna = rna
         return model

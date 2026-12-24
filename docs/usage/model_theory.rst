@@ -774,7 +774,7 @@ practice the term acts as a soft excluded volume. An earlier pure
 Unstructured RNA
 -----------------
 
-TOPO can simulate an isolated, unstructured RNA chain with three beads per nucleotide:
+TOPO can simulate an unstructured RNA chain, alone or with a protein, with three beads per nucleotide:
 phosphate (P), sugar (S) and base (B). One more phosphate follows the last nucleotide,
 because the last stacking term needs it, so N nucleotides give 3N + 1 beads. The
 parameters are those of Zhang, Maity and Nguyen, *Biophys. J.* 125, 3456 (2026), SI
@@ -803,6 +803,26 @@ The excluded volume is the Ashbaugh–Hatch force of disordered residues with λ
 ε = 0.8368 kJ/mol. Phosphates carry charge −1 in the Yukawa force; the terminal
 phosphate is neutral by default. Only directly bonded beads are excluded, so
 neighbouring phosphates repel each other.
+
+With a protein, every pair is evaluated by one short-range force:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Pair
+     - Short-range force
+   * - folded–folded
+     - 12-10-6
+   * - IDR–IDR, IDR–folded
+     - Ashbaugh–Hatch, λ from the IDR model
+   * - RNA–RNA, RNA–IDR, RNA–folded
+     - Ashbaugh–Hatch, λ = 0
+
+The contact distance of an RNA–protein pair is the sum of the two :math:`R_\mathrm{min}/2`
+values. Charged residues also interact with the phosphates through the Yukawa force,
+which is the only attraction between protein and RNA. The protein keeps its own exclusion
+rule (1-2 and 1-3 pairs). Without periodic boundaries nothing keeps the two molecules
+together, so set ``pbc`` and ``box_dimension``.
 
 Three points differ from the publication: ε (0.2 in place of 1 kcal/mol), the phosphate
 charge (−1 in place of a reduced charge that depends on temperature and ions), and the

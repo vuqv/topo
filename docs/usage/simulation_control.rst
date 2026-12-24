@@ -121,14 +121,14 @@ description).
      - str (``—``)
      - no
      - Path to a precomputed STRIDE output. If omitted, STRIDE is run automatically on the structure (and cached to ``{prefix}_stride.dat``).
-   * - Isolated RNA chain: optional, replaces ``pdb_file``
+   * - RNA chain: optional, alone or with the protein of ``pdb_file``
      -
      -
      -
    * - ``rna_sequence``
      - str (``—``)
      - no
-     - RNA sequence, 5′ to 3′, or the path of a FASTA / text file (``.fa``, ``.fasta``, ``.fna``, ``.txt``). T is read as U. Needs ``tcoupl = yes``; cannot be combined with ``pdb_file`` or ``anneal``. See :ref:`rna-model`.
+     - RNA sequence, 5′ to 3′, or the path of a FASTA / text file (``.fa``, ``.fasta``, ``.fna``, ``.txt``). T is read as U. Needs ``tcoupl = yes``; cannot be combined with ``anneal``. See :ref:`rna-model`.
    * - ``rna_seed``
      - int (random)
      - no
@@ -141,6 +141,10 @@ description).
      - float (``0``)
      - no
      - Charge of the phosphate after the last nucleotide.
+   * - ``rna_distance``
+     - float (``1.0``)
+     - no
+     - With ``pdb_file``: starting distance (nm) between the protein and the closest RNA bead. The direction and orientation follow ``rna_seed``.
    * - Integration & bonds
      -
      -

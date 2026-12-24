@@ -166,7 +166,9 @@ class system:
         self.angles_indexes = []
         self.n_angles = None
         self.gaussianAngleForce = None
-        # RNA only (topo.core.rna)
+        # RNA only (topo.core.rna). rna_start is the index of the first RNA bead when RNA is
+        # appended to a protein.
+        self.rna_start = None
         self.harmonicAngleForce = None
         self.stackingForce = None
 
@@ -622,6 +624,20 @@ class system:
                 # print(f"{torsion[0].residue.name}, {torsion[1].residue.name}, {torsion[2].residue.name}, {torsion[3].residue.name}, {j}: {k_D_j:.6f}\t{delta_j:.6f}")
 
 
+    def _add_exclusions(self, force) -> None:
+        """Exclude bonded neighbours from a nonbonded force.
+
+        A protein excludes pairs up to ``bonded_exclusions_index`` bonds apart. RNA appended
+        to it (:func:`topo.core.rna.append_rna`) excludes directly bonded pairs only.
+        """
+        bonds = [(b[0].index, b[1].index) for b in self.topology.bonds()]
+        if self.rna_start is None:
+            force.createExclusionsFromBonds(bonds, self.bonded_exclusions_index)
+            return
+        force.createExclusionsFromBonds([b for b in bonds if max(b) < self.rna_start],
+                                        self.bonded_exclusions_index)
+        force.createExclusionsFromBonds([b for b in bonds if min(b) >= self.rna_start], 1)
+
     def addYukawaForces(self, use_pbc: bool) -> None:
         r"""
         Creates a nonbonded force term for electrostatic interaction DH potential.
@@ -685,8 +701,7 @@ class system:
                 self.yukawaForce.addParticle((self.particles_charge[i],))
 
         # set exclusions rule
-        bonded_exclusions = [(b[0].index, b[1].index) for b in list(self.topology.bonds())]
-        self.yukawaForce.createExclusionsFromBonds(bonded_exclusions, self.bonded_exclusions_index)
+        self._add_exclusions(self.yukawaForce)
 
    
 
@@ -783,8 +798,7 @@ class system:
         self.custom_non_bonded_force.setCutoffDistance(2.0 * unit.nanometer)
 
         # set exclusion rule
-        bonded_exclusions = [(b[0].index, b[1].index) for b in list(self.topology.bonds())]
-        self.custom_non_bonded_force.createExclusionsFromBonds(bonded_exclusions, self.bonded_exclusions_index)
+        self._add_exclusions(self.custom_non_bonded_force)
 
         # Domain restriction, set once, here. See the `interaction_group` docstring.
         if interaction_group is not None:
@@ -901,9 +915,7 @@ class system:
 
         # Identical exclusion list to the 12-10-6 (OpenMM's CPU platform requires
         # every CustomNonbondedForce in a System to share one).
-        bonded_exclusions = [(b[0].index, b[1].index) for b in list(self.topology.bonds())]
-        self.idr_non_bonded_force.createExclusionsFromBonds(bonded_exclusions,
-                                                            self.bonded_exclusions_index)
+        self._add_exclusions(self.idr_non_bonded_force)
 
         # This force's domain: every pair touching an IDR bead, and nothing else --
         # the exact complement of the {folded} x {folded} group the 12-10-6 gets.
@@ -1195,7 +1207,7 @@ class system:
             self.system.addForce(self.stackingForce)
             self.forceGroups['Stacking Energy'] = self.stackingForce
 
-    def dumpStructure(self, output_file: str) -> None:
+    def dumpStructure(self, output_file: str, protein_only: bool = False) -> None:
         """
         Writes a structure file of the system in its current state.
 
@@ -1205,14 +1217,21 @@ class system:
         ----------
         output_file : string
             name of the PDB output file.
+        protein_only : bool, optional (default: False)
+            Leave out RNA beads that were appended to the protein.
 
         Returns
         -------
         None
         """
 
+        topology, positions = self.topology, self.positions
+        if protein_only and self.rna_start is not None:
+            modeller = mm.app.Modeller(topology, positions)
+            modeller.delete([a for a in topology.atoms() if a.index >= self.rna_start])
+            topology, positions = modeller.topology, modeller.positions
         with open(output_file, 'w') as ff:
-            self.structure.writeFile(self.topology, self.positions, file=ff)
+            self.structure.writeFile(topology, positions, file=ff)
 
     def dumpTopology(self, output_file: str) -> None:
         """

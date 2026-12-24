@@ -332,7 +332,8 @@ def _config(tmp_path, extra=""):
 
 @pytest.mark.parametrize("extra, message", [
     ("anneal = yes\nt_high = 600\nanneal_steps = 100\n", "one temperature"),
-    ("pdb_file = protein.pdb\n", "cannot be combined"),
+    ("pdb_file = protein.pdb\nanneal = yes\nt_high = 600\nanneal_steps = 100\n",
+     "one temperature"),
     ("tcoupl = no\n", "tcoupl"),
 ])
 def test_refused_settings(tmp_path, extra, message):

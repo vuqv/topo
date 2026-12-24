@@ -230,15 +230,20 @@ class rna_system(system):
             return mp.ANGLE_B_S_P[self.types[i]]       # B(i)-S(i)-P(i+1)
         return mp.ANGLE_P_S_P
 
-    def addHarmonicAngleForces(self, use_pbc: bool = False) -> None:
-        """Harmonic angles, k (theta - theta0)^2; OpenMM's own form has 1/2 k."""
+    def addHarmonicAngleForces(self, use_pbc: bool = False, offset: int = 0) -> None:
+        """Harmonic angles, k (theta - theta0)^2; OpenMM's own form has 1/2 k.
+
+        ``offset`` is added to every bead index, for RNA appended to a protein.
+        """
         self.harmonicAngleForce = mm.HarmonicAngleForce()
         for i, j, k in self.angles_indexes:
             force_constant, theta0 = self._angle_parameters(i, j, k)
-            self.harmonicAngleForce.addAngle(i, j, k, theta0, 2 * force_constant * _KCAL)
+            self.harmonicAngleForce.addAngle(i + offset, j + offset, k + offset, theta0,
+                                             2 * force_constant * _KCAL)
         self.harmonicAngleForce.setUsesPeriodicBoundaryConditions(use_pbc)
 
-    def addStackingForce(self, temperature: float, use_pbc: bool = False) -> None:
+    def addStackingForce(self, temperature: float, use_pbc: bool = False,
+                         offset: int = 0) -> None:
         r"""Stacking between consecutive bases.
 
         .. math::
@@ -248,6 +253,7 @@ class rna_system(system):
 
         ``temperature`` (K) is the global parameter ``stacking_T`` of the force. It must
         equal the temperature of the run. Dihedral differences are taken on the circle.
+        ``offset`` is added to every bead index, for RNA appended to a protein.
         """
         expression = (
             "U0/(1 + k_r*(distance(p6, p7) - r0)^2 + k_phi*(d1^2 + d2^2));"
@@ -263,7 +269,7 @@ class rna_system(system):
             force.addPerBondParameter(name)
         for i in range(len(self.sequence) - 1):
             h, s, tm, r0 = mp.STACKING[self.sequence[i:i + 2]]
-            p = 3 * i
+            p = 3 * i + offset
             #          P(i)  S(i)   P(i+1) S(i+1) P(i+2) B(i)   B(i+1)
             particles = [p, p + 1, p + 3, p + 4, p + 6, p + 2, p + 5]
             force.addBond(particles, [h * _KCAL, s, tm, r0 / 10.0])
@@ -276,3 +282,90 @@ class rna_system(system):
         self.rmin_matrix = rmin
         self.addIDRNonBondedForce(rmin, np.zeros_like(rmin), use_pbc,
                                   range(self.n_atoms), [], mp.EPSILON_KJ)
+
+
+# ------------------------------------------------------------------- RNA with a protein
+def place_next_to(protein: np.ndarray, rna: np.ndarray, distance: float, seed: int) -> np.ndarray:
+    """Move ``rna`` next to ``protein`` (coordinates in nm).
+
+    The RNA gets a random orientation and approaches the protein along a random direction
+    until its closest bead is ``distance`` away, to within 0.1 nm.
+    """
+    rng = np.random.default_rng([seed, 1])
+    rotation, r = np.linalg.qr(rng.normal(size=(3, 3)))
+    rotation = rotation * np.sign(np.diag(r))
+    if np.linalg.det(rotation) < 0:
+        rotation[:, 0] *= -1
+    x = (rna - rna.mean(axis=0)) @ rotation.T
+    direction = _unit(rng.normal(size=3))
+    center = protein.mean(axis=0)
+
+    def gap(shift):
+        d2 = ((x + center + shift * direction)[:, None] - protein[None]) ** 2
+        return np.sqrt(d2.sum(axis=-1).min())
+
+    size = (np.linalg.norm(protein - center, axis=1).max() + np.linalg.norm(x, axis=1).max())
+    shift = size + distance + 0.1
+    while shift > 0 and gap(shift) > distance + 0.1:
+        shift -= min(0.1, gap(shift) - distance)
+    return x + center + shift * direction
+
+
+def append_rna(model: system, rna: rna_system, temperature: float, distance: float = 1.0,
+               use_pbc: bool = False) -> None:
+    """Append an RNA chain to a protein model that already has its bonded forces.
+
+    Extends the model's topology, coordinates and per-bead properties, and adds the RNA's
+    bonds, angles and stacking. The nonbonded forces must be added afterwards, with the
+    matrices from :func:`mixed_matrices`.
+    """
+    start = model.n_atoms
+    model.rna_start = start
+    used = {chain.id for chain in model.topology.chains()}
+    chain_id = next(c for c in "RSTUVWXYZABCDEFGHIJKLMNOPQ" if c not in used)
+    chain = model.topology.addChain(id=chain_id)
+    atoms = []
+    for residue in rna.topology.residues():
+        new = model.topology.addResidue(residue.name, chain, id=residue.id)
+        atoms += [model.topology.addAtom(a.name, a.element, new) for a in residue.atoms()]
+    model.atoms += atoms
+    model.n_atoms += len(atoms)
+    model.chains.append(chain)
+    model.n_chains += 1
+
+    protein = np.array([list(p) for p in model.positions.value_in_unit(unit.nanometer)])
+    x = place_next_to(protein, rna.positions.value_in_unit(unit.nanometer), distance, rna.seed)
+    model.positions = np.vstack([protein, x]) * unit.nanometer
+    model.particles_mass = list(model.particles_mass) + list(rna.particles_mass)
+    model.particles_charge = list(model.particles_charge) + list(rna.particles_charge)
+
+    # The protein's bonds may be rigid (no harmonic force); the RNA's are always harmonic.
+    if model.harmonicBondForce is None:
+        model.harmonicBondForce = mm.HarmonicBondForce()
+        model.harmonicBondForce.setUsesPeriodicBoundaryConditions(use_pbc)
+    for (a, b), (r0, k) in rna.bonds.items():
+        i, j = a.index + start, b.index + start
+        model.topology.addBond(atoms[a.index], atoms[b.index])
+        model.bonds[(atoms[a.index], atoms[b.index])] = (r0, k)
+        model.bonds_indexes.append((i, j))
+        model.harmonicBondForce.addBond(i, j, r0, k)
+    model.n_bonds = len(model.bonds)
+    rna.addHarmonicAngleForces(use_pbc, offset=start)
+    rna.addStackingForce(temperature, use_pbc, offset=start)
+    model.harmonicAngleForce = rna.harmonicAngleForce
+    model.stackingForce = rna.stackingForce
+    model.idr_force_label = "IDR and RNA Non-Bonded Energy"
+
+
+def mixed_matrices(rmin: np.ndarray, well: np.ndarray, protein_rmin_2, rna: rna_system):
+    """Extend the protein's contact matrices (nm, kJ/mol) by the RNA beads.
+
+    RNA-RNA pairs take the RNA contact distances; RNA-protein pairs take the sum of the two
+    Rmin/2 values. The well depth of every pair with an RNA bead is zero.
+    """
+    rna_rmin_2 = np.array(rna.particle_rmin_2)
+    cross = np.asarray(protein_rmin_2)[:, None] + rna_rmin_2[None, :]
+    n = len(rmin)
+    well_out = np.zeros((n + len(rna_rmin_2),) * 2)
+    well_out[:n, :n] = well
+    return np.block([[rmin, cross], [cross.T, contact_matrix(rna.types)]]), well_out
