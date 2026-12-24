@@ -44,7 +44,7 @@ eps), adapt ``_oracle_idr_energy``'s *inputs*, not its physics.
 
 Pre-existing tests that pin the current *expression text* and may need deliberate edits:
 ``test_idr_force.py::test_idr_potential_*`` (they parse ``energy_function`` strings and
-set the ``epsEV`` / ``rmin_scale`` globals by name).
+set the ``epsilon`` global by name).
 
 Regenerate the snapshot (only from a commit whose physics you trust)::
 

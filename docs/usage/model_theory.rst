@@ -367,8 +367,8 @@ disordered residue forms a third and fourth class, imposed afterwards by
    residue whose coordinates are not its native ones: see
    :ref:`theory-rmin2-transferable`. No :math:`2^{1/6}` conversion is applied to the
    radius array: the ``R`` slot of both functional forms is an
-   :math:`R_\mathrm{min}`, and the conversion
-   :math:`\sigma = 2^{-1/6}R_{ij}` lives inside the IDR force's expression.
+   :math:`R_\mathrm{min}`, and both expressions are written in :math:`R_{ij}`
+   (:math:`\sigma_{ij} = 2^{-1/6}R_{ij}`).
 
    So a disordered residue always loses its native contact, and what it regains
    is the sequence-dependent :math:`\lambda_{ij}\varepsilon` term:
@@ -380,13 +380,12 @@ disordered residue forms a third and fourth class, imposed afterwards by
 
       U_{ij}(r)=
       \begin{cases}
-      4\varepsilon\left[\left(\dfrac{\sigma_{ij}}{r}\right)^{12}
-      -\left(\dfrac{\sigma_{ij}}{r}\right)^{6}\right]
+      \varepsilon\left[\left(\dfrac{R_{ij}}{r}\right)^{12}
+      -2\left(\dfrac{R_{ij}}{r}\right)^{6}\right]
       +\left(1-\lambda_{ij}\right)\varepsilon, & r\le R_{ij},\\[6pt]
-      4\lambda_{ij}\varepsilon\left[\left(\dfrac{\sigma_{ij}}{r}\right)^{12}
-      -\left(\dfrac{\sigma_{ij}}{r}\right)^{6}\right], & r>R_{ij},
+      \lambda_{ij}\varepsilon\left[\left(\dfrac{R_{ij}}{r}\right)^{12}
+      -2\left(\dfrac{R_{ij}}{r}\right)^{6}\right], & r>R_{ij}.
       \end{cases}
-      \qquad \sigma_{ij}=2^{-1/6}R_{ij}.
 
    For the default ``bt`` model,
    :math:`\lambda_{ij}\varepsilon = 0.10\,\varepsilon_\mathrm{BT}(i,j)`. The

@@ -1027,9 +1027,9 @@ def apply_disorder(rmin_matrix: np.ndarray, eps_ij: np.ndarray, rmin_2_nm: np.nd
     ``Rmin/2[i] + Rmin/2[j]``. Both bead classes therefore carry the **same quantity**,
     an Rmin/2, so the sum rule is coherent for IDR-IDR and IDR-folded cross pairs alike.
 
-    The 2^(1/6) sigma conversion is *not* applied here: it belongs inside the IDR
-    force's own expression (:meth:`topo.core.system.system.addIDRNonBondedForce`), where
-    ``sigma = 2^(-1/6) R_ij`` recovers the van der Waals sum.
+    No sigma conversion is applied, here or in the IDR force
+    (:meth:`topo.core.system.system.addIDRNonBondedForce`), whose expression is written
+    in R_ij. ``sigma = 2^(-1/6) R_ij`` gives the van der Waals sum.
 
     This transform sets the *matrices* only. Which force evaluates which pair is decided
     by the caller from the disorder index returned by
@@ -1075,8 +1075,8 @@ def apply_disorder(rmin_matrix: np.ndarray, eps_ij: np.ndarray, rmin_2_nm: np.nd
     #    calculate_rmin_2_values produces the same quantity for folded beads, so
     #    rmin_2_nm stays single-valued -- one convention for both bead classes -- and the
     #    plain sum rule R_ij = Rmin/2_i + Rmin/2_j is coherent across every pair class,
-    #    cross pairs included. The 2^(1/6) lives inside the IDR force's own expression,
-    #    where sigma = 2^(-1/6) R_ij recovers the van der Waals sum (and reproduces the
+    #    cross pairs included. The IDR force's expression is written in R_ij as well;
+    #    sigma = 2^(-1/6) R_ij is the van der Waals sum (and reproduces the
     #    published HPS per-residue sigma to a mean -0.1%).
     rmin_2_nm[dis_idx] = [IDR_RMIN_2_NM[index_to_resname[i]] for i in dis_idx]
 

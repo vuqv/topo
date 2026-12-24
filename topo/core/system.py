@@ -814,8 +814,8 @@ class system:
         The sibling of :meth:`addCustomNonBondedForce`. Where that force evaluates
         folded-folded pairs with the Karanicolas-Brooks 12-10-6, this one evaluates
         IDR-IDR and IDR-folded pairs with an Ashbaugh-Hatch split on a plain 12-6.
-        With :math:`L(r) = 4[(\sigma/r)^{12} - (\sigma/r)^6]` and
-        :math:`\sigma = 2^{-1/6} R_{ij}`:
+        With :math:`L(r) = (R_{ij}/r)^{12} - 2(R_{ij}/r)^6`, the plain 12-6 written with
+        its minimum :math:`R_{ij}` instead of :math:`\sigma = 2^{-1/6} R_{ij}`:
 
         .. math::
 
@@ -859,7 +859,7 @@ class system:
         rmin_matrix : numpy.ndarray
             The same (n_atoms x n_atoms) well-position matrix (nm) the 12-10-6 gets;
             IDR-involving entries are the sum rule ``Rmin/2_i + Rmin/2_j``. The
-            :math:`2^{-1/6}` conversion to sigma happens inside the expression.
+            expression uses R directly; nothing is converted to sigma.
         lambda_matrix : numpy.ndarray
             (n_atoms x n_atoms) dimensionless :math:`\lambda_{ij}`; the well depth of
             a pair is ``lambda_ij * epsilon_kj``. Only IDR-involving entries are read.
@@ -890,15 +890,13 @@ class system:
         #   r <  R:  epsilon*(LJ + 1 - lam)
         #   r >= R:  epsilon*lam*LJ
         energy_function = 'epsilon*select(step(r - R), lam*LJ, LJ + 1 - lam);'
-        energy_function += 'LJ = 4*(sr6^2 - sr6);'
-        energy_function += 'sr6 = (sigma/r)^6;'
-        energy_function += 'sigma = R/rmin_scale;'        # sigma = 2^(-1/6) R
+        energy_function += 'LJ = x^2 - 2*x;'              # 12-6 with its minimum, -1, at r = R
+        energy_function += 'x = (R/r)^6;'
         energy_function += 'lam = lambda_table(id1, id2);'
         energy_function += 'R = R_table(id1, id2);'
 
         self.idr_non_bonded_force = mm.CustomNonbondedForce(energy_function)
         self.idr_non_bonded_force.addGlobalParameter('epsilon', epsilon_kj)
-        self.idr_non_bonded_force.addGlobalParameter('rmin_scale', 2.0 ** (1.0 / 6.0))
         self.idr_non_bonded_force.addTabulatedFunction(
             'lambda_table', mm.Discrete2DFunction(n_atoms, n_atoms, table_lam_ravel))
         self.idr_non_bonded_force.addTabulatedFunction(

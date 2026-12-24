@@ -151,21 +151,15 @@ Define the dimensionless Lennard–Jones shape
 .. math::
 
 
-   L(r)=4\left[
-   \left(\frac{\sigma}{r}\right)^{12}
+   L(r)=
+   \left(\frac{R_{ij}}{r}\right)^{12}
    -
-   \left(\frac{\sigma}{r}\right)^6
-   \right],
+   2\left(\frac{R_{ij}}{r}\right)^6.
 
-with
-
-.. math::
-
-
-   \sigma=2^{-1/6}R_{ij}.
-
-The minimum of :math:`L(r)` is therefore at :math:`r=R_{ij}`, where
-:math:`L(R_{ij})=-1`. TOPO evaluates every IDR–IDR and folded–IDR pair with
+The minimum of :math:`L(r)` is at :math:`r=R_{ij}`, where
+:math:`L(R_{ij})=-1`. This is the usual
+:math:`4[(\sigma/r)^{12}-(\sigma/r)^6]` with :math:`\sigma=2^{-1/6}R_{ij}`.
+TOPO evaluates every IDR–IDR and folded–IDR pair with
 
 .. math::
 
@@ -806,16 +800,9 @@ parameter table. A folded residue keeps its structure-derived
 Karanicolas–Brooks :math:`R_{\min}/2`, including when it interacts with an IDR
 residue.
 
-The radius is an :math:`R_{\min}/2` value, not a :math:`\sigma/2` value. TOPO performs the
-conversion inside the AH force:
-
-.. math::
-
-
-   \sigma_{ij}=2^{-1/6}R_{ij}.
-
-No additional :math:`2^{1/6}` conversion should be applied when populating the
-per-residue radius array.
+The radius is an :math:`R_{\min}/2` value, not a :math:`\sigma/2` value, and the AH
+force uses :math:`R_{ij}` directly. A published :math:`\sigma` is converted once, when
+it is entered in the parameter table: :math:`R_{\min}/2=2^{1/6}\sigma/2`.
 
 Overriding the per-residue radius, rather than only the pair matrix, also keeps
 the nascent-chain–nascent-chain and nascent-chain–ribosome excluded-volume
