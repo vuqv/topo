@@ -1,0 +1,136 @@
+# Design
+
+## Context
+
+- The RNA code assumes TIS: bead i of nucleotide n is found by counting in threes, the RNA–protein λ is zero, and only directly bonded pairs are excluded.
+- All IDR models use ε = 0.8368 kJ/mol. CALVADOS RNA and HPS RNA use the same value, so one Ashbaugh–Hatch (AH) force still holds every pair.
+- `calvados2` and `hps_urry` in TOPO take only λ and ε from the published protein models. This does not change: the 22-protein benchmark gives RMS errors in Rg of 10.2% and 17.5% (9.9% for `bt`).
+
+## Goals / Non-Goals
+
+**Goals:** choose the RNA model by name; keep each model's own parameters; leave present energies unchanged; add a later model without `if model == ...` checks in the builder.
+
+**Non-Goals:** mixing RNA models, several RNA chains, base pairing, new fitting, RNA with the ribosome.
+
+## Decisions
+
+**D1. One RNA model for each IDR model (Quyen, 2026-12-26).** `bt`–`tis`, `calvados2`–`calvados2`, `hps_urry`–`hps`. Any other pair is an error. *Alternative:* allow `bt` with every RNA model; not wanted now.
+
+**D2. Names (Quyen, 2026-12-26).** The RNA option is `calvados2`, the same word as the IDR model. No separate `calvados`.
+
+**D3. `rna_model` is in `md.ini`, default `tis`.** RNA alone has no `domain.yaml`. The model is not taken from the IDR model silently: a missing key with `calvados2` or `hps_urry` is an error, so that no input changes its physics without a message.
+
+**D4. Protein without disordered residues.** There is no IDR model to match, so every `rna_model` is allowed. Residue λ then comes from the partner in D1: CALVADOS 2 for `calvados2`, HPS-Urry for `hps`.
+
+**D5. HPS cross term (Quyen, 2026-12-26).** Residue λ from HPS-Urry (shift of 0.08 already applied) and nucleotide λ as printed by Regy et al. 2020, averaged. Nothing is rescaled.
+
+- The nucleotide values were scaled to the older Kapcha–Rossky (KR) protein set. No publication was found that tests them with HPS-Urry. The docs must say that this pair is not validated.
+- Example values with U: Arg 0.226, Lys 0.138, Tyr 0.395, Glu −0.053.
+- *Alternatives:* KR values for the protein in the cross term (Arg–U would be −0.01); λ = 0; the 0.08 shift applied to the RNA too.
+
+**D6. Same λ rule for folded and disordered residues.** This is what TOPO does for IDR–folded pairs. With `calvados2` every residue is then attracted to an RNA base by 0.20 (Glu) to 0.36 kT (Trp) at 300 K, folded ones included.
+
+**D7. Residue λ is read from the shipped pair tables.** λ_ij = (λ_i + λ_j)/2, so the diagonal entry λ_ii is the residue's own λ (4 decimals). No second table is needed.
+
+**D8. What the RNA model owns.** Beads, masses, charges, sizes, λ, bonds, angles, stacking and exclusions.
+
+**D9. What TOPO owns.** Debye length (1 nm), dielectric constant (78.5), and the cutoff (2 nm, switched from 1.8 nm) of both nonbonded forces, for every RNA model. A system has one electrostatic force, and protein energies must not change. Chain sizes will differ somewhat from the published ones; the validation measures by how much.
+
+**D10. One class for each RNA model, and a table from name to class.** The builder asks the object for what it needs and never tests its name:
+
+| The class supplies | Used by |
+|---|---|
+| bead types, masses, charges, Rmin/2 | the bead properties |
+| bonds, angles, stacking | the bonded forces; a model may leave out angles and stacking |
+| list of excluded pairs | `_add_exclusions` |
+| RNA–RNA contact distances and λ | the AH force |
+| `protein_lambda(residue names)` | `mixed_matrices` |
+| coordinates from a sequence, and from a structure | the builders |
+| the IDR model it pairs with; whether it needs one fixed temperature | `config.py` checks |
+
+Shared code: reading and checking a sequence, finding the RNA chain in a file, placing the RNA next to a protein, and appending it. *Alternatives:* one generic builder driven by YAML files (stacking still needs code, and TIS would be rewritten); one builder for each model (repeated code).
+
+**D11. Exclusions are a list of pairs.** The CALVADOS rule cannot be written as a number of bonds: neighbouring bases B(i)–B(i+1) are three bonds apart and excluded, while P(i)–B(i+1) is two bonds apart and not excluded.
+
+**D12. CALVADOS stacking as a two-bead `CustomCompoundBondForce`.** The copy code (`multichain.py`) already handles this force type, and the force list in `system.py` already has places for RNA angles and stacking.
+
+**D13. Bead positions from a structure.** CALVADOS: atom P, and N9 (A, G) or N1 (C, U). HPS: atom P. The papers give the first; for HPS the paper gives no atom, and P is the choice of the `cosmo` package. If the first nucleotide has no P, its O5′ position is used.
+
+**D14. Options that belong to TIS.** `rna_phosphate_charge` and `rna_terminal_charge` are errors with the other models, whose charges are fixed. `tcoupl = yes` and the ban on `anneal` apply to TIS only.
+
+**D15. Order of work.** TIS moved first with no change in energy, then CALVADOS (reference code and stored Rg values exist), then HPS.
+
+## Parameters
+
+Energies in kJ/mol, lengths in nm. Rmin/2 = 2^(1/6) σ/2. ε = 0.8368. Bonds and angles use ½k(x − x0)², the OpenMM form.
+
+**CALVADOS RNA.** Checked 2026-12-26 in `examples/single_RNA` and `calvados/components.py` of github.com/KULL-Centre/CALVADOS (commit b17e255), and in the input files of github.com/KULL-Centre/_2024_yasuda_RNA (commit c421eca).
+
+| Bead | Mass (Da) | Charge | σ | Rmin/2 | λ |
+|---|---|---|---|---|---|
+| Backbone (P) | 194.1 | −1 | 0.6954 | 0.3903 | 0 |
+| Base (B) | 126.3 | 0 | 0.6238 | 0.3501 | 1.18 |
+
+| Term | Values |
+|---|---|
+| Bond P(i)–P(i+1) | r0 = 0.59, k = 1400 |
+| Bond P(i)–B(i) | r0 = 0.54, k = 2200 |
+| Angle P(i)–P(i+1)–P(i+2) | θ0 = 180°, k = 4.2 per rad² |
+| Stacking B(i)–B(i+1) | AH form, σ = 0.4, λ = 1.18, multiplied by 15 (depth 14.81 at 0.449) |
+| Excluded pairs | both bond types, P(i)–P(i+2), B(i)–B(i+1) |
+
+- The same bead is used for all four bases, so the sequence has no effect.
+- The authors' code shifts AH and stacking to zero at 2 nm. TOPO switches AH instead and does not shift the stacking; the shift is a constant 0.004 for each stack and has no effect on forces.
+- In the authors' code every backbone bead has charge −1, the ends included.
+
+**HPS RNA.** Regy et al., Nucleic Acids Res. 48, 12593 (2020), Table 1 and Methods. λ is the paper's value, on the KR scale.
+
+| Nucleotide | Mass (Da) | Charge | σ | Rmin/2 | λ |
+|---|---|---|---|---|---|
+| A | 329.2 | −1 | 0.844 | 0.4737 | −0.054 |
+| C | 305.2 | −1 | 0.822 | 0.4613 | −0.027 |
+| G | 345.2 | −1 | 0.851 | 0.4776 | −0.189 |
+| U | 306.2 | −1 | 0.817 | 0.4585 | −0.027 |
+
+- Bond: r0 = 0.50, k = 1000 (printed as 10 kJ/Å²). No angle and no stacking.
+- Excluded pairs: directly bonded only. The paper does not state this; `cosmo` does it.
+- The `cosmo` package uses k = 8368 for this bond, not the printed value.
+
+## Validation plan
+
+**What each model was fitted to**
+
+- CALVADOS RNA: bond, angle and stacking terms from atomistic structures; λ from the Rg of rU30 and rA30 at 20 to 600 mM salt (rA30 at 100 mM was left out of the fit, according to the authors' notebook).
+- HPS RNA: not fitted to RNA size. λ comes from atomic partial charges, the bond length from DNA.
+
+**Rg to reproduce with published electrostatics (Å)**
+
+| Salt (mM) | 20 | 100 | 200 | 400 | 600 |
+|---|---|---|---|---|---|
+| CALVADOS RNA, 30 nt, 293 K, 4 nm cutoff (authors' data) | 31.7 | 28.8 | 26.4 | 23.8 | 22.5 |
+| HPS RNA, rU30 (Valdes-Garcia et al. 2023) | 29.2 | 27.0 | 25.7 | 24.3 | 23.6 |
+| HPS RNA, rA30 (Valdes-Garcia et al. 2023) | 29.6 | 27.5 | 26.2 | 24.9 | 24.4 |
+| Experiment, rU30 (Plumridge et al. 2019) | 30.6 | 26.8 | 25.1 | 23.3 | 23.3 |
+| Experiment, rA30 (Plumridge et al. 2019) | 27.2 | 24.5 | 25.1 | 23.8 | 22.2 |
+
+- The code is right when it reproduces each model's own published Rg, not when it matches experiment.
+- The temperature and cutoff of the HPS runs are not stated in the text that was read; check before comparing.
+- Published electrostatics are set in the validation script only, as was done for TIS. They are not a user option.
+- The runs with TOPO's electrostatics give the working values and are reported beside these.
+
+**Reference codes:** the CALVADOS package for total energies of the CALVADOS chain; `cosmo` for the nonbonded energies of HPS RNA.
+
+**Time step.** The fastest vibration has a period of about 690 fs (CALVADOS stacking) and 2460 fs (HPS bond), against 190 fs in TIS, which runs well at 15 fs. 15 fs is still tested against 5 fs.
+
+## Risks / Trade-offs
+
+- **CALVADOS attracts every residue type** → it may bind folded domains that do not bind RNA in experiment. For JMJD3, test the folded domain with RNA before production.
+- **HPS cross term is not validated** → stated in the docs and printed in the log.
+- **TOPO's shorter electrostatic cutoff changes Rg** → measured, and reported with the published settings beside it.
+- **Moving the TIS code could change energies** → done as its own stage, with a stored energy reference made before the move.
+- **Switching the IDR model to use another RNA model changes the protein** → `nscale` calibrated with `bt` must be checked again.
+
+## Not confirmed
+
+- The journal version of the CALVADOS RNA paper (doi 10.1021/acs.jctc.4c01646) was not read. The parameters come from the authors' code, dated after it.
+- The script released with the HPS RNA paper was not read. It would settle the exclusions, cutoff and bond convention.

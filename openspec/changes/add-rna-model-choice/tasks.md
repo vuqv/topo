@@ -1,0 +1,42 @@
+# Tasks
+
+Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a compute node, never in `topo-prod` or `src/topo-main`.
+
+## 1. TIS in the new structure
+
+- [ ] 1.1 Store reference energies and forces of the present code: rU30, a mixed 30-nt sequence, and folded, mixed and disordered P0CX28 with RNA; verify that the file is committed before any code change
+- [ ] 1.2 Move the TIS chain into its own class with the interface of D10, and take exclusions and λ from the class; verify that 1.1 and all earlier tests pass unchanged
+- [ ] 1.3 Add `rna_model` to `md.ini` and the builders, with the pairing check and the errors; verify each error, the default, and that `bt` runs without the key give the energies of 1.1
+- [ ] 1.4 Write the RNA model and the source of the cross term to the log and `<outname>_rna.json`
+
+## 2. CALVADOS RNA chain
+
+- [ ] 2.1 Add the parameters and the chain from a sequence; verify 2N beads and a start without overlaps
+- [ ] 2.2 Add bonds, angle, stacking and the exclusion list; verify each term against an independent calculation
+- [ ] 2.3 Verify the total energy against the CALVADOS package at the same coordinates with its electrostatics
+- [ ] 2.4 Run with published electrostatics at 100 and 400 mM; verify Rg of 28.8 and 23.8 Å within the sampling error
+- [ ] 2.5 Run with TOPO's electrostatics; record Rg
+- [ ] 2.6 Compare 15 fs with 5 fs, and check energy drift without a thermostat
+- [ ] 2.7 Quyen reviews the chain results
+
+## 3. CALVADOS RNA with protein
+
+- [ ] 3.1 Add the protein–RNA λ for `calvados2` and for a protein without disordered residues; verify against a pair-by-pair sum for folded, mixed and disordered P0CX28
+- [ ] 3.2 Read the RNA from `pdb_file`; verify the bead positions with PDB 5EN1, and that the errors for unusable files still work
+- [ ] 3.3 Short run of protein with RNA; verify that it is stable and that no beads overlap
+
+## 4. HPS RNA
+
+- [ ] 4.1 Read Regy's released script if it can be obtained; settle the exclusions, cutoff and bond convention
+- [ ] 4.2 Add the parameters, chain and bond; verify against an independent calculation, and the nonbonded energy against `cosmo`
+- [ ] 4.3 Run rU30 and rA30 at 100 mM with published electrostatics; compare with 27.0 and 27.5 Å; repeat with TOPO's electrostatics
+- [ ] 4.4 Add the protein–RNA λ and reading from `pdb_file`; verify as in 3.1 to 3.3
+- [ ] 4.5 Compare 15 fs with 5 fs
+
+## 5. Documentation
+
+- [ ] 5.1 Document `rna_model`, the pairing table and the limits, including that the HPS pair is not validated
+- [ ] 5.2 Extend tutorials A.8 and A.9 with the two new models; verify by running them
+- [ ] 5.3 CHANGELOG entry, marked BREAKING for `calvados2` and `hps_urry` with RNA
+- [ ] 5.4 Update the Purpose sections of `rna-chain-model` and `rna-interactions` when archiving
+- [ ] 5.5 Quyen reviews; then archive this change
