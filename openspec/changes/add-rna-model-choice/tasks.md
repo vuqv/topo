@@ -11,7 +11,7 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 
 ## 2. CALVADOS RNA chain
 
-- [ ] 2.1 Add the parameters and the chain from a sequence; verify 2N beads and a start without overlaps
+- [ ] 2.1 Write `data/rna/calvados2.yaml` with the generator script, and add the parameters and the chain from a sequence; verify the entries against the spec, 2N beads and a start without overlaps
 - [ ] 2.2 Add bonds, angle, stacking and the exclusion list; verify each term against an independent calculation
 - [ ] 2.3 Verify the total energy against the CALVADOS package at the same coordinates with its electrostatics
 - [ ] 2.4 Run with published electrostatics at 100 and 400 mM; verify Rg of 28.8 and 23.8 Å within the sampling error
@@ -20,7 +20,7 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 
 ## 3. CALVADOS RNA with protein
 
-- [ ] 3.1 Write `data/rna/calvados2.yaml` with the generator script and use it for the protein–RNA λ, for `calvados2` and for a protein without disordered residues; verify against a pair-by-pair sum for folded, mixed and disordered P0CX28
+- [ ] 3.1 Use `data/rna/calvados2.yaml` for the protein–RNA λ, for `calvados2` and for a protein without disordered residues; verify against a pair-by-pair sum for folded, mixed and disordered P0CX28
 - [ ] 3.2 Read the RNA from `pdb_file`; verify the bead positions with PDB 5EN1, and that the errors for unusable files still work
 - [ ] 3.3 Short run of protein with RNA; verify that it is stable and that no beads overlap
 
