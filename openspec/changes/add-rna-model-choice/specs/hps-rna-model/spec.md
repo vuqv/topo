@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: One bead per nucleotide
-With `rna_model = hps`, each nucleotide SHALL be one bead of charge −1, with the values of Regy et al. 2020 (Table 1):
+With `rna_model = hps`, each nucleotide SHALL be one bead of charge −1, with the values of `hps_kr` in the `cosmo` package, which are those of Regy et al. 2020 (Table 1):
 
 | Nucleotide | Mass (Da) | σ (nm) | λ |
 |---|---|---|---|
@@ -21,11 +21,11 @@ Rmin/2 SHALL be 2^(1/6) σ/2. λ of an RNA–RNA pair SHALL be the mean of the t
 - **THEN** their short-range energy is never negative
 
 ### Requirement: HPS bonds
-Consecutive nucleotides SHALL be joined by a harmonic bond, ½k(r − r0)², with r0 = 0.50 nm and k = 1000 kJ/mol/nm². The chain SHALL have no angle and no stacking term.
+Consecutive nucleotides SHALL be joined by a harmonic bond, ½k(r − r0)², with r0 = 0.50 nm and k = 8368 kJ/mol/nm², the values of the `cosmo` package. The chain SHALL have no angle and no stacking term.
 
 #### Scenario: Energy convention
 - **WHEN** a bond is stretched by 0.01 nm
-- **THEN** its energy is 0.05 kJ/mol
+- **THEN** its energy is 0.4184 kJ/mol
 
 ### Requirement: HPS exclusions
 The nonbonded forces SHALL skip directly bonded nucleotides only.
@@ -40,3 +40,10 @@ When the RNA is read from `pdb_file`, the bead SHALL be at atom P. A first nucle
 #### Scenario: Complex from a file
 - **WHEN** PDB 5EN1 is read with `rna_model = hps`
 - **THEN** each bead is at the position of its P atom, or O5′ for a first nucleotide without P
+
+### Requirement: Agreement with cosmo
+With the electrostatic settings of `cosmo`, the chain SHALL reproduce the energies of the `cosmo` package.
+
+#### Scenario: Same coordinates
+- **WHEN** a 30-nucleotide chain is evaluated in both codes at the same coordinates, with every nonbonded pair inside the switching distance
+- **THEN** the bond, short-range and electrostatic energies agree to a relative difference of 1e-5

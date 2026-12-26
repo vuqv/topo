@@ -30,7 +30,18 @@
 
 **D6. Same λ rule for folded and disordered residues.** This is what TOPO does for IDR–folded pairs. With `calvados2` every residue is then attracted to an RNA base by 0.20 (Glu) to 0.36 kT (Trp) at 300 K, folded ones included.
 
-**D7. Residue λ is read from the shipped pair tables.** λ_ij = (λ_i + λ_j)/2, so the diagonal entry λ_ii is the residue's own λ (4 decimals). No second table is needed.
+**D7. One λ table for each model family (Quyen, 2026-12-26).** The shipped table of the IDR model is extended by the beads of its RNA model:
+
+| File | Now | After | Added rows and columns |
+|---|---|---|---|
+| `hps_urry.yaml` | 20 × 20 | 24 × 24 | A, C, G, U |
+| `calvados2.yaml` | 20 × 20 | 22 × 22 | backbone (`P`), base (`B`) |
+| `bt.yaml` | 20 × 20 | 20 × 20 | none; TIS uses λ = 0 |
+
+- Every entry is (λ_i + λ_j)/2, rounded to 4 decimals. `scripts/make_idr_lambda_tables.py` writes the files.
+- The 20 × 20 amino-acid block does not change, so protein energies do not change.
+- The table holds λ only. Bead sizes, charges, masses and bonds stay in the RNA parameter modules.
+- Folded–folded pairs keep the 12-10-6 force and do not use this table.
 
 **D8. What the RNA model owns.** Beads, masses, charges, sizes, λ, bonds, angles, stacking and exclusions.
 
@@ -44,7 +55,7 @@
 | bonds, angles, stacking | the bonded forces; a model may leave out angles and stacking |
 | list of excluded pairs | `_add_exclusions` |
 | RNA–RNA contact distances and λ | the AH force |
-| `protein_lambda(residue names)` | `mixed_matrices` |
+| bead names in the λ table of D7 | `mixed_matrices` |
 | coordinates from a sequence, and from a structure | the builders |
 | the IDR model it pairs with; whether it needs one fixed temperature | `config.py` checks |
 
@@ -83,7 +94,7 @@ Energies in kJ/mol, lengths in nm. Rmin/2 = 2^(1/6) σ/2. ε = 0.8368. Bonds and
 - The authors' code shifts AH and stacking to zero at 2 nm. TOPO switches AH instead and does not shift the stacking; the shift is a constant 0.004 for each stack and has no effect on forces.
 - In the authors' code every backbone bead has charge −1, the ends included.
 
-**HPS RNA.** Regy et al., Nucleic Acids Res. 48, 12593 (2020), Table 1 and Methods. λ is the paper's value, on the KR scale.
+**HPS RNA.** Taken from the `cosmo` package (Quyen, 2026-12-26): `hps_kr` in `cosmo/parameters/model_parameters.py`, commit 3b53b4e. Masses, charges, σ and λ equal Table 1 of Regy et al., Nucleic Acids Res. 48, 12593 (2020).
 
 | Nucleotide | Mass (Da) | Charge | σ | Rmin/2 | λ |
 |---|---|---|---|---|---|
@@ -92,9 +103,8 @@ Energies in kJ/mol, lengths in nm. Rmin/2 = 2^(1/6) σ/2. ε = 0.8368. Bonds and
 | G | 345.2 | −1 | 0.851 | 0.4776 | −0.189 |
 | U | 306.2 | −1 | 0.817 | 0.4585 | −0.027 |
 
-- Bond: r0 = 0.50, k = 1000 (printed as 10 kJ/Å²). No angle and no stacking.
-- Excluded pairs: directly bonded only. The paper does not state this; `cosmo` does it.
-- The `cosmo` package uses k = 8368 for this bond, not the printed value.
+- Bond: r0 = 0.50, k = 8368, as in `cosmo`. The paper prints 10 kJ/Å² (k = 1000). No angle and no stacking.
+- Excluded pairs: directly bonded only, as in `cosmo`.
 
 ## Validation plan
 
@@ -114,13 +124,13 @@ Energies in kJ/mol, lengths in nm. Rmin/2 = 2^(1/6) σ/2. ε = 0.8368. Bonds and
 | Experiment, rA30 (Plumridge et al. 2019) | 27.2 | 24.5 | 25.1 | 23.8 | 22.2 |
 
 - The code is right when it reproduces each model's own published Rg, not when it matches experiment.
-- The temperature and cutoff of the HPS runs are not stated in the text that was read; check before comparing.
+- For HPS RNA the main reference is `cosmo` with its own settings (Debye length 1 nm, dielectric constant 80, electrostatic cutoff 3.5 nm). The Rg values of Valdes-Garcia et al. are a rough check, because their settings were not found and their bond constant may differ.
 - Published electrostatics are set in the validation script only, as was done for TIS. They are not a user option.
 - The runs with TOPO's electrostatics give the working values and are reported beside these.
 
-**Reference codes:** the CALVADOS package for total energies of the CALVADOS chain; `cosmo` for the nonbonded energies of HPS RNA.
+**Reference codes:** the CALVADOS package for total energies of the CALVADOS chain; `cosmo` for all energy terms and Rg of the HPS chain.
 
-**Time step.** The fastest vibration has a period of about 690 fs (CALVADOS stacking) and 2460 fs (HPS bond), against 190 fs in TIS, which runs well at 15 fs. 15 fs is still tested against 5 fs.
+**Time step.** The fastest vibration has a period of about 690 fs (CALVADOS stacking) and 850 fs (HPS bond), against 190 fs in TIS, which runs well at 15 fs. 15 fs is still tested against 5 fs.
 
 ## Risks / Trade-offs
 
@@ -133,4 +143,3 @@ Energies in kJ/mol, lengths in nm. Rmin/2 = 2^(1/6) σ/2. ε = 0.8368. Bonds and
 ## Not confirmed
 
 - The journal version of the CALVADOS RNA paper (doi 10.1021/acs.jctc.4c01646) was not read. The parameters come from the authors' code, dated after it.
-- The script released with the HPS RNA paper was not read. It would settle the exclusions, cutoff and bond convention.

@@ -49,6 +49,21 @@ The λ of a protein–RNA pair SHALL be 0 for `tis` and (λ_residue + λ_bead)/2
 - **WHEN** a protein is built with an RNA
 - **THEN** the log and `<outname>_rna.json` name the RNA model and the source of the residue λ, and for `hps` say that the pair is not validated
 
+### Requirement: One lambda table for each model family
+The shipped λ table of `hps_urry` SHALL cover the 20 amino acids and the four nucleotides (24 × 24), and that of `calvados2` the 20 amino acids, the RNA backbone and the RNA base (22 × 22). Each entry SHALL be the mean of the two bead values, rounded to 4 decimals. The amino-acid block SHALL be the same as before this change.
+
+#### Scenario: Entries of the HPS table
+- **WHEN** the `hps_urry` table is loaded
+- **THEN** ARG–U is 0.2259, GLU–G is −0.1345, TRP–A is 0.4330 and G–G is −0.1890
+
+#### Scenario: Entries of the CALVADOS table
+- **WHEN** the `calvados2` table is loaded
+- **THEN** base–base is 1.18, base–backbone is 0.59 and backbone–backbone is 0
+
+#### Scenario: Protein values unchanged
+- **WHEN** the amino-acid block of either table is compared with the table shipped before this change
+- **THEN** all 400 entries are equal
+
 ### Requirement: Options that belong to one RNA model
 `rna_phosphate_charge` and `rna_terminal_charge` SHALL be accepted with `tis` only.
 

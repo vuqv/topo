@@ -21,15 +21,15 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 
 ## 3. CALVADOS RNA with protein
 
-- [ ] 3.1 Add the protein–RNA λ for `calvados2` and for a protein without disordered residues; verify against a pair-by-pair sum for folded, mixed and disordered P0CX28
+- [ ] 3.1 Extend `calvados2.yaml` to 22 × 22 and use it for the protein–RNA λ, for `calvados2` and for a protein without disordered residues; verify against a pair-by-pair sum for folded, mixed and disordered P0CX28
 - [ ] 3.2 Read the RNA from `pdb_file`; verify the bead positions with PDB 5EN1, and that the errors for unusable files still work
 - [ ] 3.3 Short run of protein with RNA; verify that it is stable and that no beads overlap
 
 ## 4. HPS RNA
 
-- [ ] 4.1 Read Regy's released script if it can be obtained; settle the exclusions, cutoff and bond convention
-- [ ] 4.2 Add the parameters, chain and bond; verify against an independent calculation, and the nonbonded energy against `cosmo`
-- [ ] 4.3 Run rU30 and rA30 at 100 mM with published electrostatics; compare with 27.0 and 27.5 Å; repeat with TOPO's electrostatics
+- [ ] 4.1 Extend `hps_urry.yaml` to 24 × 24 with the generator script; verify that the amino-acid block is unchanged and that the new entries match the design
+- [ ] 4.2 Add the parameters, chain and bond from `cosmo`; verify every energy term against `cosmo` at the same coordinates and electrostatics
+- [ ] 4.3 Run rU30 and rA30 at 100 mM with the settings of `cosmo`, in both codes; verify the same Rg; repeat with TOPO's electrostatics
 - [ ] 4.4 Add the protein–RNA λ and reading from `pdb_file`; verify as in 3.1 to 3.3
 - [ ] 4.5 Compare 15 fs with 5 fs
 
