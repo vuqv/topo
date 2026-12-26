@@ -573,8 +573,8 @@ class calvados2_rna(rna_system):
         takes its O5' position."""
         sequence, residues, chain_id, residue_ids = read_chain(path)
         x = []
-        for base, (label, atoms) in zip(sequence, residues):
-            names = ["P" if "P" in atoms else "O5'", "N9" if base in "AG" else "N1"]
+        for i, (base, (label, atoms)) in enumerate(zip(sequence, residues)):
+            names = ["O5'" if i == 0 and "P" not in atoms else "P", "N9" if base in "AG" else "N1"]
             x.append(select_atoms(label, atoms, names))
         print(f"  RNA: read chain {chain_id}, {len(sequence)} nucleotides ({sequence})")
         return sequence, np.concatenate(x) / 10.0, chain_id, residue_ids

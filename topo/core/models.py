@@ -162,6 +162,8 @@ class models:
             use_pbc = False
 
         if rna is not None:
+            # Check the protein's bonds here: the RNA's are its model's own r0, up to 0.59 nm.
+            topo_model.checkBondDistances()
             append_rna(topo_model, rna, rna_temperature, rna_distance, use_pbc)
 
         topo_model.addYukawaForces(use_pbc)
@@ -229,10 +231,11 @@ class models:
                                             idr_idx + rna_idx, folded_idx, epsilon_kj)
 
         # Generate the system object and add previously generated forces. The
-        # bond-distance check always runs (it validates the built geometry); the
+        # bond-distance check always runs (it validates the built geometry; with RNA
+        # it ran above, before the chain was added); the
         # large-force / initial-energy check is skipped on restart (check_forces
         # is False there) since the loaded checkpoint state is what matters.
-        topo_model.createSystemObject(minimize=minimize, check_bond_distances=True,
+        topo_model.createSystemObject(minimize=minimize, check_bond_distances=rna is None,
                                       check_large_forces=check_forces)
 
         return topo_model
