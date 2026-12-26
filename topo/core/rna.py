@@ -17,6 +17,11 @@ Bead order is P(1) S(1) B(1) P(2) S(2) B(2) ... PT, so an RNA of N nucleotides h
 beads and, with 0-based i, P(i) = 3i, S(i) = 3i + 1, B(i) = 3i + 2. Bonded terms are harmonic
 bonds, harmonic angles and stacking between consecutive bases. Lambda is zero (excluded
 volume only). See :mod:`topo.parameters.rna_tis` for the values and their source.
+
+**CALVADOS** (:class:`calvados2_rna`). Each nucleotide has a backbone bead (P) and a base bead
+(B), in the order P(1) B(1) P(2) B(2) ..., so N nucleotides give 2N beads. Bonded terms are
+harmonic bonds, a harmonic P-P-P angle and stacking between neighbouring bases. All bases are
+alike. See :mod:`topo.parameters.rna_calvados2`.
 """
 import re
 from pathlib import Path
@@ -28,6 +33,7 @@ from openmm import unit
 
 from .system import system
 from ..parameters import nucleic_list
+from ..parameters import rna_calvados2 as cal
 from ..parameters import rna_tis as mp
 from ..utils.nonbonded import DEFAULT_IDR_MODEL, IDR_MODELS, load_rna_model
 
@@ -556,9 +562,114 @@ class tis_rna(rna_system):
         self.stackingForce = force
 
 
+class calvados2_rna(rna_system):
+    """The CALVADOS chain: two beads per nucleotide, P(i) = 2i and B(i) = 2i + 1."""
+    rna_model = "calvados2"
+    beads = ("P", "B")
+
+    @staticmethod
+    def read_structure(path):
+        """Backbone at atom P, base at N9 (A, G) or N1 (C, U). A first nucleotide without P
+        takes its O5' position."""
+        sequence, residues, chain_id, residue_ids = read_chain(path)
+        x = []
+        for base, (label, atoms) in zip(sequence, residues):
+            names = ["P" if "P" in atoms else "O5'", "N9" if base in "AG" else "N1"]
+            x.append(select_atoms(label, atoms, names))
+        print(f"  RNA: read chain {chain_id}, {len(sequence)} nucleotides ({sequence})")
+        return sequence, np.concatenate(x) / 10.0, chain_id, residue_ids
+
+    @staticmethod
+    def starting_coordinates(sequence, seed, bend=0.25, max_restarts=50):
+        """Extended chain (nm) with ideal bonds, bent by up to ``bend`` (rad) at each backbone
+        bead. No pair is closer than its contact distance, except the excluded ones."""
+        rng, n = np.random.default_rng(seed), len(sequence)
+        for _ in range(max_restarts):
+            x, d, u = np.zeros((2 * n, 3)), np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
+            for i in range(n):
+                step = d
+                side = _unit(np.cross(d, rng.normal(size=3)))
+                angle = rng.uniform(0, bend)
+                d = np.cos(angle) * d + np.sin(angle) * side
+                if i:
+                    x[2 * i] = x[2 * i - 2] + cal.BOND_P_P[0] * step
+                # The base is perpendicular to the chain and turns slowly along it.
+                axis = _unit(step + d)
+                u = u + rng.uniform(-0.3, 0.3) * np.cross(axis, u)
+                u = _unit(u - (u @ axis) * axis)
+                x[2 * i + 1] = x[2 * i] + cal.BOND_P_B[0] * u
+            gap = np.linalg.norm(x[:, None] - x[None], axis=-1) - _calvados2_contacts(n)
+            for i, j in _calvados2_exclusions(n):
+                gap[i, j] = np.inf
+            if np.all(gap[np.triu_indices(2 * n, 1)] >= 0):
+                return x - x.mean(axis=0)
+        raise RuntimeError("Could not generate RNA coordinates without overlaps; "
+                           "try another seed.")
+
+    def bead_types(self):
+        return ["P", "B"] * len(self.sequence)
+
+    def bead_names(self):
+        return [(i, name) for i in range(len(self.sequence)) for name in ("P", "B")]
+
+    def bead_properties(self):
+        return tuple([values[t] for t in self.types]
+                     for values in (cal.MASS, cal.RMIN_2, cal.CHARGE))
+
+    def bonded_pairs(self):
+        return _calvados2_bonds(len(self.sequence))
+
+    def bond_parameters(self, i, j):
+        return cal.BOND_P_B if j == i + 1 else cal.BOND_P_P
+
+    def excluded_pairs(self):
+        return _calvados2_exclusions(len(self.sequence))
+
+    def contact_distances(self):
+        return _calvados2_contacts(len(self.sequence))
+
+    def addBondedForces(self, temperature: float = None, use_pbc: bool = False,
+                        offset: int = 0) -> None:
+        """P-P-P angle, and stacking: the Ashbaugh-Hatch form with its own R, times a factor."""
+        n, (theta0, k) = len(self.sequence), cal.ANGLE_P_P_P
+        self.harmonicAngleForce = mm.HarmonicAngleForce()
+        for p in range(offset, offset + 2 * (n - 2), 2):
+            self.harmonicAngleForce.addAngle(p, p + 2, p + 4, theta0, k)
+        self.harmonicAngleForce.setUsesPeriodicBoundaryConditions(use_pbc)
+
+        # A two-bead compound force, because the multi-copy code handles that type.
+        table = self.lambda_table
+        force = mm.CustomCompoundBondForce(
+            2, "scale*epsilon*select(step(r - R), lam*LJ, LJ + 1 - lam);"
+               "LJ = x^2 - 2*x; x = (R/r)^6; r = distance(p1, p2);"
+               f"scale = {cal.STACK_SCALE!r}; epsilon = {table.epsilon_kj!r};"
+               f"R = {cal.STACK_RMIN!r}; lam = {float(table.rna.loc['B', 'B'])!r}")
+        for b in range(offset + 1, offset + 2 * n - 1, 2):
+            force.addBond([b, b + 2], [])
+        force.setUsesPeriodicBoundaryConditions(use_pbc)
+        self.stackingForce = force
+
+
+def _calvados2_bonds(n: int) -> list:
+    """P(i)-B(i) and P(i)-P(i+1)."""
+    return [(2 * i, 2 * i + k) for i in range(n) for k in (1, 2) if 2 * i + k < 2 * n]
+
+
+def _calvados2_exclusions(n: int) -> list:
+    """Bonded pairs, P(i)-P(i+2) (the angle) and B(i)-B(i+1) (stacking)."""
+    return (_calvados2_bonds(n) + [(2 * i, 2 * i + 4) for i in range(n - 2)]
+            + [(2 * i + 1, 2 * i + 3) for i in range(n - 1)])
+
+
+def _calvados2_contacts(n: int) -> np.ndarray:
+    """(2n x 2n) matrix of contact distances in nm: the sum of the two Rmin/2."""
+    radius = np.array([cal.RMIN_2["P"], cal.RMIN_2["B"]] * n)
+    return radius[:, None] + radius[None]
+
+
 # Every RNA model, by the name used for ``rna_model``. To add one, write its class and its
 # lambda file, and list the class here.
-RNA_MODELS = {cls.rna_model: cls for cls in (tis_rna,)}
+RNA_MODELS = {cls.rna_model: cls for cls in (tis_rna, calvados2_rna)}
 DEFAULT_RNA_MODEL = "tis"
 
 

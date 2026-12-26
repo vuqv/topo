@@ -174,12 +174,12 @@ RESIDUE = {name: 0.05 * i for i, name in enumerate(protein_list)}
 def toy(monkeypatch):
     beads = list(VALUE)
     table = nonbonded.RNALambda(
-        "calvados2", 0.8368, "made up for the tests",
+        "hps_urry", 0.8368, "made up for the tests",
         pd.DataFrame({b: {a: (RESIDUE[a] + VALUE[b]) / 2 for a in protein_list} for b in beads}),
         pd.DataFrame({b: {a: (VALUE[a] + VALUE[b]) / 2 for a in beads} for b in beads}))
     load = nonbonded.load_rna_model
     monkeypatch.setattr(rna, "load_rna_model", lambda m, b: table if m == "toy" else load(m, b))
-    monkeypatch.setitem(rna.RNA_MODELS, "toy", toy_rna)
+    monkeypatch.setattr(rna, "RNA_MODELS", {"tis": rna.tis_rna, "toy": toy_rna})
 
 
 def energies(system, x, names):
@@ -228,7 +228,7 @@ def test_second_model_alone(toy):
 def test_second_model_with_a_protein(toy, last):
     """The protein-RNA term equals a pair sum with lambda by residue type, for folded, partly
     disordered and disordered protein; the protein's own terms do not change."""
-    domain_def = domain("calvados2", f"[1-{last}]") if last else domain()
+    domain_def = domain("hps_urry", f"[1-{last}]") if last else domain()
     model = topo.models.buildProteinRNAModel(str(PDB), SEQ, seed=1, rna_model="toy",
                                              domain_def=domain_def, check_forces=False)
     alone = topo.models.buildCoarseGrainModel(str(PDB), domain_def=domain_def, check_forces=False)
@@ -255,12 +255,12 @@ def test_second_model_with_a_protein(toy, last):
 
 
 def test_pairing_with_a_second_model(toy):
-    with pytest.raises(ValueError, match=r"disordered: model: calvados2 needs rna_model = toy "
+    with pytest.raises(ValueError, match=r"disordered: model: hps_urry needs rna_model = toy "
                                          r"\(found tis\)\."):
-        rna.check_idr_model("tis", domain("calvados2"))
+        rna.check_idr_model("tis", domain("hps_urry"))
     with pytest.raises(ValueError, match=r"disordered: model: bt needs rna_model = tis \(found toy\)"):
         rna.check_idr_model("toy", domain("bt"))
-    rna.check_idr_model("toy", domain("calvados2"))
+    rna.check_idr_model("toy", domain("hps_urry"))
     rna.check_idr_model("toy", domain())
 
 

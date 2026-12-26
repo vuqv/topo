@@ -54,6 +54,11 @@ checks the shipped files against :func:`build_rna_tables`.
 
 tis
     ``lambda_ij = 0`` for every pair: RNA has excluded volume but no short-range attraction.
+
+calvados2
+    ``lambda_ij = (lambda_i + lambda_j) / 2`` with the CALVADOS 2 residue values above and the
+    CALVADOS RNA beads: backbone (P) 0, base (B) 1.18, from ``residues_C2RNA.csv`` in
+    https://github.com/KULL-Centre/CALVADOS, commit b17e255.
 """
 from pathlib import Path
 
@@ -87,6 +92,8 @@ CALVADOS2_LAMBDA = {
 }
 
 TIS_BEADS = ["P", "S", "A", "C", "G", "U", "PT"]      # PT: the terminal phosphate
+
+CALVADOS2_RNA_LAMBDA = {"P": 0.0, "B": 1.18}         # backbone, base
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "topo" / "parameters" / "data"
 
@@ -130,6 +137,15 @@ def build_tables():
     }
 
 
+def _mean_tables(residues, beads):
+    """Protein-RNA and RNA-RNA tables of ``(lambda_i + lambda_j) / 2``, DECIMALS decimals."""
+    def table(rows):
+        return {a: {b: round(0.5 * (x + y), DECIMALS) + 0.0 for b, y in beads.items()}
+                for a, x in rows.items()}
+    return {"lambda_protein_rna": table({a: residues[a] for a in RESIDUES}),
+            "lambda_rna_rna": table(beads)}
+
+
 def build_rna_tables():
     """Return ``{model: {name, pairs_with, citation, epsilon_kj, source, lambda tables}}``."""
     return {
@@ -141,6 +157,17 @@ def build_rna_tables():
             "source": "lambda = 0 by design: excluded volume only, no short-range attraction",
             "lambda_protein_rna": {a: {b: 0.0 for b in TIS_BEADS} for a in RESIDUES},
             "lambda_rna_rna": {a: {b: 0.0 for b in TIS_BEADS} for a in TIS_BEADS},
+        },
+        "calvados2": {
+            "name": "calvados2",
+            "pairs_with": "calvados2",
+            "citation": "Yasuda et al., J. Chem. Theory Comput. (2025), "
+                        "https://doi.org/10.1021/acs.jctc.4c01646; parameters from "
+                        "https://github.com/KULL-Centre/CALVADOS (commit b17e255)",
+            "epsilon_kj": EPSILON_KJ,
+            "source": "lambda_ij = (lambda_i + lambda_j) / 2; CALVADOS 2 residues, CALVADOS RNA "
+                      "backbone (P) 0 and base (B) 1.18",
+            **_mean_tables(CALVADOS2_LAMBDA, CALVADOS2_RNA_LAMBDA),
         },
     }
 

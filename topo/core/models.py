@@ -296,7 +296,9 @@ class models:
         model.addYukawaForces(use_pbc)
         model.addShortRangeForce(use_pbc)
         model.addBondedForces(temperature, use_pbc)
-        model.createSystemObject(minimize=minimize, check_large_forces=check_forces)
+        # The bond lengths are the model's own r0, so the check of long bonds has no use here.
+        model.createSystemObject(minimize=minimize, check_bond_distances=False,
+                                 check_large_forces=check_forces)
         return model
 
     @staticmethod
