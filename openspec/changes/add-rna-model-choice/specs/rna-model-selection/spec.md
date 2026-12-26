@@ -49,20 +49,32 @@ The λ of a protein–RNA pair SHALL be 0 for `tis` and (λ_residue + λ_bead)/2
 - **WHEN** a protein is built with an RNA
 - **THEN** the log and `<outname>_rna.json` name the RNA model and the source of the residue λ, and for `hps` say that the pair is not validated
 
-### Requirement: One lambda table for each model family
-The shipped λ table of `hps_urry` SHALL cover the 20 amino acids and the four nucleotides (24 × 24), and that of `calvados2` the 20 amino acids, the RNA backbone and the RNA base (22 × 22). Each entry SHALL be the mean of the two bead values, rounded to 4 decimals. The amino-acid block SHALL be the same as before this change.
+### Requirement: One lambda file for each RNA model
+Every RNA model SHALL have one shipped file in `topo/parameters/data/rna/` with its name, the IDR model it pairs with, ε, a source, the protein–RNA λ for the 20 amino acids and every bead type, and the symmetric RNA–RNA λ. The file SHALL NOT define sizes, charges or masses. The protein files in `topo/parameters/data/idr/` SHALL NOT change.
 
-#### Scenario: Entries of the HPS table
-- **WHEN** the `hps_urry` table is loaded
+#### Scenario: TIS file
+- **WHEN** `tis.yaml` is loaded
+- **THEN** it covers the beads P, S, A, C, G, U and PT, every λ is 0, and its source says that the zeros are intended
+
+#### Scenario: Entries of the HPS file
+- **WHEN** `hps.yaml` is loaded
 - **THEN** ARG–U is 0.2259, GLU–G is −0.1345, TRP–A is 0.4330 and G–G is −0.1890
 
-#### Scenario: Entries of the CALVADOS table
-- **WHEN** the `calvados2` table is loaded
-- **THEN** base–base is 1.18, base–backbone is 0.59 and backbone–backbone is 0
+#### Scenario: Entries of the CALVADOS file
+- **WHEN** `calvados2.yaml` is loaded
+- **THEN** TRP–base is 1.0847, base–base is 1.18, base–backbone is 0.59 and backbone–backbone is 0
 
-#### Scenario: Protein values unchanged
-- **WHEN** the amino-acid block of either table is compared with the table shipped before this change
-- **THEN** all 400 entries are equal
+#### Scenario: Incomplete file
+- **WHEN** a residue or bead is missing from a file, or the RNA–RNA block is not symmetric
+- **THEN** loading stops with an error that names what is wrong
+
+#### Scenario: Pairing is read from the file
+- **WHEN** a system with disordered residues and RNA is built
+- **THEN** the IDR model is compared with `pairs_with` of the RNA file, and a difference is an error
+
+#### Scenario: Files match their source
+- **WHEN** the shipped files are compared with the output of the generator script
+- **THEN** every entry is equal
 
 ### Requirement: Options that belong to one RNA model
 `rna_phosphate_charge` and `rna_terminal_charge` SHALL be accepted with `tis` only.

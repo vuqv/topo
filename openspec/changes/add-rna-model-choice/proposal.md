@@ -11,7 +11,7 @@ TOPO has three models for disordered regions (`bt`, `calvados2`, `hps_urry`) but
 - Add the key `rna_model = tis | calvados2 | hps` to `md.ini`. The default is `tis`.
 - Add the CALVADOS RNA chain, two beads per nucleotide (Yasuda et al. 2025; parameters from the authors' code).
 - Add the HPS RNA chain, one bead per nucleotide (Regy et al. 2020; parameters from the `cosmo` package).
-- Extend the λ tables: `hps_urry` to 24 × 24 (four nucleotides) and `calvados2` to 22 × 22 (RNA backbone and base).
+- Add one λ file for each RNA model in `topo/parameters/data/rna/`: `tis.yaml` (all zero), `calvados2.yaml` and `hps.yaml`. The protein files in `data/idr/` do not change.
 - Pair each IDR model with exactly one RNA model:
 
 | `disordered: model:` | `rna_model` | Protein–RNA short-range term |
@@ -41,5 +41,5 @@ Not included: several RNA chains in one system, base pairing, new parameter fitt
 
 ## Impact
 
-- **Code:** `topo/core/rna.py`, `topo/core/models.py`, `topo/core/system.py` (exclusions only), `topo/utils/config.py`, `topo/engine.py`, `scripts/make_idr_lambda_tables.py` and two λ tables, new parameter modules, tests, docs and tutorials.
+- **Code:** `topo/core/rna.py`, `topo/core/models.py`, `topo/core/system.py` (exclusions only), `topo/utils/config.py`, `topo/engine.py`, `scripts/make_idr_lambda_tables.py` and three λ files in `topo/parameters/data/rna/`, new parameter modules, tests, docs and tutorials.
 - **Protein-only runs, and `bt` or fully folded protein with TIS RNA:** same energies as before.

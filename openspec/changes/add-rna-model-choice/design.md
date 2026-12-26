@@ -30,18 +30,36 @@
 
 **D6. Same λ rule for folded and disordered residues.** This is what TOPO does for IDR–folded pairs. With `calvados2` every residue is then attracted to an RNA base by 0.20 (Glu) to 0.36 kT (Trp) at 300 K, folded ones included.
 
-**D7. One λ table for each model family (Quyen, 2026-12-26).** The shipped table of the IDR model is extended by the beads of its RNA model:
+**D7. One λ file for each RNA model, separate from the protein files (Quyen, 2026-12-26).** New folder `topo/parameters/data/rna/`:
 
-| File | Now | After | Added rows and columns |
+| File | Protein–RNA λ | RNA–RNA λ | `pairs_with` |
 |---|---|---|---|
-| `hps_urry.yaml` | 20 × 20 | 24 × 24 | A, C, G, U |
-| `calvados2.yaml` | 20 × 20 | 22 × 22 | backbone (`P`), base (`B`) |
-| `bt.yaml` | 20 × 20 | 20 × 20 | none; TIS uses λ = 0 |
+| `tis.yaml` | 20 × 7, all 0 | 7 × 7, all 0 | `bt` |
+| `calvados2.yaml` | 20 × 2 | 2 × 2 | `calvados2` |
+| `hps.yaml` | 20 × 4 | 4 × 4 | `hps_urry` |
 
-- Every entry is (λ_i + λ_j)/2, rounded to 4 decimals. `scripts/make_idr_lambda_tables.py` writes the files.
-- The 20 × 20 amino-acid block does not change, so protein energies do not change.
-- The table holds λ only. Bead sizes, charges, masses and bonds stay in the RNA parameter modules.
-- Folded–folded pairs keep the 12-10-6 force and do not use this table.
+```yaml
+name: hps
+pairs_with: hps_urry
+epsilon_kj: 0.8368
+citation: "..."
+source: "..."
+lambda_protein_rna:
+  ALA: {A: 0.2345, C: 0.248, G: 0.167, U: 0.248}
+  # ... all 20 residues
+lambda_rna_rna:
+  A: {A: -0.054, C: -0.0405, G: -0.1215, U: -0.0405}
+  # ... all beads
+```
+
+- The protein files in `data/idr/` do not change, so protein energies cannot change through them.
+- During the build, TOPO joins the protein table and the RNA file, for example into 24 × 24 for `hps_urry` with `hps`.
+- `tis.yaml` holds zeros on purpose, and its `source` line says so. TIS is then loaded like the other models.
+- TIS beads: P, S, A, C, G, U and PT (terminal phosphate). CALVADOS beads: P (backbone) and B (base).
+- `pairs_with` holds the rule of D1. The code compares it with the IDR model and has no list of pairs of its own.
+- Entries of `calvados2` and `hps` are (λ_i + λ_j)/2, computed from the full-precision values and rounded to 4 decimals. `scripts/make_idr_lambda_tables.py` writes all files.
+- The files hold only λ, ε and the pairing. Sizes, charges, masses, bonds, angles, stacking and the fixed 3.2 Å base–base distance of TIS stay in the parameter module of each RNA model.
+- *Alternative:* add the RNA beads to the protein tables (24 × 24 and 22 × 22 files). Not chosen: it changes the protein files and puts HPS-Urry and HPS-KR values under one name.
 
 **D8. What the RNA model owns.** Beads, masses, charges, sizes, λ, bonds, angles, stacking and exclusions.
 
@@ -54,10 +72,10 @@
 | bead types, masses, charges, Rmin/2 | the bead properties |
 | bonds, angles, stacking | the bonded forces; a model may leave out angles and stacking |
 | list of excluded pairs | `_add_exclusions` |
-| RNA–RNA contact distances and λ | the AH force |
-| bead names in the λ table of D7 | `mixed_matrices` |
+| RNA–RNA contact distances | the AH force |
+| the name of its λ file (D7) and the bead names used in it | `mixed_matrices` |
 | coordinates from a sequence, and from a structure | the builders |
-| the IDR model it pairs with; whether it needs one fixed temperature | `config.py` checks |
+| whether it needs one fixed temperature | `config.py` checks |
 
 Shared code: reading and checking a sequence, finding the RNA chain in a file, placing the RNA next to a protein, and appending it. *Alternatives:* one generic builder driven by YAML files (stacking still needs code, and TIS would be rewritten); one builder for each model (repeated code).
 

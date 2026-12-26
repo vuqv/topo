@@ -5,8 +5,8 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 ## 1. TIS in the new structure
 
 - [ ] 1.1 Store reference energies and forces of the present code: rU30, a mixed 30-nt sequence, and folded, mixed and disordered P0CX28 with RNA; verify that the file is committed before any code change
-- [ ] 1.2 Move the TIS chain into its own class with the interface of D10, and take exclusions and λ from the class; verify that 1.1 and all earlier tests pass unchanged
-- [ ] 1.3 Add `rna_model` to `md.ini` and the builders, with the pairing check and the errors; verify each error, the default, and that `bt` runs without the key give the energies of 1.1
+- [ ] 1.2 Move the TIS chain into its own class with the interface of D10, and take exclusions from the class and λ from `data/rna/tis.yaml`; verify that 1.1 and all earlier tests pass unchanged
+- [ ] 1.3 Add `rna_model` to `md.ini` and the builders, with the check of `pairs_with` and the errors; verify each error, the default, and that `bt` runs without the key give the energies of 1.1
 - [ ] 1.4 Write the RNA model and the source of the cross term to the log and `<outname>_rna.json`
 
 ## 2. CALVADOS RNA chain
@@ -21,13 +21,13 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 
 ## 3. CALVADOS RNA with protein
 
-- [ ] 3.1 Extend `calvados2.yaml` to 22 × 22 and use it for the protein–RNA λ, for `calvados2` and for a protein without disordered residues; verify against a pair-by-pair sum for folded, mixed and disordered P0CX28
+- [ ] 3.1 Write `data/rna/calvados2.yaml` with the generator script and use it for the protein–RNA λ, for `calvados2` and for a protein without disordered residues; verify against a pair-by-pair sum for folded, mixed and disordered P0CX28
 - [ ] 3.2 Read the RNA from `pdb_file`; verify the bead positions with PDB 5EN1, and that the errors for unusable files still work
 - [ ] 3.3 Short run of protein with RNA; verify that it is stable and that no beads overlap
 
 ## 4. HPS RNA
 
-- [ ] 4.1 Extend `hps_urry.yaml` to 24 × 24 with the generator script; verify that the amino-acid block is unchanged and that the new entries match the design
+- [ ] 4.1 Write `data/rna/hps.yaml` with the generator script; verify the entries against the values in the spec, and that the files in `data/idr/` are unchanged
 - [ ] 4.2 Add the parameters, chain and bond from `cosmo`; verify every energy term against `cosmo` at the same coordinates and electrostatics
 - [ ] 4.3 Run rU30 and rA30 at 100 mM with the settings of `cosmo`, in both codes; verify the same Rg; repeat with TOPO's electrostatics
 - [ ] 4.4 Add the protein–RNA λ and reading from `pdb_file`; verify as in 3.1 to 3.3
