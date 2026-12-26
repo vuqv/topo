@@ -105,7 +105,7 @@ Shared code: reading and checking a sequence, finding the RNA chain in a file, p
 
 Energies in kJ/mol, lengths in nm. Rmin/2 = 2^(1/6) σ/2. ε = 0.8368. Bonds and angles use ½k(x − x0)², the OpenMM form.
 
-**CALVADOS RNA.** Checked 2026-12-26 in `examples/single_RNA` and `calvados/components.py` of github.com/KULL-Centre/CALVADOS (commit b17e255), and in the input files of github.com/KULL-Centre/_2024_yasuda_RNA (commit c421eca).
+**CALVADOS RNA.** Taken from the authors' code, not from the paper (Quyen, 2026-12-26). Read in `examples/single_RNA` and `calvados/components.py` of github.com/KULL-Centre/CALVADOS (commit b17e255), and in the input files of github.com/KULL-Centre/_2024_yasuda_RNA (commit c421eca).
 
 | Bead | Mass (Da) | Charge | σ | Rmin/2 | λ |
 |---|---|---|---|---|---|
@@ -169,7 +169,3 @@ Energies in kJ/mol, lengths in nm. Rmin/2 = 2^(1/6) σ/2. ε = 0.8368. Bonds and
 - **TOPO's shorter electrostatic cutoff changes Rg** → measured, and reported with the published settings beside it.
 - **Moving the TIS code could change energies** → done as its own stage, with a stored energy reference made before the move.
 - **Switching the IDR model to use another RNA model changes the protein** → `nscale` calibrated with `bt` must be checked again.
-
-## Not confirmed
-
-- The journal version of the CALVADOS RNA paper (doi 10.1021/acs.jctc.4c01646) was not read. The parameters come from the authors' code, dated after it.
