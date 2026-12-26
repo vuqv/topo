@@ -11,11 +11,11 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 
 ## 2. CALVADOS RNA chain
 
-- [ ] 2.1 Write `data/rna/calvados2.yaml` with the generator script, and add the parameters and the chain from a sequence; verify the entries against the spec, 2N beads and a start without overlaps
-- [ ] 2.2 Add bonds, angle, stacking and the exclusion list; verify each term against an independent calculation
-- [ ] 2.3 Verify the total energy against the CALVADOS package at the same coordinates with its electrostatics
-- [ ] 2.4 Run the chain in TOPO with published electrostatics at 100 and 400 mM; compare Rg with the published 28.8 and 23.8 Å and report the difference to Quyen
-- [ ] 2.5 Run with TOPO's electrostatics; record Rg
+- [x] 2.1 Write `data/rna/calvados2.yaml` with the generator script, and add the parameters and the chain from a sequence; verify the entries against the spec, 2N beads and a start without overlaps
+- [x] 2.2 Add bonds, angle, stacking and the exclusion list; verify each term against an independent calculation
+- [x] 2.3 Verify the total energy against the CALVADOS package at the same coordinates with its electrostatics
+- [x] 2.4 Run the chain in TOPO with published electrostatics at 100 and 400 mM; compare Rg with the published 28.8 and 23.8 Å and report the difference to Quyen
+- [x] 2.5 Run with TOPO's electrostatics; record Rg
 - [ ] 2.6 Quyen reviews the chain results
 
 ## 3. CALVADOS RNA with protein

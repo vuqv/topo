@@ -12,6 +12,9 @@ All notable changes to TOPO are documented here. The format is loosely based on
   electrostatics. Parameters from Zhang, Maity & Nguyen, Biophys. J. 125, 3456 (2026),
   with `eps = 0.2` kcal/mol for the excluded volume. RNA and protein interact through
   excluded volume and electrostatics only. Protein-only simulations are unchanged.
+- **CALVADOS RNA chain** (`rna_model = calvados2`): two beads per nucleotide, parameters from
+  the authors' code (Yasuda et al., J. Chem. Theory Comput. 2025). Used with the `calvados2`
+  IDR model.
 - **Protein–RNA complex from one structure file.** When `pdb_file` contains an RNA chain,
   its sequence and starting coordinates are read from the file and `rna_sequence` must not
   be set. RNA in `pdb_file` was ignored before; remove it from the file to simulate the
