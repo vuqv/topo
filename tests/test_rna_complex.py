@@ -14,7 +14,7 @@ from openmm import unit
 
 import topo
 from topo.core import rna
-from topo.parameters import rna_parameters as mp
+from topo.parameters import rna_tis as mp
 
 PDB = Path(__file__).resolve().parent / "data/5EN1_complex.pdb"
 T = 300.0

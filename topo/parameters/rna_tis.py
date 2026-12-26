@@ -1,5 +1,5 @@
 r"""
-Parameters of the mobile, unstructured RNA chain (three beads per nucleotide).
+Parameters of the TIS RNA chain (``rna_model = tis``, three beads per nucleotide).
 
 Source: Zhang, Maity & Nguyen, Biophys. J. 125, 3456 (2026), SI Tables S1 to S4, and
 the main text for the stacking constants. Values are kept in the published units
@@ -12,7 +12,7 @@ Two deliberate differences from the published model:
   swapped. The values here follow the authors' code and the distances in real RNA
   structures (about 4.5 A and 3.7 A in PDB 1L2X). The force constants are as printed.
 * **Excluded-volume epsilon.** 0.2 kcal/mol, the value TOPO uses for disordered protein,
-  in place of the published 1 kcal/mol.
+  in place of the published 1 kcal/mol. It is stored with lambda in ``data/rna/tis.yaml``.
 
 These bead types are separate from the ribosome's RNA beads (``P``, ``R``, ``BR`` in
 :mod:`topo.parameters.model_parameters`), which have their own radii.
@@ -33,8 +33,6 @@ MASS = {"P": 78.9596, "S": 117.0557, "PT": 80.9742,
 RMIN_2 = {"P": 1.89, "S": 2.61, "PT": 1.89,
           "A": 2.52, "C": 2.43, "G": 2.70, "U": 2.43}
 BASE_BASE_CONTACT = 3.2
-
-EPSILON_KJ = 0.8368            # 0.2 kcal/mol
 
 PHOSPHATE_CHARGE = -1.0
 TERMINAL_CHARGE = 0.0          # SI Table S3 (bead P3)

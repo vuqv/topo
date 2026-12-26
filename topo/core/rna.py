@@ -1,28 +1,35 @@
 r"""
-Mobile, unstructured RNA chain with three beads per nucleotide.
+Mobile, unstructured RNA chain.
 
 The chain is built from a sequence, with generated coordinates, or read from an all-atom
-structure (:func:`read_rna`), which sets the sequence and the starting coordinates only.
+structure, which sets the sequence and the starting coordinates only. It has no native
+structure: all energy terms follow from the sequence.
 
-Each nucleotide has a phosphate (P), a sugar (S) and a base (B). One more phosphate (PT)
-follows the last nucleotide, because the last stacking term needs it. Bead order is
-P(1) S(1) B(1) P(2) S(2) B(2) ... PT, so an RNA of N nucleotides has 3N + 1 beads and, with
-0-based i, P(i) = 3i, S(i) = 3i + 1, B(i) = 3i + 2.
+Each RNA model is a subclass of :class:`rna_system`, listed in :data:`RNA_MODELS` under the
+name used for ``rna_model``. The class supplies the beads, the bonded terms, the excluded
+pairs and the contact distances. Lambda, epsilon and the matching IDR model come from
+``topo/parameters/data/rna/<rna_model>.yaml``. Nonbonded forces are TOPO's own
+Ashbaugh-Hatch and Yukawa forces.
 
-The chain has no native structure: all energy terms follow from the sequence. Bonded terms are
-harmonic bonds, harmonic angles and stacking between consecutive bases. Nonbonded terms
-are TOPO's own Ashbaugh-Hatch force with lambda = 0 (excluded volume only) and its Yukawa
-force. See :mod:`topo.parameters.rna_parameters` for the values and their source.
+**TIS** (:class:`tis_rna`). Each nucleotide has a phosphate (P), a sugar (S) and a base (B).
+One more phosphate (PT) follows the last nucleotide, because the last stacking term needs it.
+Bead order is P(1) S(1) B(1) P(2) S(2) B(2) ... PT, so an RNA of N nucleotides has 3N + 1
+beads and, with 0-based i, P(i) = 3i, S(i) = 3i + 1, B(i) = 3i + 2. Bonded terms are harmonic
+bonds, harmonic angles and stacking between consecutive bases. Lambda is zero (excluded
+volume only). See :mod:`topo.parameters.rna_tis` for the values and their source.
 """
 import re
 from pathlib import Path
 
 import numpy as np
 import openmm as mm
+import yaml
 from openmm import unit
 
 from .system import system
-from ..parameters import rna_parameters as mp
+from ..parameters import nucleic_list
+from ..parameters import rna_tis as mp
+from ..utils.nonbonded import DEFAULT_IDR_MODEL, IDR_MODELS, load_rna_model
 
 _KCAL = 4.184                  # kJ per kcal
 _CARBON = mm.app.element.carbon
@@ -50,14 +57,14 @@ def read_sequence(source: str) -> str:
         print(f"  RNA: read {n_t} T as U")
         sequence = sequence.replace("T", "U")
     for position, letter in enumerate(sequence, start=1):
-        if letter not in mp.BASES:
+        if letter not in nucleic_list:
             raise ValueError(f"Unknown base {letter!r} at position {position} of the RNA "
                              f"sequence; expected A, C, G or U.")
     return sequence
 
 
 def bead_types(sequence: str) -> list:
-    """Bead type of every bead: ``P``, ``S``, the base letter, ..., ``PT``."""
+    """TIS bead type of every bead: ``P``, ``S``, the base letter, ..., ``PT``."""
     types = []
     for base in sequence:
         types += ["P", "S", base]
@@ -65,7 +72,7 @@ def bead_types(sequence: str) -> list:
 
 
 def contact_matrix(types) -> np.ndarray:
-    """(n x n) matrix of RNA-RNA contact distances in nm."""
+    """(n x n) matrix of TIS RNA-RNA contact distances in nm."""
     unique = sorted(set(types))
     table = np.array([[mp.contact_distance(a, b) for b in unique] for a in unique]) / 10.0
     code = np.array([unique.index(t) for t in types])
@@ -101,7 +108,7 @@ def _place_base(p, s, p_next, base):
 
 def starting_coordinates(sequence: str, seed: int, spread: float = 0.6,
                          max_tries: int = 200, max_restarts: int = 50) -> np.ndarray:
-    """Extended chain without overlaps, as an (3N + 1, 3) array in nm.
+    """Extended TIS chain without overlaps, as an (3N + 1, 3) array in nm.
 
     Bonds and angles are at equilibrium. Backbone dihedrals are drawn within ``spread``
     (rad) of trans, so ``seed`` sets the shape. A nucleotide that would bring any two
@@ -148,7 +155,7 @@ def starting_coordinates(sequence: str, seed: int, spread: float = 0.6,
 
 
 def _bonded(i: int, j: int) -> bool:
-    """True if beads i and j are directly bonded."""
+    """True if TIS beads i and j are directly bonded."""
     i, j = min(i, j), max(i, j)
     return (i % 3 == 0 and j == i + 1) or (i % 3 == 1 and j in (i + 1, i + 2))
 
@@ -159,7 +166,7 @@ _NUCLEOTIDES = {name: base for base, names in {
     "A": "A RA A5 A3 RA5 RA3 ADE", "C": "C RC C5 C3 RC5 RC3 CYT",
     "G": "G RG G5 G3 RG5 RG3 GUA", "U": "U RU U5 U3 RU5 RU3 URA"}.items() for name in names.split()}
 _ATOM_ALIASES = {"O1P": "OP1", "O2P": "OP2"}
-# Atoms of the beads. O5' belongs to the phosphate and O3' to the sugar: this gives the
+# Atoms of the TIS beads. O5' belongs to the phosphate and O3' to the sugar: this gives the
 # published bead masses (PO3 and C5H9O3).
 _PHOSPHATE = ("P", "OP1", "OP2", "O5'")
 _SUGAR = ("C1'", "C2'", "C3'", "C4'", "C5'", "O2'", "O3'", "O4'")
@@ -212,8 +219,67 @@ def _third_bead(center, first, base, length, cos_first, cos_base, next_phosphate
     return center + length * _unit(in_plane + out * normal)
 
 
+def read_chain(path: str):
+    """Read the one RNA chain of an all-atom structure file (PDB/CIF), for any RNA model.
+
+    Returns
+    -------
+    sequence : str
+    residues : list of (str, dict)
+        For each nucleotide, a label for error messages and ``{atom name: position in A}``.
+    chain_id : str
+    residue_ids : list of str
+
+    Raises
+    ------
+    ValueError
+        If there is no RNA, more than one RNA chain, a chain break, or a nucleotide other
+        than A, C, G and U.
+    """
+    structure = _load_structure(path)
+    xyz = np.array(structure.getPositions(asNumpy=True).value_in_unit(unit.angstrom))
+    chains = [c for c in structure.topology.chains()
+              if any(_is_ribonucleotide(r) for r in c.residues())]
+    if not chains:
+        raise ValueError(f"{path} contains no RNA.")
+    if len(chains) > 1:
+        raise ValueError(f"{path} contains {len(chains)} RNA chains "
+                         f"({', '.join(c.id for c in chains)}); keep one.")
+    chain = chains[0]
+    sequence, residues, ids = "", [], []
+    for residue in chain.residues():
+        atoms = {}
+        for a in residue.atoms():
+            atoms.setdefault(_atom_name(a.name), xyz[a.index])
+        if _is_ribonucleotide(residue):
+            sequence += _NUCLEOTIDES[residue.name]
+            residues.append((f"{path}: residue {residue.name} {residue.id} of RNA chain {chain.id}",
+                             atoms))
+            ids.append(residue.id)
+        elif residue.name in _NUCLEOTIDES or {"C1'", "C4'"} <= set(atoms):
+            raise ValueError(f"{path}: residue {residue.name} {residue.id} of RNA chain "
+                             f"{chain.id} is not a complete A, C, G or U; rebuild, replace or "
+                             f"remove it.")
+    for i in range(1, len(residues)):
+        (before, a), (after, b) = residues[i - 1], residues[i]
+        gap = np.linalg.norm(select_atoms(after, b, ["P"])[0] - select_atoms(before, a, ["O3'"])[0])
+        if gap > _MAX_O3_P:
+            raise ValueError(f"{path}: RNA chain {chain.id} is broken between residues "
+                             f"{ids[i - 1]} and {ids[i]} (O3'-P {gap:.1f} A); "
+                             f"rebuild the missing nucleotides.")
+    return sequence, residues, chain.id, ids
+
+
+def select_atoms(label: str, atoms: dict, names) -> np.ndarray:
+    """Positions (A) of the named atoms of a nucleotide from :func:`read_chain`."""
+    missing = [name for name in names if name not in atoms]
+    if missing:
+        raise ValueError(f"{label} lacks {', '.join(missing)}.")
+    return np.array([atoms[name] for name in names])
+
+
 def read_rna(path: str):
-    """Read one RNA chain from an all-atom structure file (PDB/CIF).
+    """Read one RNA chain from an all-atom structure file (PDB/CIF), as TIS beads.
 
     Each bead is at the center of mass of its atoms: phosphate (P, OP1, OP2, O5'), sugar
     and base. Two phosphates may be absent and are then placed with ideal bonds and
@@ -231,56 +297,22 @@ def read_rna(path: str):
     Raises
     ------
     ValueError
-        If there is no RNA, more than one RNA chain, a chain break, a missing atom or a
-        nucleotide other than A, C, G and U.
+        For a file that :func:`read_chain` refuses, or a missing atom.
     """
-    structure = _load_structure(path)
-    xyz = np.array(structure.getPositions(asNumpy=True).value_in_unit(unit.angstrom))
-    chains = [c for c in structure.topology.chains()
-              if any(_is_ribonucleotide(r) for r in c.residues())]
-    if not chains:
-        raise ValueError(f"{path} contains no RNA.")
-    if len(chains) > 1:
-        raise ValueError(f"{path} contains {len(chains)} RNA chains "
-                         f"({', '.join(c.id for c in chains)}); keep one.")
-    chain = chains[0]
-    residues = []
-    for residue in chain.residues():
-        names = {_atom_name(a.name) for a in residue.atoms()}
-        if _is_ribonucleotide(residue):
-            residues.append(residue)
-        elif residue.name in _NUCLEOTIDES or {"C1'", "C4'"} <= names:
-            raise ValueError(f"{path}: residue {residue.name} {residue.id} of RNA chain "
-                             f"{chain.id} is not a complete A, C, G or U; rebuild, replace or "
-                             f"remove it.")
+    sequence, residues, chain_id, residue_ids = read_chain(path)
 
     def center(residue, names):
-        atoms = {_atom_name(a.name): a for a in residue.atoms()}
-        missing = [name for name in names if name not in atoms]
-        if missing:
-            raise ValueError(f"{path}: residue {residue.name} {residue.id} of RNA chain {chain.id} "
-                             f"lacks {', '.join(missing)}.")
         mass = np.array([mm.app.Element.getBySymbol(name[0]).mass.value_in_unit(unit.dalton)
                          for name in names])
-        return mass @ xyz[[atoms[n].index for n in names]] / mass.sum()
-
-    def atom(residue, name):
-        return next((xyz[a.index] for a in residue.atoms() if _atom_name(a.name) == name), None)
+        return mass @ select_atoms(*residue, names) / mass.sum()
 
     n = len(residues)
-    sequence = "".join(_NUCLEOTIDES[r.name] for r in residues)
     x = np.full((3 * n + 1, 3), np.nan)
     for i, residue in enumerate(residues):
         x[3 * i + 1] = center(residue, _SUGAR)
         x[3 * i + 2] = center(residue, _BASE_ATOMS[sequence[i]])
-        if i > 0 or atom(residue, "P") is not None:
+        if i > 0 or "P" in residue[1]:
             x[3 * i] = center(residue, _PHOSPHATE)
-        if i > 0:
-            gap = np.linalg.norm(atom(residue, "P") - atom(residues[i - 1], "O3'"))
-            if gap > _MAX_O3_P:
-                raise ValueError(f"{path}: RNA chain {chain.id} is broken between residues "
-                                 f"{residues[i - 1].id} and {residue.id} (O3'-P {gap:.1f} A); "
-                                 f"rebuild the missing nucleotides.")
 
     built = []
     if np.isnan(x[0, 0]):
@@ -295,16 +327,27 @@ def read_rna(path: str):
                         np.cos(mp.ANGLE_P_S_P[1]), np.cos(mp.ANGLE_B_S_P[base][1]),
                         next_phosphate=True)
     built.append("terminal")
-    print(f"  RNA: read chain {chain.id}, {n} nucleotides ({sequence}); "
+    print(f"  RNA: read chain {chain_id}, {n} nucleotides ({sequence}); "
           f"placed the {' and '.join(built)} phosphate")
-    return sequence, x / 10.0, chain.id, [r.id for r in residues]
+    return sequence, x / 10.0, chain_id, residue_ids
 
 
 # ------------------------------------------------------------------------------ model
 class rna_system(system):
-    """An RNA chain built from its sequence or read from a structure file.
+    """One RNA chain, built from its sequence or read from a structure file.
 
-    Subclass of :class:`topo.core.system.system` that takes a sequence and adds the RNA's bonded terms. The nonbonded forces are the parent's.
+    Base class of the RNA models. A model sets the class attributes and the methods below,
+    and is added to :data:`RNA_MODELS`:
+
+    * ``read_structure(path)``, ``starting_coordinates(sequence, seed)``: coordinates in nm;
+    * ``bead_types()``: the bead type of every bead, as named in the lambda file;
+    * ``bead_names()``: ``(nucleotide index, atom name)`` of every bead;
+    * ``bead_properties()``: lists of mass (Da), Rmin/2 (nm) and charge;
+    * ``bonded_pairs()``, ``bond_parameters(i, j)``: harmonic bonds, as r0 (nm) and the k of
+      1/2 k (r - r0)^2 (kJ/mol/nm^2);
+    * ``excluded_pairs()``: the pairs that the nonbonded forces skip;
+    * ``contact_distances()``: RNA-RNA matrix in nm;
+    * ``addBondedForces()``: angles and stacking, if the model has them.
 
     Parameters
     ----------
@@ -314,38 +357,38 @@ class rna_system(system):
     seed : int, optional
         Seed of the starting coordinates. Drawn at random when not given, and kept in the
         ``seed`` attribute, which is ``None`` for coordinates read from a file.
-    phosphate_charge, terminal_charge : float
-        Charges of the phosphates and of the terminal phosphate.
     structure_file : str, optional
-        Read the sequence and the coordinates from this file (:func:`read_rna`).
+        Read the sequence and the coordinates from this file.
     """
+    rna_model = None                    # the name used for ``rna_model``
+    beads = ()                          # every bead type of the model
+    options = ()                        # builder options that belong to this model only
+    fixed_temperature = False           # True if a parameter depends on the temperature
+    short_range_label = "RNA Non-Bonded Energy"
 
-    def __init__(self, sequence: str = None, seed: int = None,
-                 phosphate_charge: float = mp.PHOSPHATE_CHARGE,
-                 terminal_charge: float = mp.TERMINAL_CHARGE,
-                 structure_file: str = None):
+    def __init__(self, sequence: str = None, seed: int = None, structure_file: str = None):
         if (sequence is None) == (structure_file is None):
             raise ValueError("Give either an RNA sequence or a structure file with RNA.")
+        self.lambda_table = load_rna_model(self.rna_model, self.beads)
+        self.settings = {}              # values of the model's own options, for the record
         self.chain_id, self.residue_ids = "R", None
         if structure_file is not None:
-            self.sequence, coordinates, self.chain_id, self.residue_ids = read_rna(structure_file)
+            (self.sequence, coordinates, self.chain_id,
+             self.residue_ids) = self.read_structure(structure_file)
             self.seed = None
         else:
             self.sequence = read_sequence(sequence)
             self.seed = (int(np.random.SeedSequence().entropy % 2**31) if seed is None
                          else int(seed))
-            coordinates = starting_coordinates(self.sequence, self.seed)
-        self.types = bead_types(self.sequence)
+            coordinates = self.starting_coordinates(self.sequence, self.seed)
+        self.types = self.bead_types()
 
         self.structure_path = None
         self.structure = mm.app.PDBFile        # only its static writeFile is used
         self.topology = self._make_topology()
         self.positions = coordinates * unit.nanometer
         self._init_attributes("topo")
-
-        # Only directly bonded beads are excluded, so P(i) and P(i+1) repel each other.
-        self.bonded_exclusions_index = 1
-        self.idr_force_label = "RNA Excluded Volume Energy"
+        self.idr_force_label = self.short_range_label
 
         self.getAtoms()
         self.getBonds()
@@ -353,35 +396,102 @@ class rna_system(system):
         self.n_chains = 1
         self.chains = list(self.topology.chains())
         for bond in self.bonds:
-            k, r0 = self._bond_parameters(bond[0].index, bond[1].index)
-            self.bonds[bond] = (r0 / 10.0 * unit.nanometer, 2 * k * _KCAL * 100.0)
+            r0, k = self.bond_parameters(bond[0].index, bond[1].index)
+            self.bonds[bond] = (r0 * unit.nanometer, k)
+        self.rna_exclusions = list(self.excluded_pairs())
 
-        self.setParticlesMass([mp.MASS[t] for t in self.types])
-        self.setParticlesRadii([mp.RMIN_2[t] / 10.0 for t in self.types])
-        charge = {"P": float(phosphate_charge), "PT": float(terminal_charge)}
-        self.setParticlesCharge([charge.get(t, 0.0) for t in self.types])
+        mass, rmin_2, charge = self.bead_properties()
+        self.setParticlesMass(mass)
+        self.setParticlesRadii(rmin_2)
+        self.setParticlesCharge(charge)
 
     def _make_topology(self):
         topology = mm.app.Topology()
         chain = topology.addChain(id=self.chain_id)
-        atoms = []
-        for i, base in enumerate(self.sequence):
-            number = str(i + 1) if self.residue_ids is None else self.residue_ids[i]
-            residue = topology.addResidue(base, chain, id=number)
-            atoms += [topology.addAtom(name, _CARBON, residue) for name in ("P", "S", "B")]
-        atoms.append(topology.addAtom("PT", _CARBON, residue))
-        for i in range(len(self.sequence)):
-            p, s, b, p_next = atoms[3 * i:3 * i + 4]
-            topology.addBond(p, s)
-            topology.addBond(s, b)
-            topology.addBond(s, p_next)
+        ids = self.residue_ids or [str(i + 1) for i in range(len(self.sequence))]
+        residues = [topology.addResidue(base, chain, id=number)
+                    for base, number in zip(self.sequence, ids)]
+        atoms = [topology.addAtom(name, _CARBON, residues[i]) for i, name in self.bead_names()]
+        for i, j in self.bonded_pairs():
+            topology.addBond(atoms[i], atoms[j])
         return topology
 
-    def _bond_parameters(self, i, j):
-        """(k, r0) in published units for the bond between beads i < j."""
+    def lambda_rna(self) -> np.ndarray:
+        """(n x n) RNA-RNA lambda, from the model's lambda file."""
+        return self.lambda_table.rna.loc[self.types, self.types].to_numpy()
+
+    def lambda_protein(self, residue_names) -> np.ndarray:
+        """(residues x beads) protein-RNA lambda, from the model's lambda file."""
+        return self.lambda_table.protein.loc[list(residue_names), self.types].to_numpy()
+
+    def addBondedForces(self, temperature: float = None, use_pbc: bool = False,
+                        offset: int = 0) -> None:
+        """Set ``harmonicAngleForce`` and ``stackingForce``; nothing in the base class.
+
+        ``offset`` is added to every bead index, for RNA appended to a protein.
+        """
+
+    def addShortRangeForce(self, use_pbc: bool = False) -> None:
+        """Ashbaugh-Hatch force on every RNA-RNA pair."""
+        self.rmin_matrix = self.contact_distances()
+        self.addIDRNonBondedForce(self.rmin_matrix, self.lambda_rna(), use_pbc,
+                                  range(self.n_atoms), [], self.lambda_table.epsilon_kj)
+
+
+class tis_rna(rna_system):
+    """The TIS chain: three beads per nucleotide, lambda = 0.
+
+    Parameters
+    ----------
+    sequence, seed, structure_file
+        See :class:`rna_system`. A structure is read with :func:`read_rna`.
+    phosphate_charge, terminal_charge : float
+        Charges of the phosphates and of the terminal phosphate.
+    """
+    rna_model = "tis"
+    beads = ("P", "S", "A", "C", "G", "U", "PT")
+    options = ("phosphate_charge", "terminal_charge")
+    fixed_temperature = True            # the stacking depth
+    short_range_label = "RNA Excluded Volume Energy"
+    read_structure = staticmethod(read_rna)
+    starting_coordinates = staticmethod(starting_coordinates)
+
+    def __init__(self, sequence: str = None, seed: int = None, structure_file: str = None,
+                 phosphate_charge: float = mp.PHOSPHATE_CHARGE,
+                 terminal_charge: float = mp.TERMINAL_CHARGE):
+        self._charge = {"P": float(phosphate_charge), "PT": float(terminal_charge)}
+        super().__init__(sequence, seed=seed, structure_file=structure_file)
+        self.settings = {"phosphate_charge": self._charge["P"],
+                         "terminal_charge": self._charge["PT"]}
+
+    def bead_types(self):
+        return bead_types(self.sequence)
+
+    def bead_names(self):
+        n = len(self.sequence)
+        return [(i, name) for i in range(n) for name in ("P", "S", "B")] + [(n - 1, "PT")]
+
+    def bead_properties(self):
+        return ([mp.MASS[t] for t in self.types], [mp.RMIN_2[t] / 10.0 for t in self.types],
+                [self._charge.get(t, 0.0) for t in self.types])
+
+    def bonded_pairs(self):
+        return [(p + a, p + b) for p in range(0, 3 * len(self.sequence), 3)
+                for a, b in ((0, 1), (1, 2), (1, 3))]
+
+    def bond_parameters(self, i, j):
         if i % 3 == 0:
-            return mp.BOND_P_S
-        return mp.BOND_S_B[self.types[j]] if j == i + 1 else mp.BOND_S_P
+            k, r0 = mp.BOND_P_S
+        else:
+            k, r0 = mp.BOND_S_B[self.types[j]] if j == i + 1 else mp.BOND_S_P
+        return r0 / 10.0, 2 * k * _KCAL * 100.0
+
+    def excluded_pairs(self):
+        """Directly bonded beads only, so P(i) and P(i+1) repel each other."""
+        return self.bonded_pairs()
+
+    def contact_distances(self):
+        return contact_matrix(self.types)
 
     def _angle_parameters(self, i, j, k):
         """(k, theta0) in published units for the angle i-j-k, with i < k."""
@@ -392,6 +502,12 @@ class rna_system(system):
         if i == j + 1:
             return mp.ANGLE_B_S_P[self.types[i]]       # B(i)-S(i)-P(i+1)
         return mp.ANGLE_P_S_P
+
+    def addBondedForces(self, temperature: float = None, use_pbc: bool = False,
+                        offset: int = 0) -> None:
+        """Angles and stacking."""
+        self.addHarmonicAngleForces(use_pbc, offset)
+        self.addStackingForce(temperature, use_pbc, offset)
 
     def addHarmonicAngleForces(self, use_pbc: bool = False, offset: int = 0) -> None:
         """Harmonic angles, k (theta - theta0)^2; OpenMM's own form has 1/2 k.
@@ -439,12 +555,60 @@ class rna_system(system):
         force.setUsesPeriodicBoundaryConditions(use_pbc)
         self.stackingForce = force
 
-    def addExcludedVolumeForce(self, use_pbc: bool = False) -> None:
-        """Ashbaugh-Hatch force with lambda = 0 on every RNA-RNA pair."""
-        rmin = contact_matrix(self.types)
-        self.rmin_matrix = rmin
-        self.addIDRNonBondedForce(rmin, np.zeros_like(rmin), use_pbc,
-                                  range(self.n_atoms), [], mp.EPSILON_KJ)
+
+# Every RNA model, by the name used for ``rna_model``. To add one, write its class and its
+# lambda file, and list the class here.
+RNA_MODELS = {cls.rna_model: cls for cls in (tis_rna,)}
+DEFAULT_RNA_MODEL = "tis"
+
+
+def rna_model_class(rna_model: str):
+    """Class of the RNA model called ``rna_model``; ``ValueError`` for an unknown name."""
+    if rna_model not in RNA_MODELS:
+        raise ValueError(f"rna_model: unknown model {rna_model!r}; supported models are "
+                         f"{', '.join(RNA_MODELS)}")
+    return RNA_MODELS[rna_model]
+
+
+def make_rna(rna_model: str = DEFAULT_RNA_MODEL, sequence: str = None, temperature: float = None,
+             seed: int = None, structure_file: str = None, **options) -> rna_system:
+    """Build the chain of an RNA model. Options that are ``None`` keep the model's default."""
+    cls = rna_model_class(rna_model)
+    options = {name: value for name, value in options.items() if value is not None}
+    for name in options:
+        if name not in cls.options:
+            owners = " or ".join(m for m, c in RNA_MODELS.items() if name in c.options)
+            raise ValueError(f"rna_{name} applies to rna_model = {owners} only; it is fixed in "
+                             f"{rna_model}.")
+    if cls.fixed_temperature and temperature is None:
+        raise ValueError(f"rna_model = {rna_model} needs a temperature (K).")
+    return cls(sequence, seed=seed, structure_file=structure_file, **options)
+
+
+def check_idr_model(rna_model: str, domain_def: str = None) -> None:
+    """Raise ``ValueError`` if the IDR model of ``domain_def`` does not go with ``rna_model``.
+
+    The matching IDR model is ``pairs_with`` in the RNA model's lambda file. A protein without
+    disordered residues goes with every RNA model.
+    """
+    def partner(name):
+        return load_rna_model(name, RNA_MODELS[name].beads).pairs_with
+
+    rna_model_class(rna_model)
+    if domain_def is None:
+        return
+    with open(domain_def) as handle:
+        section = yaml.safe_load(handle).get("disordered") or {}
+    idr_model = section.get("model", DEFAULT_IDR_MODEL)
+    # An unknown IDR model is reported by the domain reader.
+    if not section.get("residues") or idr_model not in IDR_MODELS or idr_model == partner(rna_model):
+        return
+    needed = [name for name in RNA_MODELS if partner(name) == idr_model]
+    if not needed:
+        raise ValueError(f"disordered: model: {idr_model} has no RNA model; rna_model = {rna_model} "
+                         f"needs model: {partner(rna_model)}.")
+    raise ValueError(f"disordered: model: {idr_model} needs rna_model = {needed[0]} "
+                     f"(found {rna_model}).")
 
 
 # ------------------------------------------------------------------- RNA with a protein
@@ -474,17 +638,18 @@ def place_next_to(protein: np.ndarray, rna: np.ndarray, distance: float, seed: i
     return x + center + shift * direction
 
 
-def append_rna(model: system, rna: rna_system, temperature: float, distance: float = 1.0,
+def append_rna(model: system, rna: rna_system, temperature: float = None, distance: float = 1.0,
                use_pbc: bool = False) -> None:
     """Append an RNA chain to a protein model that already has its bonded forces.
 
     Extends the model's topology, coordinates and per-bead properties, and adds the RNA's
-    bonds, angles and stacking. The nonbonded forces must be added afterwards, with the
+    bonded forces and excluded pairs. The nonbonded forces must be added afterwards, with the
     matrices from :func:`mixed_matrices`. An RNA read from a structure file keeps its
     coordinates; a generated one is placed at ``distance``.
     """
     start = model.n_atoms
     model.rna_start = start
+    model.rna_exclusions = [(i + start, j + start) for i, j in rna.rna_exclusions]
     used = {chain.id for chain in model.topology.chains()}
     chain_id = next(c for c in rna.chain_id + "RSTUVWXYZABCDEFGHIJKLMNOPQ" if c not in used)
     chain = model.topology.addChain(id=chain_id)
@@ -516,22 +681,22 @@ def append_rna(model: system, rna: rna_system, temperature: float, distance: flo
         model.bonds_indexes.append((i, j))
         model.harmonicBondForce.addBond(i, j, r0, k)
     model.n_bonds = len(model.bonds)
-    rna.addHarmonicAngleForces(use_pbc, offset=start)
-    rna.addStackingForce(temperature, use_pbc, offset=start)
+    rna.addBondedForces(temperature, use_pbc, offset=start)
     model.harmonicAngleForce = rna.harmonicAngleForce
     model.stackingForce = rna.stackingForce
     model.idr_force_label = "IDR and RNA Non-Bonded Energy"
 
 
-def mixed_matrices(rmin: np.ndarray, well: np.ndarray, protein_rmin_2, rna: rna_system):
+def mixed_matrices(rmin: np.ndarray, well: np.ndarray, protein_rmin_2, residue_names,
+                   rna: rna_system):
     """Extend the protein's contact matrices (nm, kJ/mol) by the RNA beads.
 
-    RNA-RNA pairs take the RNA contact distances; RNA-protein pairs take the sum of the two
-    Rmin/2 values. The well depth of every pair with an RNA bead is zero.
+    RNA-RNA contact distances come from the RNA model; an RNA-protein pair takes the sum of
+    the two Rmin/2 values. The well depth of a pair with an RNA bead is lambda * epsilon, with
+    lambda from the RNA model for the residue type, folded or disordered.
     """
-    rna_rmin_2 = np.array(rna.particle_rmin_2)
-    cross = np.asarray(protein_rmin_2)[:, None] + rna_rmin_2[None, :]
-    n = len(rmin)
-    well_out = np.zeros((n + len(rna_rmin_2),) * 2)
-    well_out[:n, :n] = well
-    return np.block([[rmin, cross], [cross.T, contact_matrix(rna.types)]]), well_out
+    cross = np.asarray(protein_rmin_2)[:, None] + np.array(rna.particle_rmin_2)[None, :]
+    epsilon = rna.lambda_table.epsilon_kj
+    cross_well = epsilon * rna.lambda_protein(residue_names)
+    return (np.block([[rmin, cross], [cross.T, rna.contact_distances()]]),
+            np.block([[well, cross_well], [cross_well.T, epsilon * rna.lambda_rna()]]))

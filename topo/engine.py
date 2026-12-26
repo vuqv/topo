@@ -121,14 +121,13 @@ def _write_rna_record(cfg, model) -> None:
     model.dumpStructure(cfg.output_path('_start.pdb'))
     mixed = cfg.pdb_file is not None
     rna = model.rna if mixed else model
-    record = dict(sequence=rna.sequence, n_nucleotides=len(rna.sequence),
+    record = dict(rna_model=rna.rna_model, lambda_source=rna.lambda_table.source,
+                  sequence=rna.sequence, n_nucleotides=len(rna.sequence),
                   n_beads=rna.n_atoms, first_bead=model.rna_start if mixed else 0, seed=rna.seed,
                   protein=cfg.pdb_file,
                   start="pdb_file" if rna.seed is None else "generated",
                   distance_nm=cfg.rna_distance if mixed and rna.seed is not None else None,
-                  temperature_K=cfg.ref_t.value_in_unit(unit.kelvin),
-                  phosphate_charge=cfg.rna_phosphate_charge,
-                  terminal_charge=cfg.rna_terminal_charge,
+                  temperature_K=cfg.temperature_K(), **rna.settings,
                   init_position=cfg.init_position)
     Path(cfg.output_path('_rna.json')).write_text(json.dumps(record, indent=2) + '\n')
 

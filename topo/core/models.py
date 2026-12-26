@@ -3,10 +3,17 @@
 
 from typing import Any
 
-from ..parameters import rna_parameters
-from .rna import append_rna, has_rna, mixed_matrices, rna_system
+from .rna import append_rna, check_idr_model, has_rna, make_rna, mixed_matrices, rna_system
 from .system import system
 from ..utils.nonbonded import build_nonbonded_interaction
+
+def describe_rna(rna: rna_system, temperature: float = None) -> str:
+    """One line for the log: model, size, temperature and the model's own settings."""
+    parts = [f'{rna.rna_model}', f'{len(rna.sequence)} nucleotides', f'{rna.n_atoms} beads']
+    if temperature is not None:
+        parts.append(f'T = {float(temperature):g} K')
+    return ', '.join(parts + [f'{name} = {value:g}' for name, value in rna.settings.items()])
+
 
 class models:
     """
@@ -180,7 +187,9 @@ class models:
 
         n_protein = len(rmin_2)
         if rna is not None:
-            rmin_matrix, energy_matrix = mixed_matrices(rmin_matrix, energy_matrix, rmin_2, rna)
+            residue_names = [a.residue.name for a in topo_model.atoms[:n_protein]]
+            rmin_matrix, energy_matrix = mixed_matrices(rmin_matrix, energy_matrix, rmin_2,
+                                                        residue_names, rna)
             rmin_2 = list(rmin_2) + list(rna.particle_rmin_2)
         print(f'  contact matrices: {rmin_matrix.shape}')
 
@@ -199,15 +208,16 @@ class models:
         # keeps {folded} x {folded} (a native contact, desolvation barrier and all),
         # while every pair touching an IDR bead goes to the Ashbaugh-Hatch 12-6. The
         # partition is computed once, here, and neither force's groups are widened later.
-        # RNA beads join the disordered ones: their pairs are Ashbaugh-Hatch with lambda = 0.
+        # RNA beads join the disordered ones: their pairs are Ashbaugh-Hatch, with lambda from
+        # the RNA model.
         if idr is None and rna is None:
             topo_model.addCustomNonBondedForce(rmin_matrix, energy_matrix, use_pbc)
         else:
             idr_idx = [] if idr is None else [int(i) for i in idr['idx']]
-            epsilon_kj = rna_parameters.EPSILON_KJ if idr is None else idr['epsilon_kj']
-            if rna is not None and epsilon_kj != rna_parameters.EPSILON_KJ:
+            epsilon_kj = rna.lambda_table.epsilon_kj if idr is None else idr['epsilon_kj']
+            if rna is not None and epsilon_kj != rna.lambda_table.epsilon_kj:
                 raise ValueError(f"The IDR model uses epsilon = {epsilon_kj} kJ/mol and the RNA "
-                                 f"{rna_parameters.EPSILON_KJ}; one force cannot hold both.")
+                                 f"{rna.lambda_table.epsilon_kj}; one force cannot hold both.")
             folded_idx = sorted(set(range(n_protein)) - set(idr_idx))
             rna_idx = list(range(n_protein, topo_model.n_atoms))
             print(f'  disorder: {len(idr_idx)} IDR bead(s), {len(folded_idx)} folded '
@@ -229,15 +239,16 @@ class models:
 
     @staticmethod
     def buildRNAModel(sequence: str,
-                       temperature: float,
+                       temperature: float = None,
                        minimize: bool = False,
                        seed: int = None,
-                       phosphate_charge: float = -1.0,
-                       terminal_charge: float = 0.0,
+                       phosphate_charge: float = None,
+                       terminal_charge: float = None,
                        box_dimension: Any = None,
-                       check_forces: bool = True):
+                       check_forces: bool = True,
+                       rna_model: str = 'tis'):
         """
-        Build an isolated, unstructured RNA chain (three beads per nucleotide).
+        Build an isolated, unstructured RNA chain.
 
         See :mod:`topo.core.rna` for the model. The bonds are always harmonic.
 
@@ -246,31 +257,32 @@ class models:
         sequence : str
             RNA sequence, 5' to 3', or the path of a FASTA / plain-text file. T is read as U.
         temperature : float
-            Temperature of the run in kelvin. It sets the stacking depth, so the run must
-            stay at this temperature.
+            Temperature of the run in kelvin. Required by ``tis``, where it sets the stacking
+            depth, so the run must stay at this temperature.
         minimize : bool, optional (default: False)
             If True, minimize the starting coordinates.
         seed : int, optional
             Seed of the starting coordinates; random when not given.
-        phosphate_charge : float, optional (default: -1)
-            Change it only to compare with the published model, which uses a reduced charge.
-        terminal_charge : float, optional (default: 0)
-            Charge of the phosphate after the last nucleotide. -1 suits a fragment of a
-            longer message.
+        phosphate_charge : float, optional
+            ``tis`` only, where the default is -1. Change it only to compare with the published
+            model, which uses a reduced charge.
+        terminal_charge : float, optional
+            ``tis`` only, where the default is 0. Charge of the phosphate after the last
+            nucleotide. -1 suits a fragment of a longer message.
         box_dimension : float or array, optional
             If set, use PBC (cubic if float, rectangular if [x,y,z]).
         check_forces : bool, optional (default: True)
             If True, report the energies and largest force of the starting coordinates.
+        rna_model : str, optional (default: 'tis')
+            One of :data:`topo.core.rna.RNA_MODELS`.
 
         Returns
         -------
         topo.core.rna.rna_system
         """
-        model = rna_system(sequence, seed=seed, phosphate_charge=phosphate_charge,
-                            terminal_charge=terminal_charge)
-        print(f'Building RNA model: {len(model.sequence)} nucleotides, {model.n_atoms} beads, '
-              f'T = {float(temperature):g} K, seed = {model.seed}, '
-              f'charges P = {phosphate_charge:g}, terminal P = {terminal_charge:g}')
+        model = make_rna(rna_model, sequence, temperature, seed=seed,
+                         phosphate_charge=phosphate_charge, terminal_charge=terminal_charge)
+        print(f'Building RNA model: {describe_rna(model, temperature)}, seed = {model.seed}')
 
         use_pbc = bool(box_dimension)
         if use_pbc:
@@ -282,9 +294,8 @@ class models:
         model.addHarmonicBondForces()
         model.harmonicBondForce.setUsesPeriodicBoundaryConditions(use_pbc)
         model.addYukawaForces(use_pbc)
-        model.addExcludedVolumeForce(use_pbc)
-        model.addHarmonicAngleForces(use_pbc)
-        model.addStackingForce(temperature, use_pbc)
+        model.addShortRangeForce(use_pbc)
+        model.addBondedForces(temperature, use_pbc)
         model.createSystemObject(minimize=minimize, check_large_forces=check_forces)
         return model
 
@@ -293,16 +304,17 @@ class models:
                              sequence: str = None,
                              temperature: float = None,
                              seed: int = None,
-                             phosphate_charge: float = -1.0,
-                             terminal_charge: float = 0.0,
+                             phosphate_charge: float = None,
+                             terminal_charge: float = None,
                              rna_distance: float = 1.0,
+                             rna_model: str = 'tis',
                              **protein_options):
         """
         Build one protein (folded, disordered or both) together with one RNA chain.
 
-        Every pair with an RNA bead has excluded volume only (Ashbaugh-Hatch, lambda = 0),
-        and charged residues interact with the phosphates through the Yukawa force. The
-        protein's own terms are those of :meth:`buildCoarseGrainModel`.
+        Every pair with an RNA bead is evaluated by the Ashbaugh-Hatch force, with lambda from
+        the RNA model (0 for ``tis``: excluded volume only), and charged beads interact through
+        the Yukawa force. The protein's own terms are those of :meth:`buildCoarseGrainModel`.
 
         Without periodic boundaries nothing keeps the two molecules together: use
         ``box_dimension`` to set the concentration.
@@ -314,8 +326,9 @@ class models:
             chain, all-atom: the RNA then starts from the position it has in the file, and
             ``seed`` and ``rna_distance`` are not used. The file sets the starting
             coordinates only; no protein-RNA contact becomes a native contact.
-        sequence, temperature, seed, phosphate_charge, terminal_charge
-            See :meth:`buildRNAModel`. ``seed`` also sets the RNA's starting position.
+        sequence, temperature, seed, phosphate_charge, terminal_charge, rna_model
+            See :meth:`buildRNAModel`. ``seed`` also sets the RNA's starting position. A
+            protein with disordered residues needs the RNA model that matches its IDR model.
         rna_distance : float, optional (default: 1.0)
             Starting distance (nm) between the protein and the closest RNA bead.
         **protein_options
@@ -328,18 +341,17 @@ class models:
             The protein beads come first; ``rna_start`` is the index of the first RNA bead,
             and ``rna`` holds the :class:`~topo.core.rna.rna_system` it was built from.
         """
-        if temperature is None:
-            raise ValueError("buildProteinRNAModel needs a temperature (K).")
+        check_idr_model(rna_model, protein_options.get('domain_def'))
         if sequence is not None and has_rna(structure_file):
             raise ValueError(f"{structure_file} already contains RNA; remove the RNA sequence, or "
                              f"the RNA from the file.")
-        rna = rna_system(sequence, seed=seed, phosphate_charge=phosphate_charge,
-                         terminal_charge=terminal_charge,
-                         structure_file=structure_file if sequence is None else None)
+        rna = make_rna(rna_model, sequence, temperature, seed=seed,
+                       phosphate_charge=phosphate_charge, terminal_charge=terminal_charge,
+                       structure_file=structure_file if sequence is None else None)
         start = ('coordinates from the structure file' if sequence is None
                  else f'seed = {rna.seed}, {rna_distance:g} nm from the protein')
-        print(f'Adding RNA: {len(rna.sequence)} nucleotides, {rna.n_atoms} beads, '
-              f'T = {float(temperature):g} K, {start}')
+        print(f'Adding RNA: {describe_rna(rna, temperature)}, {start}')
+        print(f'  protein-RNA lambda: {rna.lambda_table.source}')
         model = models.buildCoarseGrainModel(structure_file, rna=rna, rna_temperature=temperature,
                                              rna_distance=rna_distance, **protein_options)
         model.rna = rna

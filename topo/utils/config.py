@@ -113,9 +113,10 @@ class SimulationConfig:
     # RNA chain (topo.core.rna): alone, or with a protein when pdb_file is also set. An RNA
     # that is already in pdb_file is used as it is, without rna_sequence.
     rna_sequence: Optional[str] = None      # RNA sequence, or a FASTA / plain-text file
+    rna_model: str = 'tis'                  # one of topo.core.rna.RNA_MODELS
     rna_seed: Optional[int] = None          # starting coordinates; random when unset
-    rna_phosphate_charge: float = -1.0
-    rna_terminal_charge: float = 0.0
+    rna_phosphate_charge: Optional[float] = None     # tis only; the model's default when unset
+    rna_terminal_charge: Optional[float] = None      # tis only; the model's default when unset
     rna_distance: float = 1.0                # nm from the protein at the start
 
     # output: all generated files go to <output_dir>/<outname><suffix>, so a run
@@ -181,16 +182,23 @@ class SimulationConfig:
         if self.rna_sequence is not None and self._rna_in_pdb_file():
             raise ValueError(f"{self.pdb_file} already contains RNA; remove rna_sequence, or the "
                              f"RNA from the file.")
+        from topo.core.rna import rna_model_class          # here, to avoid a circular import
+        if not rna_model_class(self.rna_model).fixed_temperature:
+            return
         if not self.tcoupl:
-            raise ValueError("A run with RNA needs tcoupl = yes: the stacking energy depends "
-                             "on the temperature ref_t.")
+            raise ValueError(f"rna_model = {self.rna_model} needs tcoupl = yes: the stacking "
+                             f"energy depends on the temperature ref_t.")
         if self.anneal:
-            raise ValueError("anneal = yes cannot be used with RNA: the stacking "
-                             "energy is defined for one temperature, ref_t.")
+            raise ValueError(f"anneal = yes cannot be used with rna_model = {self.rna_model}: "
+                             f"the stacking energy is defined for one temperature, ref_t.")
+
+    def temperature_K(self) -> Optional[float]:
+        """``ref_t`` in kelvin, or ``None`` without temperature coupling."""
+        return self.ref_t.value_in_unit(unit.kelvin) if self.tcoupl else None
 
     def rna_kwargs(self) -> dict:
         """Keyword arguments for the RNA builders of :class:`topo.models`."""
-        kwargs = dict(temperature=self.ref_t.value_in_unit(unit.kelvin), seed=self.rna_seed,
+        kwargs = dict(rna_model=self.rna_model, temperature=self.temperature_K(), seed=self.rna_seed,
                       phosphate_charge=self.rna_phosphate_charge,
                       terminal_charge=self.rna_terminal_charge)
         if self.pdb_file is not None:
@@ -533,18 +541,22 @@ def read_simulation_config(config_file: str, verbose: bool = True) -> Simulation
 
     cfg.rna_sequence = params.get('rna_sequence', cfg.rna_sequence)
     if cfg.has_rna():
+        cfg.rna_model = params.get('rna_model', cfg.rna_model)
         seed_val = str(params.get('rna_seed', '')).strip()
         cfg.rna_seed = int(seed_val) if seed_val else None
-        cfg.rna_phosphate_charge = float(params.get('rna_phosphate_charge',
-                                                     cfg.rna_phosphate_charge))
-        cfg.rna_terminal_charge = float(params.get('rna_terminal_charge',
-                                                    cfg.rna_terminal_charge))
+        for key in ('rna_phosphate_charge', 'rna_terminal_charge'):
+            if key in params:
+                setattr(cfg, key, float(params[key]))
         cfg.rna_distance = float(params.get('rna_distance', cfg.rna_distance))
         if cfg.rna_sequence is None:
             log(f'RNA: read from {cfg.pdb_file}')
         else:
             log(f'RNA: {cfg.rna_sequence} (seed: '
                 f'{"random" if cfg.rna_seed is None else cfg.rna_seed})')
+        log(f'RNA model: {cfg.rna_model}')
+    elif 'rna_model' in params:
+        raise ValueError(f"{config_file}: rna_model needs an RNA. Set rna_sequence, use a pdb_file "
+                         f"that contains RNA, or remove rna_model.")
     cfg.check_rna()
 
     cfg.output_dir = params.get('output_dir', cfg.output_dir)

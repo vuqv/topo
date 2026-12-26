@@ -37,7 +37,7 @@ import re
 from pathlib import Path
 from collections import defaultdict
 import yaml
-from typing import Dict, List, Tuple, Set, Optional
+from typing import Dict, List, NamedTuple, Tuple, Set, Optional
 
 from topo.utils.external import run_stride
 from topo.parameters.model_parameters import parameters as _MODEL_PARAMETERS, protein_list as _PROTEIN_LIST
@@ -122,6 +122,46 @@ def load_idr_model(model: str = DEFAULT_IDR_MODEL) -> Tuple[pd.DataFrame, float]
     if not np.array_equal(lam.to_numpy(), lam.to_numpy().T):
         raise ValueError(f"{path}: lambda table is not symmetric")
     return lam, float(data["epsilon_kj"])
+
+
+class RNALambda(NamedTuple):
+    """Contents of one RNA model's lambda file (:func:`load_rna_model`)."""
+    pairs_with: str           # the IDR model it is used with
+    epsilon_kj: float
+    source: str
+    protein: pd.DataFrame     # 20 residues x bead types
+    rna: pd.DataFrame         # bead types x bead types, symmetric
+
+
+def load_rna_model(model: str, beads) -> RNALambda:
+    """Load the lambda file of an RNA model, ``topo/parameters/data/rna/<model>.yaml``.
+
+    Parameters
+    ----------
+    model : str
+        Name of the RNA model.
+    beads : sequence of str
+        Every bead type of the model. The file must cover them all.
+
+    Raises
+    ------
+    ValueError
+        If a residue or a bead is missing, or the RNA-RNA table is not symmetric.
+    """
+    path = Path(__file__).resolve().parent.parent / "parameters" / "data" / "rna" / f"{model}.yaml"
+    with open(path) as fh:
+        data = yaml.safe_load(fh)
+    beads, tables = list(beads), []
+    for key, rows in (("lambda_protein_rna", _PROTEIN_LIST), ("lambda_rna_rna", beads)):
+        table = pd.DataFrame(data[key]).T
+        missing = [(a, b) for a in rows for b in beads
+                   if a not in table.index or b not in table.columns or pd.isna(table.loc[a, b])]
+        if missing:
+            raise ValueError(f"{path}: {key} is missing {len(missing)} pair(s), e.g. {missing[:3]}")
+        tables.append(table.loc[rows, beads].astype(float))
+    if not np.array_equal(tables[1].to_numpy(), tables[1].to_numpy().T):
+        raise ValueError(f"{path}: lambda_rna_rna is not symmetric")
+    return RNALambda(data["pairs_with"], float(data["epsilon_kj"]), data["source"], *tables)
 
 
 # -----------------------------------------------------------------------------

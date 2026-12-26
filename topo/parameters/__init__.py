@@ -7,6 +7,6 @@ disordered switch to the transferable IDR potential -- see topo.utils.nonbonded)
 """
 
 from .model_parameters import parameters, protein_list, nucleic_list
-from . import rna_parameters
+from . import rna_tis
 
-__all__ = ["parameters", "protein_list", "nucleic_list", "rna_parameters"]
+__all__ = ["parameters", "protein_list", "nucleic_list", "rna_tis"]

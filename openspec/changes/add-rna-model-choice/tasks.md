@@ -4,10 +4,10 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 
 ## 1. TIS in the new structure
 
-- [ ] 1.1 Store reference energies and forces of the present code: rU30, a mixed 30-nt sequence, and folded, mixed and disordered P0CX28 with RNA; verify that the file is committed before any code change
-- [ ] 1.2 Rename `rna_parameters.py` to `rna_tis.py`, move the TIS chain into its own class with the interface of D10, and take exclusions from the class and λ from `data/rna/tis.yaml`; update the two test files and two docs pages that name the old file; verify that 1.1 and all earlier tests pass with no other change
-- [ ] 1.3 Add `rna_model` to `md.ini` and the builders, with the check of `pairs_with` and the errors; verify each error, the default, and that `bt` runs without the key give the energies of 1.1
-- [ ] 1.4 Write the RNA model and the source of the cross term to the log and `<outname>_rna.json`
+- [x] 1.1 (2026-12-27) Store reference energies and forces of the present code: rU30, a mixed 30-nt sequence, and folded, mixed and disordered P0CX28 with RNA; verify that the file is committed before any code change
+- [x] 1.2 (2026-12-27) Rename `rna_parameters.py` to `rna_tis.py`, move the TIS chain into its own class with the interface of D10, and take exclusions from the class and λ from `data/rna/tis.yaml`; update the two test files and two docs pages that name the old file; verify that 1.1 and all earlier tests pass with no other change
+- [x] 1.3 (2026-12-27) Add `rna_model` to `md.ini` and the builders, with the check of `pairs_with` and the errors; verify each error, the default, and that `bt` runs without the key give the energies of 1.1
+- [x] 1.4 (2026-12-27) Write the RNA model and the source of the cross term to the log and `<outname>_rna.json`
 
 ## 2. CALVADOS RNA chain
 

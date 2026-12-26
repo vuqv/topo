@@ -20,10 +20,10 @@ topo.parameters.model\_parameters module
    :show-inheritance:
    :undoc-members:
 
-topo.parameters.rna\_parameters module
---------------------------------------
+topo.parameters.rna\_tis module
+-------------------------------
 
-.. automodule:: topo.parameters.rna_parameters
+.. automodule:: topo.parameters.rna_tis
    :members:
    :show-inheritance:
 

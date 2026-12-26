@@ -84,7 +84,7 @@ class system:
     idr_non_bonded_force : :code:`mm.CustomNonbondedForce`
         Stores the OpenMM :code:`CustomNonbondedForce` implementing the Ashbaugh-Hatch
         12-6 for every pair touching a disordered (IDR) bead. :code:`None` for a
-        fully-folded build. Also evaluates RNA excluded volume (lambda = 0).
+        fully-folded build. Also evaluates every pair with an RNA bead.
     harmonicAngleForce : :code:`mm.HarmonicAngleForce`
         RNA bond angles. :code:`None` for a protein.
     stackingForce : :code:`mm.CustomCompoundBondForce`
@@ -167,8 +167,10 @@ class system:
         self.n_angles = None
         self.gaussianAngleForce = None
         # RNA only (topo.core.rna). rna_start is the index of the first RNA bead when RNA is
-        # appended to a protein.
+        # appended to a protein, and rna_exclusions the pairs of RNA beads that every
+        # nonbonded force skips, as the RNA model lists them.
         self.rna_start = None
+        self.rna_exclusions = None
         self.harmonicAngleForce = None
         self.stackingForce = None
 
@@ -627,16 +629,15 @@ class system:
     def _add_exclusions(self, force) -> None:
         """Exclude bonded neighbours from a nonbonded force.
 
-        A protein excludes pairs up to ``bonded_exclusions_index`` bonds apart. RNA appended
-        to it (:func:`topo.core.rna.append_rna`) excludes directly bonded pairs only.
+        A protein excludes pairs up to ``bonded_exclusions_index`` bonds apart. RNA excludes
+        the pairs in ``rna_exclusions``, which its model supplies.
         """
         bonds = [(b[0].index, b[1].index) for b in self.topology.bonds()]
-        if self.rna_start is None:
-            force.createExclusionsFromBonds(bonds, self.bonded_exclusions_index)
-            return
-        force.createExclusionsFromBonds([b for b in bonds if max(b) < self.rna_start],
-                                        self.bonded_exclusions_index)
-        force.createExclusionsFromBonds([b for b in bonds if min(b) >= self.rna_start], 1)
+        if self.rna_exclusions is not None:
+            bonds = [b for b in bonds if max(b) < (self.rna_start or 0)]     # protein only
+        force.createExclusionsFromBonds(bonds, self.bonded_exclusions_index)
+        for i, j in self.rna_exclusions or []:
+            force.addExclusion(i, j)
 
     def addYukawaForces(self, use_pbc: bool) -> None:
         r"""
