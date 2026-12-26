@@ -41,5 +41,5 @@ Not included: several RNA chains in one system, base pairing, new parameter fitt
 
 ## Impact
 
-- **Code:** `topo/core/rna.py`, `topo/core/models.py`, `topo/core/system.py` (exclusions only), `topo/utils/config.py`, `topo/engine.py`, `scripts/make_idr_lambda_tables.py` and three λ files in `topo/parameters/data/rna/`, new parameter modules, tests, docs and tutorials.
+- **Code:** `topo/core/rna.py`, `topo/core/models.py`, `topo/core/system.py` (exclusions only), `topo/utils/config.py`, `topo/engine.py`, `scripts/make_idr_lambda_tables.py` and three λ files in `topo/parameters/data/rna/`, `topo/parameters/rna_parameters.py` (renamed `rna_tis.py`), new `rna_calvados2.py` and `rna_hps_urry.py`, tests, docs and tutorials.
 - **Protein-only runs, and `bt` or fully folded protein with TIS RNA:** same energies as before.

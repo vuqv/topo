@@ -58,10 +58,22 @@ lambda_rna_rna:
 - TIS beads: P, S, A, C, G, U and PT (terminal phosphate). CALVADOS beads: P (backbone) and B (base).
 - `pairs_with` holds the rule of D1. The code compares it with the IDR model and has no list of pairs of its own.
 - Entries of `calvados2` and `hps_urry` are (λ_i + λ_j)/2, computed from the full-precision values and rounded to 4 decimals. `scripts/make_idr_lambda_tables.py` writes all files.
-- The files hold only λ, ε and the pairing. Sizes, charges, masses, bonds, angles, stacking and the fixed 3.2 Å base–base distance of TIS stay in the parameter module of each RNA model.
+- The files hold only λ, ε and the pairing. Sizes, charges, masses, bonds, angles, stacking and the fixed 3.2 Å base–base distance of TIS stay in the parameter file of each RNA model (D8).
 - *Alternative:* add the RNA beads to the protein tables (24 × 24 and 22 × 22 files). Not chosen: it changes the protein files and puts HPS-Urry and HPS-KR values under one name.
 
-**D8. What the RNA model owns.** Beads, masses, charges, sizes, λ, bonds, angles, stacking and exclusions.
+**D8. What the RNA model owns, and where it is stored (Quyen, 2026-12-26).** Beads, masses, charges, sizes, λ, bonds, angles, stacking and exclusions.
+
+| Item | Location |
+|---|---|
+| Beads, masses, charges, sizes (Rmin/2) | `topo/parameters/rna_<model>.py` |
+| Bonds, angles, stacking constants | `topo/parameters/rna_<model>.py` |
+| λ, ε and the pairing | `topo/parameters/data/rna/<model>.yaml` |
+| Excluded pairs | the class of the RNA model, in `topo/core/` |
+
+- The three parameter files are `rna_tis.py` (today's `rna_parameters.py`, renamed), `rna_calvados2.py` and `rna_hps_urry.py`.
+- The layout follows the protein: mass, size and charge in a `.py` file, λ in a `.yaml` file. `model_parameters.py` and `data/idr/` do not change.
+- Excluded pairs are a rule, not a number, so they are code.
+- ε is stored once, in the YAML file. It is removed from the TIS parameter file.
 
 **D9. What TOPO owns.** Debye length (1 nm), dielectric constant (78.5), and the cutoff (2 nm, switched from 1.8 nm) of both nonbonded forces, for every RNA model. A system has one electrostatic force, and protein energies must not change. Chain sizes will differ somewhat from the published ones; the validation measures by how much.
 

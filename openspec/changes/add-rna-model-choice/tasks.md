@@ -5,7 +5,7 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 ## 1. TIS in the new structure
 
 - [ ] 1.1 Store reference energies and forces of the present code: rU30, a mixed 30-nt sequence, and folded, mixed and disordered P0CX28 with RNA; verify that the file is committed before any code change
-- [ ] 1.2 Move the TIS chain into its own class with the interface of D10, and take exclusions from the class and λ from `data/rna/tis.yaml`; verify that 1.1 and all earlier tests pass unchanged
+- [ ] 1.2 Rename `rna_parameters.py` to `rna_tis.py`, move the TIS chain into its own class with the interface of D10, and take exclusions from the class and λ from `data/rna/tis.yaml`; update the two test files and two docs pages that name the old file; verify that 1.1 and all earlier tests pass with no other change
 - [ ] 1.3 Add `rna_model` to `md.ini` and the builders, with the check of `pairs_with` and the errors; verify each error, the default, and that `bt` runs without the key give the energies of 1.1
 - [ ] 1.4 Write the RNA model and the source of the cross term to the log and `<outname>_rna.json`
 
@@ -38,5 +38,5 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 - [ ] 5.1 Document `rna_model`, the pairing table and the limits, including that the HPS pair is not validated
 - [ ] 5.2 Extend tutorials A.8 and A.9 with the two new models; verify by running them
 - [ ] 5.3 CHANGELOG entry, marked BREAKING for `calvados2` and `hps_urry` with RNA
-- [ ] 5.4 Update the Purpose sections of `rna-chain-model` and `rna-interactions` when archiving
+- [ ] 5.4 Update the Purpose sections of `rna-chain-model` and `rna-interactions` when archiving, including the new name of the TIS parameter file
 - [ ] 5.5 Quyen reviews; then archive this change
