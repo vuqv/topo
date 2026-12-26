@@ -160,7 +160,7 @@ Energies in kJ/mol, lengths in nm. Rmin/2 = 2^(1/6) σ/2. ε = 0.8368. Bonds and
 
 **Reference codes:** the CALVADOS package for total energies of the CALVADOS chain; `cosmo` for all energy terms and Rg of the HPS chain.
 
-**Time step.** The fastest vibration has a period of about 690 fs (CALVADOS stacking) and 850 fs (HPS bond), against 190 fs in TIS, which runs well at 15 fs. 15 fs is still tested against 5 fs.
+**Time step.** 15 fs for all three RNA models, without a separate test (Quyen, 2026-12-26). The fastest vibration has a period of about 690 fs (CALVADOS stacking) and 850 fs (HPS bond), slower than the 190 fs of TIS, which was tested at 15 fs.
 
 ## Risks / Trade-offs
 

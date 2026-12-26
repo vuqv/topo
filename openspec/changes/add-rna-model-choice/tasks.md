@@ -16,8 +16,7 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 - [ ] 2.3 Verify the total energy against the CALVADOS package at the same coordinates with its electrostatics
 - [ ] 2.4 Run with published electrostatics at 100 and 400 mM; verify Rg of 28.8 and 23.8 Å within the sampling error
 - [ ] 2.5 Run with TOPO's electrostatics; record Rg
-- [ ] 2.6 Compare 15 fs with 5 fs, and check energy drift without a thermostat
-- [ ] 2.7 Quyen reviews the chain results
+- [ ] 2.6 Quyen reviews the chain results
 
 ## 3. CALVADOS RNA with protein
 
@@ -31,7 +30,6 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 - [ ] 4.2 Add the parameters, chain and bond from `cosmo`; verify every energy term against `cosmo` at the same coordinates and electrostatics
 - [ ] 4.3 Run rU30 and rA30 at 100 mM with the settings of `cosmo`, in both codes; verify the same Rg; repeat with TOPO's electrostatics
 - [ ] 4.4 Add the protein–RNA λ and reading from `pdb_file`; verify as in 3.1 to 3.3
-- [ ] 4.5 Compare 15 fs with 5 fs
 
 ## 5. Documentation
 
