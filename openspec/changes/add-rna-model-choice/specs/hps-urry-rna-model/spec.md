@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: One bead per nucleotide
-With `rna_model = hps`, each nucleotide SHALL be one bead of charge −1, with the values of `hps_kr` in the `cosmo` package, which are those of Regy et al. 2020 (Table 1):
+With `rna_model = hps_urry`, each nucleotide SHALL be one bead of charge −1, with the values of `hps_kr` in the `cosmo` package, which are those of Regy et al. 2020 (Table 1):
 
 | Nucleotide | Mass (Da) | σ (nm) | λ |
 |---|---|---|---|
@@ -38,7 +38,7 @@ The nonbonded forces SHALL skip directly bonded nucleotides only.
 When the RNA is read from `pdb_file`, the bead SHALL be at atom P. A first nucleotide without P SHALL use its O5′ position.
 
 #### Scenario: Complex from a file
-- **WHEN** PDB 5EN1 is read with `rna_model = hps`
+- **WHEN** PDB 5EN1 is read with `rna_model = hps_urry`
 - **THEN** each bead is at the position of its P atom, or O5′ for a first nucleotide without P
 
 ### Requirement: Agreement with cosmo

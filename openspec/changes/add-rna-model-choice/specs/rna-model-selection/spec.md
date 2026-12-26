@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: RNA model key
-`md.ini` SHALL accept the key `rna_model` with the values `tis`, `calvados2` and `hps`. The default SHALL be `tis`. The builders SHALL accept the same names.
+`md.ini` SHALL accept the key `rna_model` with the values `tis`, `calvados2` and `hps_urry`. The default SHALL be `tis`. The builders SHALL accept the same names.
 
 #### Scenario: Default
 - **WHEN** a run has RNA and does not set `rna_model`
@@ -16,7 +16,7 @@
 - **THEN** the run stops with an error that says that `rna_model` needs an RNA
 
 ### Requirement: One RNA model for each IDR model
-A system with disordered residues and RNA SHALL use one of these pairs: `bt` with `tis`, `calvados2` with `calvados2`, `hps_urry` with `hps`. Any other pair SHALL be an error.
+A system with disordered residues and RNA SHALL use one of these pairs: `bt` with `tis`, `calvados2` with `calvados2`, `hps_urry` with `hps_urry`. Any other pair SHALL be an error.
 
 #### Scenario: Matching pair
 - **WHEN** `domain.yaml` has `model: calvados2` and `md.ini` has `rna_model = calvados2`
@@ -31,7 +31,7 @@ A system with disordered residues and RNA SHALL use one of these pairs: `bt` wit
 - **THEN** each of the three RNA models is accepted
 
 ### Requirement: Protein–RNA lambda from the paired models
-The λ of a protein–RNA pair SHALL be 0 for `tis` and (λ_residue + λ_bead)/2 for the other two. λ_residue SHALL come from CALVADOS 2 for `calvados2` and from HPS-Urry for `hps`, by residue type, for folded and disordered residues alike. λ_bead SHALL be the RNA model's published value. No value SHALL be rescaled.
+The λ of a protein–RNA pair SHALL be 0 for `tis` and (λ_residue + λ_bead)/2 for the other two. λ_residue SHALL come from CALVADOS 2 for `calvados2` and from HPS-Urry for `hps_urry`, by residue type, for folded and disordered residues alike. λ_bead SHALL be the RNA model's published value. No value SHALL be rescaled.
 
 #### Scenario: CALVADOS example
 - **WHEN** a tryptophan meets a CALVADOS base (λ = 1.18)
@@ -47,7 +47,7 @@ The λ of a protein–RNA pair SHALL be 0 for `tis` and (λ_residue + λ_bead)/2
 
 #### Scenario: Source of the cross term is recorded
 - **WHEN** a protein is built with an RNA
-- **THEN** the log and `<outname>_rna.json` name the RNA model and the source of the residue λ, and for `hps` say that the pair is not validated
+- **THEN** the log and `<outname>_rna.json` name the RNA model and the source of the residue λ, and for `hps_urry` say that the pair is not validated
 
 ### Requirement: One lambda file for each RNA model
 Every RNA model SHALL have one shipped file in `topo/parameters/data/rna/` with its name, the IDR model it pairs with, ε, a source, the protein–RNA λ for the 20 amino acids and every bead type, and the symmetric RNA–RNA λ. The file SHALL NOT define sizes, charges or masses. The protein files in `topo/parameters/data/idr/` SHALL NOT change.
@@ -57,7 +57,7 @@ Every RNA model SHALL have one shipped file in `topo/parameters/data/rna/` with 
 - **THEN** it covers the beads P, S, A, C, G, U and PT, every λ is 0, and its source says that the zeros are intended
 
 #### Scenario: Entries of the HPS file
-- **WHEN** `hps.yaml` is loaded
+- **WHEN** `hps_urry.yaml` is loaded
 - **THEN** ARG–U is 0.2259, GLU–G is −0.1345, TRP–A is 0.4330 and G–G is −0.1890
 
 #### Scenario: Entries of the CALVADOS file
@@ -80,7 +80,7 @@ Every RNA model SHALL have one shipped file in `topo/parameters/data/rna/` with 
 `rna_phosphate_charge` and `rna_terminal_charge` SHALL be accepted with `tis` only.
 
 #### Scenario: Charge option with another model
-- **WHEN** `rna_phosphate_charge` is set with `rna_model = calvados2` or `hps`
+- **WHEN** `rna_phosphate_charge` is set with `rna_model = calvados2` or `hps_urry`
 - **THEN** the run stops with an error that says that the key applies to `tis` only
 
 ### Requirement: Existing inputs keep their energies

@@ -79,7 +79,7 @@ With `rna_model = tis`, the stacking depth SHALL be U0 = −h + kB(T − Tm)s, w
 - **THEN** the parameters of AG are used, not those of GA
 
 ### Requirement: Changing temperature with RNA
-A run with `rna_model = tis` that changes temperature during the simulation SHALL be rejected, because the stacking depth is defined for one temperature. The parameters of `calvados2` and `hps` do not depend on temperature, so this rule does not apply to them.
+A run with `rna_model = tis` that changes temperature during the simulation SHALL be rejected, because the stacking depth is defined for one temperature. The parameters of `calvados2` and `hps_urry` do not depend on temperature, so this rule does not apply to them.
 
 #### Scenario: Quench requested
 - **WHEN** a run with `rna_model = tis` has annealing switched on

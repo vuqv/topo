@@ -14,13 +14,13 @@
 
 ## Decisions
 
-**D1. One RNA model for each IDR model (Quyen, 2026-12-26).** `bt`–`tis`, `calvados2`–`calvados2`, `hps_urry`–`hps`. Any other pair is an error. *Alternative:* allow `bt` with every RNA model; not wanted now.
+**D1. One RNA model for each IDR model (Quyen, 2026-12-26).** `bt`–`tis`, `calvados2`–`calvados2`, `hps_urry`–`hps_urry`. Any other pair is an error. *Alternative:* allow `bt` with every RNA model; not wanted now.
 
-**D2. Names (Quyen, 2026-12-26).** The RNA option is `calvados2`, the same word as the IDR model. No separate `calvados`.
+**D2. Names (Quyen, 2026-12-26).** The RNA option is `calvados2`, the same word as the IDR model. No separate `calvados`. The HPS option is `hps_urry`, also the word used for the IDR model, although the nucleotide values come from HPS-KR. This is accepted for consistency; the `source` line of the λ file, the docs and the log name HPS-KR.
 
 **D3. `rna_model` is in `md.ini`, default `tis`.** RNA alone has no `domain.yaml`. The model is not taken from the IDR model silently: a missing key with `calvados2` or `hps_urry` is an error, so that no input changes its physics without a message.
 
-**D4. Protein without disordered residues.** There is no IDR model to match, so every `rna_model` is allowed. Residue λ then comes from the partner in D1: CALVADOS 2 for `calvados2`, HPS-Urry for `hps`.
+**D4. Protein without disordered residues.** There is no IDR model to match, so every `rna_model` is allowed. Residue λ then comes from the partner in D1: CALVADOS 2 for `calvados2`, HPS-Urry for `hps_urry`.
 
 **D5. HPS cross term (Quyen, 2026-12-26).** Residue λ from HPS-Urry (shift of 0.08 already applied) and nucleotide λ as printed by Regy et al. 2020, averaged. Nothing is rescaled.
 
@@ -36,10 +36,10 @@
 |---|---|---|---|
 | `tis.yaml` | 20 × 7, all 0 | 7 × 7, all 0 | `bt` |
 | `calvados2.yaml` | 20 × 2 | 2 × 2 | `calvados2` |
-| `hps.yaml` | 20 × 4 | 4 × 4 | `hps_urry` |
+| `hps_urry.yaml` | 20 × 4 | 4 × 4 | `hps_urry` |
 
 ```yaml
-name: hps
+name: hps_urry
 pairs_with: hps_urry
 epsilon_kj: 0.8368
 citation: "..."
@@ -53,11 +53,11 @@ lambda_rna_rna:
 ```
 
 - The protein files in `data/idr/` do not change, so protein energies cannot change through them.
-- During the build, TOPO joins the protein table and the RNA file, for example into 24 × 24 for `hps_urry` with `hps`.
+- During the build, TOPO joins the protein table and the RNA file, for example into 24 × 24 for `hps_urry` with `hps_urry`.
 - `tis.yaml` holds zeros on purpose, and its `source` line says so. TIS is then loaded like the other models.
 - TIS beads: P, S, A, C, G, U and PT (terminal phosphate). CALVADOS beads: P (backbone) and B (base).
 - `pairs_with` holds the rule of D1. The code compares it with the IDR model and has no list of pairs of its own.
-- Entries of `calvados2` and `hps` are (λ_i + λ_j)/2, computed from the full-precision values and rounded to 4 decimals. `scripts/make_idr_lambda_tables.py` writes all files.
+- Entries of `calvados2` and `hps_urry` are (λ_i + λ_j)/2, computed from the full-precision values and rounded to 4 decimals. `scripts/make_idr_lambda_tables.py` writes all files.
 - The files hold only λ, ε and the pairing. Sizes, charges, masses, bonds, angles, stacking and the fixed 3.2 Å base–base distance of TIS stay in the parameter module of each RNA model.
 - *Alternative:* add the RNA beads to the protein tables (24 × 24 and 22 × 22 files). Not chosen: it changes the protein files and puts HPS-Urry and HPS-KR values under one name.
 
