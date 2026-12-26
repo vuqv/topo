@@ -15,6 +15,9 @@ All notable changes to TOPO are documented here. The format is loosely based on
 - **CALVADOS RNA chain** (`rna_model = calvados2`): two beads per nucleotide, parameters from
   the authors' code (Yasuda et al., J. Chem. Theory Comput. 2025). Used with the `calvados2`
   IDR model.
+- **HPS RNA chain** (`rna_model = hps_urry`): one bead per nucleotide, HPS-KR values (Regy et
+  al., Nucleic Acids Res. 2020). Used with the `hps_urry` IDR model; this pair has no
+  published validation.
 - **Protein–RNA complex from one structure file.** When `pdb_file` contains an RNA chain,
   its sequence and starting coordinates are read from the file and `rna_sequence` must not
   be set. RNA in `pdb_file` was ignored before; remove it from the file to simulate the

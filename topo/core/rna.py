@@ -22,6 +22,11 @@ volume only). See :mod:`topo.parameters.rna_tis` for the values and their source
 (B), in the order P(1) B(1) P(2) B(2) ..., so N nucleotides give 2N beads. Bonded terms are
 harmonic bonds, a harmonic P-P-P angle and stacking between neighbouring bases. All bases are
 alike. See :mod:`topo.parameters.rna_calvados2`.
+
+**HPS** (:class:`hps_urry_rna`). Each nucleotide is one bead at its phosphate, so N nucleotides
+give N beads. The only bonded term is a harmonic bond. The nucleotide values are HPS-KR; the
+option is named after the protein model it is used with. See
+:mod:`topo.parameters.rna_hps_urry`.
 """
 import re
 from pathlib import Path
@@ -34,6 +39,7 @@ from openmm import unit
 from .system import system
 from ..parameters import nucleic_list
 from ..parameters import rna_calvados2 as cal
+from ..parameters import rna_hps_urry as hps
 from ..parameters import rna_tis as mp
 from ..utils.nonbonded import DEFAULT_IDR_MODEL, IDR_MODELS, load_rna_model
 
@@ -667,9 +673,70 @@ def _calvados2_contacts(n: int) -> np.ndarray:
     return radius[:, None] + radius[None]
 
 
+class hps_urry_rna(rna_system):
+    """The HPS chain: one bead per nucleotide, joined by harmonic bonds."""
+    rna_model = "hps_urry"
+    beads = hps.BASES
+
+    @staticmethod
+    def read_structure(path):
+        """Bead at atom P. A first nucleotide without P takes its O5' position."""
+        sequence, residues, chain_id, residue_ids = read_chain(path)
+        x = [select_atoms(label, atoms, ["O5'" if i == 0 and "P" not in atoms else "P"])
+             for i, (label, atoms) in enumerate(residues)]
+        print(f"  RNA: read chain {chain_id}, {len(sequence)} nucleotides ({sequence})")
+        return sequence, np.concatenate(x) / 10.0, chain_id, residue_ids
+
+    @staticmethod
+    def starting_coordinates(sequence, seed, bend=0.25, max_restarts=50):
+        """Extended chain (nm) with ideal bonds, bent by up to ``bend`` (rad) at each bead. No
+        pair is closer than its contact distance, except the bonded ones."""
+        rng, n = np.random.default_rng(seed), len(sequence)
+        contact = _hps_contacts(sequence)
+        for _ in range(max_restarts):
+            x, d = np.zeros((n, 3)), np.array([1.0, 0, 0])
+            for i in range(1, n):
+                x[i] = x[i - 1] + hps.BOND[0] * d
+                angle = rng.uniform(0, bend)
+                d = np.cos(angle) * d + np.sin(angle) * _unit(np.cross(d, rng.normal(size=3)))
+            gap = np.linalg.norm(x[:, None] - x[None], axis=-1) - contact
+            if np.all(gap[np.triu_indices(n, 2)] >= 0):
+                return x - x.mean(axis=0)
+        raise RuntimeError("Could not generate RNA coordinates without overlaps; "
+                           "try another seed.")
+
+    def bead_types(self):
+        return list(self.sequence)
+
+    def bead_names(self):
+        return [(i, "P") for i in range(len(self.sequence))]
+
+    def bead_properties(self):
+        return ([hps.MASS[b] for b in self.types], [hps.RMIN_2[b] for b in self.types],
+                [hps.CHARGE] * len(self.types))
+
+    def bonded_pairs(self):
+        return [(i, i + 1) for i in range(len(self.sequence) - 1)]
+
+    def bond_parameters(self, i, j):
+        return hps.BOND
+
+    def excluded_pairs(self):
+        return self.bonded_pairs()
+
+    def contact_distances(self):
+        return _hps_contacts(self.sequence)
+
+
+def _hps_contacts(sequence: str) -> np.ndarray:
+    """Matrix of contact distances in nm: the sum of the two Rmin/2."""
+    radius = np.array([hps.RMIN_2[b] for b in sequence])
+    return radius[:, None] + radius[None]
+
+
 # Every RNA model, by the name used for ``rna_model``. To add one, write its class and its
 # lambda file, and list the class here.
-RNA_MODELS = {cls.rna_model: cls for cls in (tis_rna, calvados2_rna)}
+RNA_MODELS = {cls.rna_model: cls for cls in (tis_rna, calvados2_rna, hps_urry_rna)}
 DEFAULT_RNA_MODEL = "tis"
 
 

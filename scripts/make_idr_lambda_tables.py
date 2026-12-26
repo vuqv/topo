@@ -59,6 +59,10 @@ calvados2
     ``lambda_ij = (lambda_i + lambda_j) / 2`` with the CALVADOS 2 residue values above and the
     CALVADOS RNA beads: backbone (P) 0, base (B) 1.18, from ``residues_C2RNA.csv`` in
     https://github.com/KULL-Centre/CALVADOS, commit b17e255.
+
+hps_urry
+    ``lambda_ij = (lambda_i + lambda_j) / 2`` with the HPS-Urry residue values above and the
+    HPS-KR nucleotides of Regy et al., Nucleic Acids Res. 48, 12593 (2020), Table 1.
 """
 from pathlib import Path
 
@@ -94,6 +98,8 @@ CALVADOS2_LAMBDA = {
 TIS_BEADS = ["P", "S", "A", "C", "G", "U", "PT"]      # PT: the terminal phosphate
 
 CALVADOS2_RNA_LAMBDA = {"P": 0.0, "B": 1.18}         # backbone, base
+
+HPS_KR_RNA_LAMBDA = {"A": -0.054, "C": -0.027, "G": -0.189, "U": -0.027}
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "topo" / "parameters" / "data"
 
@@ -168,6 +174,16 @@ def build_rna_tables():
             "source": "lambda_ij = (lambda_i + lambda_j) / 2; CALVADOS 2 residues, CALVADOS RNA "
                       "backbone (P) 0 and base (B) 1.18",
             **_mean_tables(CALVADOS2_LAMBDA, CALVADOS2_RNA_LAMBDA),
+        },
+        "hps_urry": {
+            "name": "hps_urry",
+            "pairs_with": "hps_urry",
+            "citation": "Regy et al., Nucleic Acids Res. 48, 12593 (2020), "
+                        "https://doi.org/10.1093/nar/gkaa1099",
+            "epsilon_kj": EPSILON_KJ,
+            "source": "lambda_ij = (lambda_i + lambda_j) / 2; HPS-Urry residues, HPS-KR "
+                      "nucleotides (this pair has no published validation)",
+            **_mean_tables(HPS_URRY_LAMBDA, HPS_KR_RNA_LAMBDA),
         },
     }
 

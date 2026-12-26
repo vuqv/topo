@@ -27,6 +27,13 @@ topo.parameters.rna\_calvados2 module
    :members:
    :show-inheritance:
 
+topo.parameters.rna\_hps\_urry module
+--------------------------------------
+
+.. automodule:: topo.parameters.rna_hps_urry
+   :members:
+   :show-inheritance:
+
 topo.parameters.rna\_tis module
 -------------------------------
 
