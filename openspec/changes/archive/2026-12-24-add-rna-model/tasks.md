@@ -39,6 +39,6 @@ Revised 2026-12-24: AH written in R (91f737d) and one Rmin/2 per RNA bead (86f40
 - [x] 4.2 Create AH for a fully folded protein when RNA is present; verify that no RNA pair is evaluated by the 12-10-6
 - [x] 4.3 Verify that all earlier tests and the stored energy snapshot pass unchanged without RNA
 - [x] 4.4 (2026-12-24, P0CX28 with rU30) Run a short simulation of a mixed protein with RNA; verify that it is stable and that no beads overlap
-- [ ] 4.5 (documentation done; the spec `intrinsically-disordered-regions` still describes the older `idr_scale` form and waits for its open change `idr-lambda-form` to be archived) Document the pair table and force groups, and update the spec `intrinsically-disordered-regions`; verify with `openspec validate --strict`
+- [x] 4.5 (2026-12-26, after `idr-lambda-form` was archived) Document the pair table and force groups, and update the spec `intrinsically-disordered-regions`; verify with `openspec validate --strict`
 - [x] 4.6 (2026-12-24, TOPO ea861b2) Read a protein–RNA complex from `pdb_file` without `rna_sequence`; verify bead positions, unchanged energies, errors for unusable files and a run from PDB 5EN1
 - [x] 4.7 (2026-12-24) Add tutorials A.8 (RNA alone) and A.9 (protein with RNA); verify by running them
