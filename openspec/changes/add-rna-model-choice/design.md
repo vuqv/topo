@@ -154,11 +154,14 @@ Energies in kJ/mol, lengths in nm. Rmin/2 = 2^(1/6) σ/2. ε = 0.8368. Bonds and
 | Experiment, rA30 (Plumridge et al. 2019) | 27.2 | 24.5 | 25.1 | 23.8 | 22.2 |
 
 - The code is right when it reproduces each model's own published Rg, not when it matches experiment.
-- For HPS RNA the main reference is `cosmo` with its own settings (Debye length 1 nm, dielectric constant 80, electrostatic cutoff 3.5 nm). The Rg values of Valdes-Garcia et al. are a rough check, because their settings were not found and their bond constant may differ.
+- For HPS RNA the energies are compared with `cosmo` and its settings (Debye length 1 nm, dielectric constant 80, electrostatic cutoff 3.5 nm). The published Rg values are from Valdes-Garcia et al., not from the authors of the model. Their settings were not found and their bond constant may differ, so a small difference is expected.
 - Published electrostatics are set in the validation script only, as was done for TIS. They are not a user option.
 - The runs with TOPO's electrostatics give the working values and are reported beside these.
 
-**Reference codes:** the CALVADOS package for total energies of the CALVADOS chain; `cosmo` for all energy terms and Rg of the HPS chain.
+**How the comparison is done (Quyen, 2026-12-27).**
+
+- **Rg:** TOPO's value is compared with the published value. No simulation is run with the CALVADOS package or `cosmo`. If the difference is too large, Quyen decides whether to run one. For TIS a difference of about 2% was accepted.
+- **Energies and forces:** compared with the CALVADOS package and with `cosmo` at the same coordinates, for several chain shapes. This needs no simulation. The reference numbers are stored in TOPO's tests.
 
 **Time step.** 15 fs for all three RNA models, without a separate test (Quyen, 2026-12-26). The fastest vibration has a period of about 690 fs (CALVADOS stacking) and 850 fs (HPS bond), slower than the 190 fs of TIS, which was tested at 15 fs.
 

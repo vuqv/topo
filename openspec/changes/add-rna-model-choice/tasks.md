@@ -14,7 +14,7 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 - [ ] 2.1 Write `data/rna/calvados2.yaml` with the generator script, and add the parameters and the chain from a sequence; verify the entries against the spec, 2N beads and a start without overlaps
 - [ ] 2.2 Add bonds, angle, stacking and the exclusion list; verify each term against an independent calculation
 - [ ] 2.3 Verify the total energy against the CALVADOS package at the same coordinates with its electrostatics
-- [ ] 2.4 Run with published electrostatics at 100 and 400 mM; verify Rg of 28.8 and 23.8 Å within the sampling error
+- [ ] 2.4 Run the chain in TOPO with published electrostatics at 100 and 400 mM; compare Rg with the published 28.8 and 23.8 Å and report the difference to Quyen
 - [ ] 2.5 Run with TOPO's electrostatics; record Rg
 - [ ] 2.6 Quyen reviews the chain results
 
@@ -28,7 +28,7 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 
 - [ ] 4.1 Write `data/rna/hps_urry.yaml` with the generator script; verify the entries against the values in the spec, and that the files in `data/idr/` are unchanged
 - [ ] 4.2 Add the parameters, chain and bond from `cosmo`; verify every energy term against `cosmo` at the same coordinates and electrostatics
-- [ ] 4.3 Run rU30 and rA30 at 100 mM with the settings of `cosmo`, in both codes; verify the same Rg; repeat with TOPO's electrostatics
+- [ ] 4.3 Run rU30 and rA30 in TOPO at 100 mM with the settings of `cosmo`; compare Rg with the published 27.0 and 27.5 Å and report the difference to Quyen; repeat with TOPO's electrostatics
 - [ ] 4.4 Add the protein–RNA λ and reading from `pdb_file`; verify as in 3.1 to 3.3
 
 ## 5. Documentation

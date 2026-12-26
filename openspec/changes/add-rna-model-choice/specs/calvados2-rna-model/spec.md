@@ -48,4 +48,4 @@ With the published electrostatics, the chain SHALL reproduce the energies of the
 
 #### Scenario: Chain size
 - **WHEN** a 30-nucleotide chain is simulated at 293 K and 100 mM salt with a 4 nm electrostatic cutoff
-- **THEN** the mean Rg agrees with 28.8 Å within the sampling error
+- **THEN** the mean Rg is within about 2% of the published 28.8 Å; a larger difference is reported and explained
