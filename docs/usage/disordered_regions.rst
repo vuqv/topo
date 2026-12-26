@@ -726,8 +726,8 @@ For ``calvados2``,
 where :math:`\lambda_i` is the per-residue CALVADOS 2 stickiness value of Tesei
 and Lindorff-Larsen [3], taken from the ``lambdas`` column of
 ``examples/single_RNA/residues_C2RNA.csv`` in the CALVADOS repository
-(https://github.com/KULL-Centre/CALVADOS). Only the 20 amino acids are used; the
-RNA beads in that file are not. The table values range from 0.0007 (GLU–GLU) to
+(https://github.com/KULL-Centre/CALVADOS). Only the 20 amino acids are used
+here; the RNA beads in that file belong to ``rna_model = calvados2`` (:ref:`rna-model`). The table values range from 0.0007 (GLU–GLU) to
 0.9894 (TRP–TRP). Every pair has a positive :math:`\lambda_{ij}`, so no pair is
 purely repulsive, although GLU–GLU has almost no well.
 

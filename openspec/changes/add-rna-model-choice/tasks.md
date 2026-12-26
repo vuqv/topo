@@ -33,8 +33,8 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 
 ## 5. Documentation
 
-- [ ] 5.1 Document `rna_model`, the pairing table and the limits, including that the HPS pair is not validated
-- [ ] 5.2 Extend tutorials A.8 and A.9 with the two new models; verify by running them
-- [ ] 5.3 CHANGELOG entry, marked BREAKING for `calvados2` and `hps_urry` with RNA
+- [x] 5.1 Document `rna_model`, the pairing table and the limits, including that the HPS pair is not validated
+- [x] 5.2 Extend tutorials A.8 and A.9 with the two new models; verify by running them
+- [x] 5.3 CHANGELOG entry, marked BREAKING for `calvados2` and `hps_urry` with RNA
 - [ ] 5.4 Update the Purpose sections of `rna-chain-model` and `rna-interactions` when archiving, including the new name of the TIS parameter file
 - [ ] 5.5 Quyen reviews; then archive this change

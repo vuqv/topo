@@ -774,13 +774,92 @@ practice the term acts as a soft excluded volume. An earlier pure
 Unstructured RNA
 -----------------
 
-TOPO can simulate an unstructured RNA chain, alone or with a protein, with three beads per nucleotide:
-phosphate (P), sugar (S) and base (B). One more phosphate follows the last nucleotide,
+TOPO can simulate an unstructured RNA chain, alone or with a protein. ``rna_model`` in
+``md.ini`` selects one of three models:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 20 20 20 20
+
+   * - ``rna_model``
+     - Beads per nucleotide
+     - Bonded terms
+     - Bases
+     - Source
+   * - ``tis`` (default)
+     - 3 (phosphate, sugar, base)
+     - bonds, angles, stacking
+     - stacking and base size differ
+     - Zhang, Maity and Nguyen 2026
+   * - ``calvados2``
+     - 2 (backbone, base)
+     - bonds, one angle, stacking
+     - all alike
+     - Yasuda et al. 2025
+   * - ``hps_urry``
+     - 1
+     - bonds
+     - size, mass and λ differ
+     - Regy et al. 2020 (HPS-KR)
+
+No model has base pairing or explicit Mg\ :sup:`2+`. A system can contain one RNA chain;
+several interacting RNA chains are not supported (``n_copies`` makes independent copies that
+do not interact). RNA bonds are always harmonic; ``constraints`` has no effect on them.
+
+All three models use TOPO's electrostatics: Debye length 1 nm (about 100 mM monovalent salt),
+dielectric constant 78.5 and a cutoff of 2 nm. The published models use longer cutoffs, which
+changes the size of the chain; see :ref:`rna-size`.
+
+.. _rna-pairing:
+
+.. rubric:: Which RNA model goes with which protein
+
+The RNA model must match the IDR model in ``domain.yaml``. Any other pair stops with an error.
+
+.. list-table::
+   :header-rows: 1
+
+   * - ``disordered: model:``
+     - ``rna_model``
+     - Protein–RNA λ
+   * - ``bt``
+     - ``tis``
+     - 0
+   * - ``calvados2``
+     - ``calvados2``
+     - (CALVADOS 2 residue + RNA bead) / 2
+   * - ``hps_urry``
+     - ``hps_urry``
+     - (HPS-Urry residue + HPS-KR nucleotide) / 2
+   * - no disordered residues
+     - any
+     - as in the row of the chosen ``rna_model``
+
+λ is the same for folded and disordered residues. It is 0 or a mean of two published values,
+stored in ``topo/parameters/data/rna/<rna_model>.yaml``. No value was fitted to protein–RNA
+binding in TOPO.
+
+.. warning::
+
+   With ``calvados2`` and ``hps_urry``, RNA is also attracted to the surface of **folded**
+   domains. In test runs of the folded protein P0CX28 (charge +27) with rU30, a negatively
+   charged residue touched the RNA in 6% of the frames on average with ``tis``, 18% with
+   ``hps_urry`` and 41% with ``calvados2``. Before you interpret binding, check that the RNA does not stick
+   to a folded domain that should not bind it.
+
+.. warning::
+
+   ``hps_urry`` combines HPS-Urry residues with HPS-KR nucleotides, which were scaled to an
+   older protein set. We found no publication that tests this pair.
+
+.. _rna-tis:
+
+.. rubric:: ``tis``: three beads per nucleotide
+
+The beads are phosphate (P), sugar (S) and base (B). One more phosphate follows the last nucleotide,
 because the last stacking term needs it, so N nucleotides give 3N + 1 beads. The
 parameters are those of Zhang, Maity and Nguyen, *Biophys. J.* 125, 3456 (2026), SI
-Tables S1–S4 (:mod:`topo.parameters.rna_tis`). There is no base pairing and no
-explicit Mg\ :sup:`2+`. A system can contain one RNA chain; several interacting RNA chains
-are not supported (``n_copies`` makes independent copies that do not interact).
+Tables S1–S4 (:mod:`topo.parameters.rna_tis`).
 
 .. math::
 
@@ -797,7 +876,7 @@ Bases i and i+1 stack with
 
 where r is the base–base distance and the two dihedrals run along the backbone. The 16
 steps have their own h, s, T\ :sub:`m` and r\ :sub:`0`, which gives the chain its
-sequence dependence. The depth depends on the temperature, so a run with RNA must keep
+sequence dependence. The depth depends on the temperature, so a run with ``tis`` must keep
 one temperature: ``anneal = yes`` is refused.
 
 The excluded volume is the Ashbaugh–Hatch force of disordered residues with λ = 0 and
@@ -805,7 +884,135 @@ The excluded volume is the Ashbaugh–Hatch force of disordered residues with λ
 phosphate is neutral by default. Only directly bonded beads are excluded, so
 neighbouring phosphates repel each other.
 
-With a protein, every pair is evaluated by one short-range force:
+Each bead has one :math:`R_\mathrm{min}/2`, used with RNA and protein alike: P 1.89,
+S 2.61, A 2.52, G 2.70, C and U 2.43 Å (SI Table S3). The contact distance of a pair is the
+sum of the two values, except between two bases, where it is 3.2 Å.
+
+Three points differ from the publication: ε (0.2 in place of 1 kcal/mol), the phosphate
+charge (−1 in place of a reduced charge that depends on temperature and ions), and the
+P(i)–S(i) and S(i)–P(i+1) bond lengths, which are swapped in SI Table S1 and corrected
+here.
+
+.. _rna-calvados2:
+
+.. rubric:: ``calvados2``: two beads per nucleotide
+
+A backbone bead (P) carries the charge −1, and a base bead (B) is neutral and sticky. N
+nucleotides give 2N beads. All four bases have the same parameters, so the sequence has no
+effect. The values come from the authors' code (:mod:`topo.parameters.rna_calvados2`).
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bead
+     - Mass (Da)
+     - Charge
+     - σ (nm)
+     - λ
+   * - P
+     - 194.1
+     - −1
+     - 0.6954
+     - 0
+   * - B
+     - 126.3
+     - 0
+     - 0.6238
+     - 1.18
+
+.. math::
+
+   U = \sum_\text{bonds} \tfrac12 k_b (r - r_0)^2
+     + \sum_{i} \tfrac12 k_\theta (\theta_{\mathrm{P}_i \mathrm{P}_{i+1} \mathrm{P}_{i+2}} - \pi)^2
+     + \sum_{i} 15\, U^\mathrm{AH}_{\sigma = 0.4\,\mathrm{nm},\ \lambda = 1.18}(r_{\mathrm{B}_i \mathrm{B}_{i+1}})
+     + U^\mathrm{AH} + U^\mathrm{el}
+
+- Bonds: P–P 0.59 nm with k = 1400, P–B 0.54 nm with k = 2200 kJ/mol/nm\ :sup:`2`.
+- Angle: k = 4.2 kJ/mol/rad\ :sup:`2`.
+- Stacking: 14.8 kJ/mol deep at 0.45 nm. It does not depend on the temperature.
+- Excluded pairs: bonded beads, P(i)–P(i+2) and B(i)–B(i+1).
+
+.. _rna-hps-urry:
+
+.. rubric:: ``hps_urry``: one bead per nucleotide
+
+Each nucleotide is one bead of charge −1, joined to the next by a harmonic bond of 0.50 nm with
+k = 8368 kJ/mol/nm\ :sup:`2`. There is no angle and no stacking term. Only bonded beads are
+excluded. The values are those of HPS-KR (:mod:`topo.parameters.rna_hps_urry`); the option has
+the name of the protein model it is used with.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Nucleotide
+     - Mass (Da)
+     - σ (nm)
+     - λ
+   * - A
+     - 329.2
+     - 0.844
+     - −0.054
+   * - C
+     - 305.2
+     - 0.822
+     - −0.027
+   * - G
+     - 345.2
+     - 0.851
+     - −0.189
+   * - U
+     - 306.2
+     - 0.817
+     - −0.027
+
+A negative λ makes the Ashbaugh–Hatch pair repulsive at every distance, so RNA–RNA pairs never
+attract.
+
+.. _rna-size:
+
+.. rubric:: Size of the isolated chain
+
+Rg in Å of 30-nucleotide chains at 20 °C and about 100 mM salt, without Mg\ :sup:`2+`. The
+statistical error of the TOPO values is 0.01 to 0.03 Å.
+
+.. list-table::
+   :header-rows: 1
+
+   * -
+     - rU30
+     - rA30
+   * - Experiment (Plumridge et al. 2019)
+     - 26.8 ± 0.6
+     - 24.5 ± 0.3
+   * - ``tis``, published
+     - 26.3
+     - 25.4
+   * - ``tis``, TOPO
+     - 26.9
+     - 25.5
+   * - ``calvados2``, published
+     - 28.8
+     - 28.8
+   * - ``calvados2``, TOPO
+     - 26.9
+     - 26.9
+   * - ``hps_urry``, published
+     - 27.0
+     - 27.5
+   * - ``hps_urry``, TOPO
+     - 26.0
+     - 26.5
+
+With the electrostatics of the source of each model, TOPO reproduces the published sizes: 28.8
+Å for ``calvados2``, and 27.0 and 27.5 Å for ``hps_urry``; ``tis`` with its published ε, charge
+and electrostatics gives 26.2 and 25.1 Å. In TOPO's own settings the shorter electrostatic
+cutoff makes the ``calvados2`` chain 1.9 Å and the ``hps_urry`` chains 1.0 Å smaller. The
+agreement of ``calvados2`` with the rU30 experiment therefore comes from the cutoff and is not
+evidence for the model.
+
+.. rubric:: RNA with a protein
+
+Every pair is evaluated by one short-range force:
 
 .. list-table::
    :header-rows: 1
@@ -817,12 +1024,11 @@ With a protein, every pair is evaluated by one short-range force:
    * - IDR–IDR, IDR–folded
      - Ashbaugh–Hatch, λ from the IDR model
    * - RNA–RNA, RNA–IDR, RNA–folded
-     - Ashbaugh–Hatch, λ = 0
+     - Ashbaugh–Hatch, λ from the RNA model (0 for ``tis``)
 
-Each RNA bead has one :math:`R_\mathrm{min}/2`, used with RNA and protein alike: P 1.89,
-S 2.61, A 2.52, G 2.70, C and U 2.43 Å (SI Table S3). The contact distance of a pair is the
-sum of the two values, except between two bases, where it is 3.2 Å. Charged residues also interact with the phosphates through the Yukawa force,
-which is the only attraction between protein and RNA. The protein keeps its own exclusion
+The contact distance of a protein–RNA pair is the sum of the two :math:`R_\mathrm{min}/2`.
+Charged residues also interact with the charged RNA beads through the Yukawa force. With
+``tis`` this is the only attraction between protein and RNA. The protein keeps its own exclusion
 rule (1-2 and 1-3 pairs). Without periodic boundaries nothing keeps the two molecules
 together, so set ``pbc`` and ``box_dimension``.
 
@@ -838,10 +1044,16 @@ of the RNA from it, and ``rna_sequence`` must not be set:
    pdb_file = complex.pdb     ; all-atom protein and RNA
    minimize = yes
 
-The phosphate bead is at the center of mass of P, OP1, OP2 and O5′, the sugar bead at that
-of the other sugar atoms with O3′, and the base bead at that of the base. The phosphate of
-the first nucleotide may be absent; it and the terminal phosphate are then placed with
-ideal bonds and angles.
+The beads are placed as follows:
+
+* ``tis``: the phosphate bead at the center of mass of P, OP1, OP2 and O5′, the sugar bead at
+  that of the other sugar atoms with O3′, and the base bead at that of the base. The terminal
+  phosphate is placed with ideal bonds and angles.
+* ``calvados2``: the backbone bead at P, the base bead at N9 (A, G) or N1 (C, U).
+* ``hps_urry``: the bead at P.
+
+The phosphate of the first nucleotide may be absent. ``tis`` then places it with ideal bonds and
+angles; the other two models use the position of O5′.
 
 The file sets the starting coordinates of the RNA only. The RNA has no native structure,
 and protein–RNA contacts of the complex do not become native contacts, so the RNA can
@@ -850,22 +1062,19 @@ atoms present, and only A, C, G and U; anything else stops the run with a messag
 names the residue. Use ``minimize = yes``, because beads of a tight complex can start
 closer than their contact distance.
 
-Three points differ from the publication: ε (0.2 in place of 1 kcal/mol), the phosphate
-charge (−1 in place of a reduced charge that depends on temperature and ions), and the
-P(i)–S(i) and S(i)–P(i+1) bond lengths, which are swapped in SI Table S1 and corrected
-here. The bonds are always harmonic; ``constraints`` has no effect on them.
-
 .. _rna-limits:
 
 .. rubric:: Limitations and planned extensions
 
-Limitations of the current RNA model:
+Limitations of all three RNA models:
 
 * One RNA chain per system. Several interacting RNA chains, such as a duplex or many RNAs
   in a condensate, are not supported.
 * No base pairing, tertiary stacking or explicit Mg\ :sup:`2+`.
-* No attraction between RNA and protein other than charge.
-* One temperature per run.
+* The protein–RNA attraction is not calibrated: ``tis`` has charge only, and the λ values of
+  the other two models were not fitted to binding data in TOPO.
+* The size of the chain is tested at about 100 mM salt only.
+* ``tis`` needs one temperature per run.
 
 Extensions to consider:
 
@@ -873,8 +1082,8 @@ Extensions to consider:
   bonds, angles, stacking and exclusions would have to be built chain by chain. The input
   (``rna_sequence`` and ``pdb_file``) and the starting placement would have to accept more
   than one chain. The energy function itself would not change.
-* **A residue–nucleotide contact table**, for attraction beyond charge. It can use the same
-  Ashbaugh–Hatch force with λ > 0 for chosen pairs.
+* **λ above 0 for the** ``tis`` **chain**, for attraction beyond charge. The λ file of the model
+  already has an entry for every residue and bead.
 
 
 Temperature, dynamics, and ensembles

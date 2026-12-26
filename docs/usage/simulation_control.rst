@@ -128,7 +128,11 @@ description).
    * - ``rna_sequence``
      - str (``—``)
      - no
-     - Not needed when ``pdb_file`` contains the RNA. RNA sequence, 5′ to 3′, or the path of a FASTA / text file (``.fa``, ``.fasta``, ``.fna``, ``.txt``). T is read as U. Needs ``tcoupl = yes``; cannot be combined with ``anneal``. See :ref:`rna-model`.
+     - Not needed when ``pdb_file`` contains the RNA. RNA sequence, 5′ to 3′, or the path of a FASTA / text file (``.fa``, ``.fasta``, ``.fna``, ``.txt``). T is read as U. ``rna_model = tis`` needs ``tcoupl = yes`` and cannot be combined with ``anneal``. See :ref:`rna-model`.
+   * - ``rna_model``
+     - str (``tis``)
+     - with ``calvados2`` or ``hps_urry`` in ``domain_def``
+     - RNA model: ``tis``, ``calvados2`` or ``hps_urry``. With disordered residues it must match their ``model:`` (``bt`` goes with ``tis``). See :ref:`rna-pairing`.
    * - ``rna_seed``
      - int (random)
      - no
@@ -136,11 +140,11 @@ description).
    * - ``rna_phosphate_charge``
      - float (``-1``)
      - no
-     - Charge of each phosphate. Change it only to compare with the published model.
+     - ``tis`` only. Charge of each phosphate. Change it only to compare with the published model.
    * - ``rna_terminal_charge``
      - float (``0``)
      - no
-     - Charge of the phosphate after the last nucleotide.
+     - ``tis`` only. Charge of the phosphate after the last nucleotide.
    * - ``rna_distance``
      - float (``1.0``)
      - no

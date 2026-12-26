@@ -12,7 +12,8 @@ gyration (Rg).
 
 ## The model in brief
 
-Each nucleotide has three beads: phosphate (P), sugar (S) and base (B). One more phosphate
+TOPO has three RNA models, chosen with `rna_model`. This tutorial uses `tis`, the default, and
+shows [how to switch](#choose-another-rna-model). In `tis`, each nucleotide has three beads: phosphate (P), sugar (S) and base (B). One more phosphate
 follows the last nucleotide, so N nucleotides give 3N + 1 beads. Neighbouring bases stack,
 phosphates repel each other, and all beads have a hard core. There is **no base pairing**: use
 this model for unstructured RNA only. Details: [Unstructured RNA](../usage/model_theory.rst).
@@ -30,15 +31,17 @@ There is no PDB file and no `domain.yaml`: everything follows from the sequence.
 
 ```ini
 rna_sequence = UUUUUUUUUUUUUUUUUUUUUUUUUUUUUU   ; 5' to 3', or the path of a FASTA file
+rna_model = tis
 rna_seed = 1
 tcoupl = yes
 ref_t = 293.15
 ```
 
 - `rna_sequence`: A, C, G and U; T is read as U.
+- `rna_model`: `tis`, `calvados2` or `hps_urry`.
 - `rna_seed`: sets the shape of the generated starting chain. Without it the seed is random; the
   value used is saved in `traj/traj_rna.json`.
-- `ref_t` also sets the stacking energy, so the temperature must stay constant. A run with
+- With `tis`, `ref_t` also sets the stacking energy, so the temperature must stay constant. A run with
   `anneal = yes` or `tcoupl = no` stops with an error.
 
 All options are listed in [Simulation control options](../usage/simulation_control.rst).
@@ -51,7 +54,7 @@ python rg.py
 ```
 
 Besides the usual files (see [Tutorial A.3](A3_restart.md)), `traj/` holds `traj_start.pdb` (the
-starting chain) and `traj_rna.json` (sequence, seed and charges).
+starting chain) and `traj_rna.json` (RNA model, sequence, seed and charges).
 
 ## What to look for
 
@@ -62,6 +65,32 @@ Rg = 26.78 +/- 0.05 A
 
 This is rU30 at 20 °C. The measured value is 26.8 ± 0.6 Å, and the published simulation of the
 model gives 26.29 Å (Zhang, Maity and Nguyen, *Biophys. J.* 125, 3456, 2026).
+
+## Choose another RNA model
+
+Change two lines of `md.ini`, so that the new run does not overwrite the first one:
+
+```ini
+rna_model = calvados2          ; or hps_urry
+output_dir = traj_calvados2
+```
+
+```bash
+topo-mdrun -f md.ini
+python rg.py --run traj_calvados2
+```
+
+| `rna_model` | Beads per nucleotide | Stacking | Does the sequence matter? | Rg of rU30 in this demo (Å) |
+|---|---|---|---|---|
+| `tis` | 3 | yes | yes | 26.78 ± 0.05 |
+| `calvados2` | 2 | yes | no | 26.80 ± 0.06 |
+| `hps_urry` | 1 | no | yes, weakly | 26.16 ± 0.04 |
+
+- **For RNA with a disordered protein the choice is fixed.** The RNA model must match the IDR
+  model: `bt` with `tis`, `calvados2` with `calvados2`, `hps_urry` with `hps_urry`.
+- **The published sizes differ from these.** They are 28.8 Å for `calvados2` and 27.0 Å for
+  `hps_urry`. TOPO gives the same values with the published electrostatics, but its own shorter
+  cutoff makes these chains smaller. See [Unstructured RNA](../usage/model_theory.rst).
 
 ## Limit: one RNA chain per system
 
@@ -75,7 +104,7 @@ Limits of the model and planned extensions are listed in
 
 ## Try next
 
-- **Another sequence.** Use 30 A's. Adenines stack more strongly than uracils; a
+- **Another sequence.** With `tis`, use 30 A's. Adenines stack more strongly than uracils; a
   long run gives 25.5 Å.
 - **Longer sampling.** The demo is 15 ns per copy. For a measurement use 300 ns
   (`md_steps = 20_000_000`).

@@ -50,7 +50,8 @@ Conditional files:
   production ensemble. See :doc:`../tutorials/A6_anneal`.
 * ``<outname>_start.pdb`` / ``<outname>_rna.json``: written when the system contains an
   RNA chain: the starting structure of the whole system (protein and RNA beads), and the
-  RNA sequence, seed, charges, temperature and index of the first RNA bead. In a run of
+  RNA model, source of λ, sequence, seed, charges (``tis``), temperature and index of the first RNA
+  bead. In a run of
   protein with RNA, the ``.psf``, ``.dcd`` and ``_final.pdb`` files hold both molecules,
   protein first, while ``<pdb_prefix>_CA.pdb`` holds the protein only. See
   :doc:`../tutorials/A8_rna_chain` and :doc:`../tutorials/A9_protein_rna`.

@@ -7,11 +7,14 @@ All notable changes to TOPO are documented here. The format is loosely based on
 
 ### Added
 - **Unstructured RNA chain, alone or with a protein** (`rna_sequence` in `md.ini`, or
-  `topo.models.buildRNAModel` / `buildProteinRNAModel`): three beads per nucleotide with
+  `topo.models.buildRNAModel` / `buildProteinRNAModel`), `rna_model = tis`, the default:
+  three beads per nucleotide with
   harmonic bonds and angles, stacking between consecutive bases, excluded volume and
   electrostatics. Parameters from Zhang, Maity & Nguyen, Biophys. J. 125, 3456 (2026),
   with `eps = 0.2` kcal/mol for the excluded volume. RNA and protein interact through
   excluded volume and electrostatics only. Protein-only simulations are unchanged.
+- **`rna_model` selects the RNA model**: `tis`, `calvados2` or `hps_urry`. It must match the
+  IDR model (`bt`, `calvados2`, `hps_urry`); a protein without disordered residues takes any.
 - **CALVADOS RNA chain** (`rna_model = calvados2`): two beads per nucleotide, parameters from
   the authors' code (Yasuda et al., J. Chem. Theory Comput. 2025). Used with the `calvados2`
   IDR model.
@@ -35,6 +38,9 @@ All notable changes to TOPO are documented here. The format is loosely based on
   remain TOPO's, so this is not the published CALVADOS 2 force field.
 
 ### Changed
+- **BREAKING: `calvados2` or `hps_urry` in `domain.yaml` together with an RNA needs the matching
+  `rna_model`.** Without the key such a run used the `tis` RNA; it now stops with an error that
+  names the key to add. `bt` and fully folded proteins keep the `tis` RNA and the same energies.
 - The Ashbaugh–Hatch force is evaluated directly from `R_ij`, without converting it to
   `sigma_ij`. The function is the same; its OpenMM global parameter `rmin_scale` is gone.
 - **BREAKING: the per-amino-acid `Rmin_2` table is now `rvdw * 2^(1/6)` from the
@@ -74,6 +80,8 @@ All notable changes to TOPO are documented here. The format is loosely based on
   resume them across this change.
 
 ### Docs
+- `usage/model_theory` describes the three RNA models, their pairing with the IDR models, their
+  limits and the size of the isolated chain. Tutorials A.8 and A.9 show how to switch models.
 - `usage/disordered_regions`, `usage/model_theory`, `usage/optimization_control`
   and Tutorial A.7 describe the `model:` key and the lambda form, and no longer
   describe `idr_scale` or `eps_ev_kj` as settings.

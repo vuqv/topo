@@ -460,8 +460,8 @@ disordered × folded:
    :dedent:
 
 When the system contains an RNA chain (:ref:`rna-model`), its beads are added to the
-disordered ones in these groups, with :math:`\lambda_{ij} = 0` for every pair that
-includes an RNA bead. The Ashbaugh–Hatch force is then created even if the protein has
+disordered ones in these groups, with :math:`\lambda_{ij}` from the RNA model
+(:ref:`rna-pairing`; 0 for ``tis``) for every pair that includes an RNA bead. The Ashbaugh–Hatch force is then created even if the protein has
 no disordered residue, and the Gō force keeps folded × folded pairs only.
 
 Both forces read the same matrix of well positions. The Gō force reads the

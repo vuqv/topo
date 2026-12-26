@@ -116,8 +116,12 @@ Build a model with RNA
    cg = topo.models.buildProteinRNAModel(
        "5EN1_complex.pdb", temperature=300, minimize=True, box_dimension=20)
 
-The stacking energy depends on ``temperature``, so run the dynamics at the same value. In
-the mixed models the protein beads come first and ``cg.rna_start`` is the index of the
+   # another RNA model; it must match the IDR model in domain.yaml
+   rna = topo.models.buildRNAModel("GACUUGCAAG", seed=1, rna_model="calvados2")
+
+``rna_model`` is ``tis`` (default), ``calvados2`` or ``hps_urry``, for both functions. ``tis``
+needs ``temperature``, because its stacking energy depends on it; run the dynamics at the same
+value. In the mixed models the protein beads come first and ``cg.rna_start`` is the index of the
 first RNA bead. Further keyword arguments go to ``buildCoarseGrainModel``. The model is
 described in :ref:`rna-model`.
 

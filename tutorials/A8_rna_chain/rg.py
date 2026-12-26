@@ -1,6 +1,6 @@
 """Radius of gyration of the RNA, averaged over the copies of a run.
 
-    python rg.py [--skip 0.2]
+    python rg.py [--run traj] [--skip 0.2]
 """
 import argparse
 import json
@@ -10,11 +10,12 @@ import numpy as np
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--skip", type=float, default=0.2, help="fraction of frames to discard")
+parser.add_argument("--run", default="traj", help="output folder of the run")
 args = parser.parse_args()
 
-n = json.load(open("traj/traj_rna.json"))["n_beads"]
-mass = mda.Universe("traj/traj.psf").atoms.masses            # one chain
-u = mda.Universe("traj/traj_multi.psf", "traj/traj.dcd")     # all copies
+n = json.load(open(f"{args.run}/traj_rna.json"))["n_beads"]
+mass = mda.Universe(f"{args.run}/traj.psf").atoms.masses            # one chain
+u = mda.Universe(f"{args.run}/traj_multi.psf", f"{args.run}/traj.dcd")     # all copies
 rg = []
 for frame in u.trajectory[int(args.skip * len(u.trajectory)):]:
     x = frame.positions.reshape(-1, n, 3).astype(float)      # copy, bead, xyz

@@ -101,7 +101,7 @@ protocols, disordered (IDR) regions, and RNA.
 | A.5 | [Optimizing the contact nscale](A5_opt_nscal.md) | Automatically search the per-domain/interface `nscale` (*n*<sub>scale</sub>) that keeps each domain folded, instead of hard-coding it. |
 | A.6 | [Temperature annealing & quenching](A6_anneal.md) | Run a temperature protocol: hold the protein hot to unfold it, then T-jump (or slow-cool) back to `ref_t` to study refolding. |
 | A.7 | [Disordered / IDR regions](A7_idr_mixed.md) | Mark part of a chain intrinsically disordered via a `disordered:` section. The folded core keeps its shape while the tails and loops stay flexible. |
-| A.8 | [An RNA chain](A8_rna_chain.md) | Simulate an unstructured RNA from its sequence, and measure its radius of gyration. |
+| A.8 | [An RNA chain](A8_rna_chain.md) | Simulate an unstructured RNA from its sequence with one of three RNA models, and measure its radius of gyration. |
 | A.9 | [Protein with RNA](A9_protein_rna.md) | Simulate one protein with one RNA, starting from a sequence or from the PDB file of a complex. |
 
 ## Part B: Translation (protein synthesis)

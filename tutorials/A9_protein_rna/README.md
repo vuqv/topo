@@ -33,10 +33,13 @@ protein–RNA contacts do **not** become native contacts.
 
 ## How protein and RNA interact
 
+This tutorial uses `rna_model = tis`, the default:
+
 - **Excluded volume** between every residue and every RNA bead.
 - **Electrostatics** between charged residues and the phosphates (charge −1).
 
-Charge is the only attraction. There is no base-specific or aromatic binding.
+Charge is the only attraction. There is no base-specific or aromatic binding. The other two RNA
+models add a short-range attraction; see [Choose another RNA model](#choose-another-rna-model).
 
 ## Start 1: from a sequence
 
@@ -44,6 +47,7 @@ Charge is the only attraction. There is no base-specific or aromatic binding.
 pdb_file = P0CX28_clean.pdb
 domain_def = P0CX28_domain.yaml
 rna_sequence = UUUUUUUUUUUUUUUUUUUUUUUUUUUUUU
+rna_model = tis
 rna_seed = 1
 rna_distance = 1.0
 pbc = yes
@@ -63,6 +67,7 @@ concentration.
 ```ini
 pdb_file = 5EN1_complex.pdb
 domain_def = 5EN1_domain.yaml
+rna_model = tis
 minimize = yes
 ```
 
@@ -94,10 +99,53 @@ contact distance.
   binding depends on specific contacts that the model does not have. Do not use this model to ask
   whether a specific complex is stable.
 
+## Choose another RNA model
+
+Both proteins here are fully folded, so any `rna_model` is allowed. Change these lines in the
+control file and run as before:
+
+```ini
+rna_model = calvados2          ; or hps_urry
+output_dir = traj/sequence_calvados2
+```
+
+With these two models residues also have a short-range attraction to the RNA, whether they are
+folded or not. Its strength λ is the mean of a published residue value and a published RNA value.
+The one exception is glutamate with `hps_urry`, where λ is slightly negative and the pair repels.
+
+| | `tis` | `hps_urry` | `calvados2` |
+|---|---|---|---|
+| **P0CX28 + rU30** | | | |
+| Contact probability per positive residue | 0.218 | 0.401 | 0.530 |
+| per neutral residue | 0.125 | 0.286 | 0.413 |
+| per negative residue | 0.061 | 0.171 | 0.383 |
+| Native contacts kept by the protein | 77% | 78% | 76% |
+| **5EN1 complex** | | | |
+| Frames with protein–RNA contact | 2% | 5% | 37% |
+| Native contacts kept by the protein | 89% | 89% | 90% |
+
+- **RNA sticks to folded surfaces.** The effect is strongest with `calvados2`, where the RNA
+  touches negative residues almost as often as positive ones. Check this for your own protein
+  before you interpret binding.
+- The models differ in the number and size of their beads, so compare the contact probabilities
+  only roughly. These demo runs are short.
+- **Not validated:** we found no publication that tests the nucleotide values of `hps_urry`
+  (HPS-KR) with HPS-Urry residues.
+
+**A protein with disordered residues** needs the RNA model that matches its IDR model. Any other
+pair stops with an error that names the key to change.
+
+| `disordered: model:` in the domain file | `rna_model` in the control file |
+|---|---|
+| `bt` | `tis` |
+| `calvados2` | `calvados2` |
+| `hps_urry` | `hps_urry` |
+
 ## Try next
 
 - **A partly disordered protein.** Add a `disordered:` section to the domain file, as in
-  [Tutorial A.7](A7_idr_mixed.md). RNA interacts with folded and disordered residues in the same way.
+  [Tutorial A.7](A7_idr_mixed.md), and set the matching `rna_model`. RNA interacts with folded and
+  disordered residues in the same way.
 - **Your own protein.** Calibrate its `nscale` first ([Tutorial A.5](A5_opt_nscal.md)).
 
 ## Limits
@@ -106,7 +154,7 @@ contact distance.
   are not supported: a PDB file with more than one RNA chain stops the run with an error.
   `n_copies` does not change this. It runs independent copies, each with one protein and one
   RNA, that do not interact with each other.
-- Constant temperature.
+- Constant temperature with `rna_model = tis`.
 - No base pairing.
 
 Limits of the model and planned extensions are listed in
