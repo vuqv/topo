@@ -88,6 +88,7 @@ class models:
 
         # Build alpha-carbon topology (atoms, bonds, angles).
         topo_model.getCAlphaOnly()
+        topo_model.native_positions = topo_model.positions      # kept when positions are minimized
         topo_model.getAtoms()
         topo_model.getBonds()
         topo_model.getAngles()
@@ -164,7 +165,9 @@ class models:
         if rna is not None:
             # Check the protein's bonds here: the RNA's are its model's own r0, up to 0.59 nm.
             topo_model.checkBondDistances()
-            append_rna(topo_model, rna, rna_temperature, rna_distance, use_pbc)
+            box = None if not box_dimension else (
+                box_dimension if isinstance(box_dimension, list) else [box_dimension] * 3)
+            append_rna(topo_model, rna, rna_temperature, rna_distance, box)
 
         topo_model.addYukawaForces(use_pbc)
 

@@ -275,11 +275,10 @@ def test_options_of_tis_are_refused_with_a_second_model(toy):
 
 
 def test_temperature_rules_belong_to_tis(toy):
-    text = f"rna_sequence = {SEQ}\nrna_model = %s\n%s"
-    for extra in ("tcoupl = no\n", "anneal = yes\nt_high = 600\nanneal_steps = 100\n"):
-        config(text % ("toy", extra))
-        with pytest.raises(ValueError, match="rna_model = tis"):
-            config(text % ("tis", extra))
+    text = f"rna_sequence = {SEQ}\nrna_model = %s\nanneal = yes\nt_high = 600\nanneal_steps = 100\n"
+    config(text % "toy")
+    with pytest.raises(ValueError, match="rna_model = tis"):
+        config(text % "tis")
 
 
 # --------------------------------------------------------------------------- record
@@ -298,9 +297,9 @@ def test_run_records_the_model_and_the_source_of_lambda(capsys):
 
 
 def test_record_of_a_second_model(toy):
-    cfg = config(f"rna_sequence = {SEQ}\nrna_model = toy\ntcoupl = no\n")
+    cfg = config(f"rna_sequence = {SEQ}\nrna_model = toy\n")
     cfg.prepare_output_dir()
     topo.engine.build_system(cfg)
     record = json.loads(Path("traj/traj_rna.json").read_text())
-    assert record["rna_model"] == "toy" and record["temperature_K"] is None
+    assert record["rna_model"] == "toy" and record["temperature_K"] == 300
     assert "phosphate_charge" not in record

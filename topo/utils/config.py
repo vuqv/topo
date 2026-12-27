@@ -153,13 +153,14 @@ class SimulationConfig:
 
         Always passes ``minimize``, ``model`` and ``box_dimension``; passes
         ``domain_def`` / ``stride_output_file`` only when they are set, so the
-        builder's own defaults apply otherwise. On restart the build-time energy
-        check is skipped (``check_forces=False``) because the loaded checkpoint
-        state, not the input structure, is what gets simulated.
+        builder's own defaults apply otherwise. When a checkpoint is loaded, the
+        minimization and the build-time energy check are skipped, because the
+        checkpoint state, not the input structure, is what gets simulated.
         """
-        kwargs = dict(minimize=self.minimize, model=self.model,
+        fresh = not self.restart_active()
+        kwargs = dict(minimize=self.minimize and fresh, model=self.model,
                       box_dimension=self.box_dimension, constraints=self.constraints,
-                      check_forces=not self.restart)
+                      check_forces=fresh)
         if self.domain_def is not None:
             kwargs['domain_def'] = self.domain_def
         if self.stride_output_file is not None:
@@ -185,16 +186,13 @@ class SimulationConfig:
         from topo.core.rna import rna_model_class          # here, to avoid a circular import
         if not rna_model_class(self.rna_model).fixed_temperature:
             return
-        if not self.tcoupl:
-            raise ValueError(f"rna_model = {self.rna_model} needs tcoupl = yes: the stacking "
-                             f"energy depends on the temperature ref_t.")
         if self.anneal:
             raise ValueError(f"anneal = yes cannot be used with rna_model = {self.rna_model}: "
                              f"the stacking energy is defined for one temperature, ref_t.")
 
-    def temperature_K(self) -> Optional[float]:
-        """``ref_t`` in kelvin, or ``None`` without temperature coupling."""
-        return self.ref_t.value_in_unit(unit.kelvin) if self.tcoupl else None
+    def temperature_K(self) -> float:
+        """``ref_t`` in kelvin."""
+        return self.ref_t.value_in_unit(unit.kelvin)
 
     def rna_kwargs(self) -> dict:
         """Keyword arguments for the RNA builders of :class:`topo.models`."""
@@ -204,8 +202,9 @@ class SimulationConfig:
         if self.pdb_file is not None:
             kwargs['sequence'] = self.rna_sequence
             return dict(kwargs, rna_distance=self.rna_distance, **self.build_kwargs())
-        return dict(kwargs, minimize=self.minimize, box_dimension=self.box_dimension,
-                    check_forces=not self.restart)
+        fresh = not self.restart_active()
+        return dict(kwargs, minimize=self.minimize and fresh, box_dimension=self.box_dimension,
+                    check_forces=fresh)
 
     def output_path(self, suffix: str = '') -> str:
         """
@@ -226,6 +225,11 @@ class SimulationConfig:
         otherwise ``<output_dir>/<outname>.chk``.
         """
         return self.checkpoint if self.checkpoint else self.output_path('.chk')
+
+    def restart_active(self) -> bool:
+        """True if this run continues from a checkpoint: ``restart = yes`` and the file exists.
+        Without the file the run starts fresh, with everything a new run needs."""
+        return self.restart and Path(self.checkpoint_path()).is_file()
 
     def quench_steps(self) -> int:
         """Total steps in the quench phase (``0`` when ``anneal`` is off).
@@ -394,11 +398,11 @@ def read_simulation_config(config_file: str, verbose: bool = True) -> Simulation
     -----
     Behavioural details preserved from the original inline parser:
 
-    - ``ref_t``/``tau_t`` get units only when ``tcoupl`` is on.
+    - ``tcoupl = no`` is refused: every run uses Langevin dynamics.
     - ``box_dimension`` accepts a scalar ``L`` (cubic ``[L, L, L]``) or an
       explicit ``[x, y, z]`` list, and is ``None`` when ``pbc`` is off.
     - ``pcoupl`` requires ``pbc`` (asserted).
-    - ``restart`` forces ``minimize`` off.
+    - ``minimize`` is ignored when a checkpoint is loaded (``restart = yes``).
     """
     def log(msg: str) -> None:
         """Print ``msg`` only when ``verbose`` is set.
@@ -458,19 +462,18 @@ def read_simulation_config(config_file: str, verbose: bool = True) -> Simulation
     log(f'Constraint tolerance: {cfg.constraint_tolerance}')
 
     cfg.tcoupl = bool(strtobool(str(params.get('tcoupl', cfg.tcoupl))))
-    if cfg.tcoupl:
-        cfg.ref_t = float(params.get('ref_t', 300.0)) * unit.kelvin
-        cfg.tau_t = float(params.get('tau_t', 0.05)) / unit.picoseconds
-        log(f'Turning on temperature coupling with reference temperature: '
-            f'{cfg.ref_t} and time constant: {cfg.tau_t}')
-    else:
-        log("Temperature coupling is off")
+    if not cfg.tcoupl:
+        raise ValueError(f"{config_file}: tcoupl = no is not supported. TOPO runs Langevin dynamics, "
+                         f"which needs a temperature (ref_t) and a friction (tau_t). Set tcoupl = yes.")
+    cfg.ref_t = float(params.get('ref_t', 300.0)) * unit.kelvin
+    cfg.tau_t = float(params.get('tau_t', 0.05)) / unit.picoseconds
+    log(f'Turning on temperature coupling with reference temperature: '
+        f'{cfg.ref_t} and time constant: {cfg.tau_t}')
 
     # Temperature protocol. anneal = no (default) -> constant-T equilibrium at
     # ref_t. anneal = yes -> hold at t_high then quench/cool to ref_t.
     cfg.anneal = bool(strtobool(str(params.get('anneal', cfg.anneal))))
     if cfg.anneal:
-        assert cfg.tcoupl, "annealing requires temperature coupling (tcoupl = yes)"
         t_high_val = params.get('t_high', None)
         if t_high_val is None or str(t_high_val).strip() == '':
             raise ValueError("anneal = yes requires t_high (the high/unfolding temperature)")
@@ -578,10 +581,7 @@ def read_simulation_config(config_file: str, verbose: bool = True) -> Simulation
 
     cfg.restart = bool(strtobool(str(params.get('restart', cfg.restart))))
     log(f'Restart simulation: {cfg.restart}')
-    if cfg.restart:
-        cfg.minimize = False
-    else:
-        cfg.minimize = bool(strtobool(str(params.get('minimize', cfg.minimize))))
-    log(f'Perform Energy minimization of input structure: {cfg.minimize}')
+    cfg.minimize = bool(strtobool(str(params.get('minimize', cfg.minimize))))
+    log(f'Perform Energy minimization of input structure: {cfg.minimize and not cfg.restart_active()}')
 
     return cfg

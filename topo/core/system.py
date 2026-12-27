@@ -1206,7 +1206,7 @@ class system:
             self.system.addForce(self.stackingForce)
             self.forceGroups['Stacking Energy'] = self.stackingForce
 
-    def dumpStructure(self, output_file: str, protein_only: bool = False) -> None:
+    def dumpStructure(self, output_file: str, native: bool = False) -> None:
         """
         Writes a structure file of the system in its current state.
 
@@ -1216,8 +1216,9 @@ class system:
         ----------
         output_file : string
             name of the PDB output file.
-        protein_only : bool, optional (default: False)
-            Leave out RNA beads that were appended to the protein.
+        native : bool, optional (default: False)
+            Write the protein with its input coordinates: without energy minimization, and
+            without RNA beads that were appended to it.
 
         Returns
         -------
@@ -1225,10 +1226,12 @@ class system:
         """
 
         topology, positions = self.topology, self.positions
-        if protein_only and self.rna_start is not None:
-            modeller = mm.app.Modeller(topology, positions)
-            modeller.delete([a for a in topology.atoms() if a.index >= self.rna_start])
-            topology, positions = modeller.topology, modeller.positions
+        if native:
+            if self.rna_start is not None:
+                modeller = mm.app.Modeller(topology, positions)
+                modeller.delete([a for a in topology.atoms() if a.index >= self.rna_start])
+                topology = modeller.topology
+            positions = self.native_positions
         with open(output_file, 'w') as ff:
             self.structure.writeFile(topology, positions, file=ff)
 

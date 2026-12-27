@@ -35,6 +35,7 @@ import numpy as np
 import openmm as mm
 import yaml
 from openmm import unit
+from scipy.spatial import cKDTree
 
 from .system import system
 from ..parameters import nucleic_list
@@ -790,41 +791,62 @@ def check_idr_model(rna_model: str, domain_def: str = None) -> None:
 
 
 # ------------------------------------------------------------------- RNA with a protein
-def place_next_to(protein: np.ndarray, rna: np.ndarray, distance: float, seed: int) -> np.ndarray:
+def closest_distance(a: np.ndarray, b: np.ndarray, box=None) -> float:
+    """Shortest distance (nm) between two sets of beads, over the periodic images if ``box``
+    (three lengths in nm) is given."""
+    if box is None:
+        return float(cKDTree(a).query(b)[0].min())
+    box = np.asarray(box, dtype=float)
+    a, b = (np.mod(np.mod(x, box), box) for x in (a, b))       # twice: rounding can give x = box
+    return float(cKDTree(a, boxsize=box).query(b)[0].min())
+
+
+def place_next_to(protein: np.ndarray, rna: np.ndarray, distance: float, seed: int,
+                  box=None, max_tries: int = 500) -> np.ndarray:
     """Move ``rna`` next to ``protein`` (coordinates in nm).
 
     The RNA gets a random orientation and approaches the protein along a random direction
-    until its closest bead is ``distance`` away, to within 0.1 nm.
+    until its closest bead is ``distance`` away, to within 0.1 nm. In a periodic ``box`` a
+    long RNA can come closer to an image of the protein than to the protein itself. Another
+    orientation and direction are then tried, up to ``max_tries`` times.
     """
     rng = np.random.default_rng([seed, 1])
-    rotation, r = np.linalg.qr(rng.normal(size=(3, 3)))
-    rotation = rotation * np.sign(np.diag(r))
-    if np.linalg.det(rotation) < 0:
-        rotation[:, 0] *= -1
-    x = (rna - rna.mean(axis=0)) @ rotation.T
-    direction = _unit(rng.normal(size=3))
     center = protein.mean(axis=0)
+    tree = cKDTree(protein)
+    for _ in range(max_tries):
+        rotation, r = np.linalg.qr(rng.normal(size=(3, 3)))
+        rotation = rotation * np.sign(np.diag(r))
+        if np.linalg.det(rotation) < 0:
+            rotation[:, 0] *= -1
+        x = (rna - rna.mean(axis=0)) @ rotation.T
+        direction = _unit(rng.normal(size=3))
 
-    def gap(shift):
-        d2 = ((x + center + shift * direction)[:, None] - protein[None]) ** 2
-        return np.sqrt(d2.sum(axis=-1).min())
+        def gap(shift):
+            return tree.query(x + center + shift * direction)[0].min()
 
-    size = (np.linalg.norm(protein - center, axis=1).max() + np.linalg.norm(x, axis=1).max())
-    shift = size + distance + 0.1
-    while shift > 0 and gap(shift) > distance + 0.1:
-        shift -= min(0.1, gap(shift) - distance)
-    return x + center + shift * direction
+        size = np.linalg.norm(protein - center, axis=1).max() + np.linalg.norm(x, axis=1).max()
+        shift = size + distance + 0.1
+        while shift > 0 and gap(shift) > distance + 0.1:
+            shift -= min(0.1, gap(shift) - distance)
+        placed = x + center + shift * direction
+        if box is None or closest_distance(protein, placed, box) >= distance - 1e-6:
+            return placed
+    raise ValueError(f"Could not place the RNA {distance:g} nm from the protein: in a box of "
+                     f"{' x '.join(f'{v:g}' for v in box)} nm it comes closer to a periodic image. "
+                     f"Use a larger box_dimension or a smaller rna_distance.")
 
 
 def append_rna(model: system, rna: rna_system, temperature: float = None, distance: float = 1.0,
-               use_pbc: bool = False) -> None:
+               box=None) -> None:
     """Append an RNA chain to a protein model that already has its bonded forces.
 
     Extends the model's topology, coordinates and per-bead properties, and adds the RNA's
     bonded forces and excluded pairs. The nonbonded forces must be added afterwards, with the
     matrices from :func:`mixed_matrices`. An RNA read from a structure file keeps its
-    coordinates; a generated one is placed at ``distance``.
+    coordinates; a generated one is placed at ``distance``. ``box`` holds the three lengths of
+    the periodic box in nm. ``model.rna_distance`` is the closest protein-RNA distance.
     """
+    use_pbc = box is not None
     start = model.n_atoms
     model.rna_start = start
     model.rna_exclusions = [(i + start, j + start) for i, j in rna.rna_exclusions]
@@ -843,7 +865,8 @@ def append_rna(model: system, rna: rna_system, temperature: float = None, distan
     protein = np.array([list(p) for p in model.positions.value_in_unit(unit.nanometer)])
     x = rna.positions.value_in_unit(unit.nanometer)
     if rna.seed is not None:
-        x = place_next_to(protein, x, distance, rna.seed)
+        x = place_next_to(protein, x, distance, rna.seed, box)
+    model.rna_distance = round(closest_distance(protein, x, box), 3)
     model.positions = np.vstack([protein, x]) * unit.nanometer
     model.particles_mass = list(model.particles_mass) + list(rna.particles_mass)
     model.particles_charge = list(model.particles_charge) + list(rna.particles_charge)

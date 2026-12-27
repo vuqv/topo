@@ -24,6 +24,7 @@ from typing import Any, Optional
 import time
 import warnings
 
+import numpy as np
 import openmm as mm
 from openmm import unit
 
@@ -31,6 +32,7 @@ import parmed as pmd
 from parmed.exceptions import OpenMMWarning
 
 import topo
+from topo.core.rna import closest_distance
 
 # Suppress OpenMM warnings (same as the original runner).
 warnings.filterwarnings("ignore", category=OpenMMWarning)
@@ -88,17 +90,17 @@ def build_system(cfg) -> BuiltSystem:
 
     if rna:
         # On restart, keep the files of the original run: its seed set the start.
-        if not cfg.restart:
+        if not cfg.restart_active():
             _write_rna_record(cfg, cgModel)
     if cfg.pdb_file is not None:
-        # Also write the native structure in CG (CA-only) resolution. After
-        # buildCoarseGrainModel, cgModel.topology/positions hold only the alpha
-        # carbons, so this is the input structure coarse-grained -- a reference for
-        # aligning the simulated trajectory to the native CG state. Named from the
+        # Also write the native structure in CG (CA-only) resolution: the alpha carbons of
+        # the input structure, before energy minimization -- a reference for aligning the
+        # simulated trajectory to the native CG state. It is the same for every RNA model
+        # and after a restart. Named from the
         # input pdb_file basename (e.g. P0CX28_clean.pdb -> P0CX28_clean_CA.pdb) so
         # it is tied to the source structure rather than the run's outname.
         ca_native = str(Path(cfg.output_dir) / f'{Path(cfg.pdb_file).stem}_CA.pdb')
-        cgModel.dumpStructure(ca_native, protein_only=True)
+        cgModel.dumpStructure(ca_native, native=True)
         if not getattr(cfg, 'quiet', False):
             print(f"Wrote native CG (CA-only) structure to {ca_native}")
 
@@ -116,6 +118,22 @@ def build_system(cfg) -> BuiltSystem:
                        topology=topology, positions=positions)
 
 
+def _check_stacking_temperature(context, cfg) -> None:
+    """Raise ``ValueError`` if a loaded checkpoint has another RNA stacking temperature.
+
+    A checkpoint restores the global parameters of the forces, so the stacking energy would
+    keep the old temperature while the thermostat takes the new one.
+    """
+    if "stacking_T" not in context.getParameters():
+        return
+    old, new = context.getParameter("stacking_T"), cfg.temperature_K()
+    if abs(old - new) > 1e-6:
+        raise ValueError(
+            f"The checkpoint was written at {old:g} K, but ref_t = {new:g} K. The stacking energy "
+            f"of rna_model = {cfg.rna_model} depends on the temperature. Set ref_t = {old:g} to "
+            f"continue, or start a new run at {new:g} K from the last structure (init_position).")
+
+
 def _write_rna_record(cfg, model) -> None:
     """Write the starting structure and what is needed to rebuild the RNA."""
     model.dumpStructure(cfg.output_path('_start.pdb'))
@@ -127,9 +145,20 @@ def _write_rna_record(cfg, model) -> None:
                   protein=cfg.pdb_file,
                   start="pdb_file" if rna.seed is None else "generated",
                   distance_nm=cfg.rna_distance if mixed and rna.seed is not None else None,
+                  distance_generated_nm=model.rna_distance if mixed else None,
+                  distance_start_nm=_start_distance(cfg, model) if mixed else None,
                   temperature_K=cfg.temperature_K(), **rna.settings,
                   init_position=cfg.init_position)
     Path(cfg.output_path('_rna.json')).write_text(json.dumps(record, indent=2) + '\n')
+
+
+def _start_distance(cfg, model) -> Optional[float]:
+    """Closest protein-RNA distance (nm) at the start of the dynamics, after minimization.
+    ``None`` if the run starts from ``init_position``."""
+    if cfg.init_position:
+        return None
+    x = np.array([list(p) for p in model.positions.value_in_unit(unit.nanometer)])
+    return round(closest_distance(x[:model.rna_start], x[model.rna_start:], cfg.box_dimension), 3)
 
 
 def setup_simulation(cfg, built: BuiltSystem,
@@ -161,7 +190,7 @@ def setup_simulation(cfg, built: BuiltSystem,
     #   otherwise (fresh start, including restart with a missing checkpoint):
     #       coordinates from init_position if set, else the built model (pdb_file);
     #       velocities drawn from the Boltzmann distribution at ref_t.
-    restart_active = cfg.restart and Path(checkpoint).is_file()
+    restart_active = cfg.restart_active()
     if cfg.restart and not restart_active:
         src = (f"init_position '{cfg.init_position}'" if cfg.init_position
                else built_source)
@@ -170,6 +199,7 @@ def setup_simulation(cfg, built: BuiltSystem,
 
     if restart_active:
         simulation.loadCheckpoint(checkpoint)
+        _check_stacking_temperature(simulation.context, cfg)
         done_steps = simulation.context.getState().getStepCount()
         print(f"Restart simulation from step: {done_steps}")
         # Report the energy of the loaded checkpoint state (what will actually be
