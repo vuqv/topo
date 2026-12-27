@@ -47,3 +47,7 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 - [x] 6.4 Refuse `tcoupl = no` when the control file is read
 - [x] 6.5 Make `restart = yes` without a checkpoint a complete fresh run
 - [x] 6.6 Correct the native-contact fractions of tutorial A.9 and explain the starting contact, the errors and the choice of model
+
+## 7. One parameter file (Quyen, 2026-12-27)
+
+- [x] 7.1 Merge `rna_tis.py`, `rna_calvados2.py` and `rna_hps_urry.py` into `topo/parameters/rna.py`, in kJ/mol and nm; verify that every force parameter, starting chain and stored energy is unchanged

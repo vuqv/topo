@@ -15,7 +15,7 @@ from openmm import unit
 
 import topo
 from topo.core import rna
-from topo.parameters import rna_tis as mp
+from topo.parameters.rna import tis
 from topo.parameters import parameters
 
 KCAL = 4.184
@@ -211,13 +211,13 @@ def test_angles():
 
 
 def test_stacking_depth():
-    assert mp.stacking_depth("UU", 300) == pytest.approx(-4.439, abs=1e-3)
-    assert mp.stacking_depth("AA", 300) == pytest.approx(-4.981, abs=1e-3)
-    assert mp.stacking_depth("GG", 300) == pytest.approx(-7.163, abs=1e-3)
-    assert mp.STACKING["AG"] != mp.STACKING["GA"]
+    assert tis.stacking_depth("UU", 300) / KCAL == pytest.approx(-4.439, abs=1e-3)
+    assert tis.stacking_depth("AA", 300) / KCAL == pytest.approx(-4.981, abs=1e-3)
+    assert tis.stacking_depth("GG", 300) / KCAL == pytest.approx(-7.163, abs=1e-3)
+    assert tis.STACKING["AG"] != tis.STACKING["GA"]
     for step, (h, s, tm, r0) in STACK.items():
-        assert mp.STACKING[step] == (h, s, pytest.approx(tm + 273.15),
-                                     pytest.approx(r0, abs=1.1e-3))
+        assert tis.STACKING[step] == (pytest.approx(h * KCAL), s, pytest.approx(tm + 273.15),
+                                      pytest.approx(r0 / 10, abs=1.1e-4))
 
 
 @pytest.mark.parametrize("step", sorted(STACK))
@@ -230,13 +230,13 @@ def test_stacking_minimum_and_periodicity(step):
         x = np.zeros((7, 3))
         x[1] = [4.601, 0, 0]
         x[3] = x[1] + 3.8157 * np.array([-np.cos(1.444), np.sin(1.444), 0])
-        x[4] = rna._place(x[0], x[1], x[3], 4.601, 1.5256, mp.STACK_PHI1 + d1)
-        x[6] = rna._place(x[1], x[3], x[4], 3.8157, 1.4440, mp.STACK_PHI2 + d2)
+        x[4] = rna._place(x[0], x[1], x[3], 4.601, 1.5256, tis.STACK_PHI1 + d1)
+        x[6] = rna._place(x[1], x[3], x[4], 3.8157, 1.4440, tis.STACK_PHI2 + d2)
         x[2] = [0, 0, 9]
-        x[5] = x[2] + [mp.STACKING[step][3], 0, 0]
+        x[5] = x[2] + [10 * tis.STACKING[step][3], 0, 0]
         return model_energies(model, x / 10)["Stacking Energy"] / KCAL
 
-    u0 = mp.stacking_depth(step, 310.0)
+    u0 = tis.stacking_depth(step, 310.0) / KCAL
     assert place(0, 0) == pytest.approx(u0, abs=1e-6)
     for d in (0.5, -0.5, 3.0, -3.0):                         # crosses +-pi for both angles
         assert place(d, 0) == pytest.approx(u0 / (1 + 4 * d * d), abs=1e-6)

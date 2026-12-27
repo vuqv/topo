@@ -16,17 +16,17 @@ One more phosphate (PT) follows the last nucleotide, because the last stacking t
 Bead order is P(1) S(1) B(1) P(2) S(2) B(2) ... PT, so an RNA of N nucleotides has 3N + 1
 beads and, with 0-based i, P(i) = 3i, S(i) = 3i + 1, B(i) = 3i + 2. Bonded terms are harmonic
 bonds, harmonic angles and stacking between consecutive bases. Lambda is zero (excluded
-volume only). See :mod:`topo.parameters.rna_tis` for the values and their source.
+volume only). See :class:`topo.parameters.rna.tis` for the values and their source.
 
 **CALVADOS** (:class:`calvados2_rna`). Each nucleotide has a backbone bead (P) and a base bead
 (B), in the order P(1) B(1) P(2) B(2) ..., so N nucleotides give 2N beads. Bonded terms are
 harmonic bonds, a harmonic P-P-P angle and stacking between neighbouring bases. All bases are
-alike. See :mod:`topo.parameters.rna_calvados2`.
+alike. See :class:`topo.parameters.rna.calvados2`.
 
 **HPS** (:class:`hps_urry_rna`). Each nucleotide is one bead at its phosphate, so N nucleotides
 give N beads. The only bonded term is a harmonic bond. The nucleotide values are HPS-KR; the
 option is named after the protein model it is used with. See
-:mod:`topo.parameters.rna_hps_urry`.
+:class:`topo.parameters.rna.hps_urry`.
 """
 import re
 from pathlib import Path
@@ -39,12 +39,9 @@ from scipy.spatial import cKDTree
 
 from .system import system
 from ..parameters import nucleic_list
-from ..parameters import rna_calvados2 as cal
-from ..parameters import rna_hps_urry as hps
-from ..parameters import rna_tis as mp
+from ..parameters.rna import calvados2, hps_urry, tis
 from ..utils.nonbonded import DEFAULT_IDR_MODEL, IDR_MODELS, load_rna_model
 
-_KCAL = 4.184                  # kJ per kcal
 _CARBON = mm.app.element.carbon
 _FASTA_SUFFIXES = {".fa", ".fasta", ".fna", ".txt"}
 
@@ -87,7 +84,7 @@ def bead_types(sequence: str) -> list:
 def contact_matrix(types) -> np.ndarray:
     """(n x n) matrix of TIS RNA-RNA contact distances in nm."""
     unique = sorted(set(types))
-    table = np.array([[mp.contact_distance(a, b) for b in unique] for a in unique]) / 10.0
+    table = np.array([[tis.contact_distance(a, b) for b in unique] for a in unique])
     code = np.array([unique.index(t) for t in types])
     return table[np.ix_(code, code)]
 
@@ -108,8 +105,8 @@ def _place(a, b, c, length, angle, dihedral):
 
 def _place_base(p, s, p_next, base):
     """Base bead that satisfies the S-B bond and both of its angles."""
-    length = mp.BOND_S_B[base][1]
-    cos_p, cos_next = np.cos(mp.ANGLE_P_S_B[base][1]), np.cos(mp.ANGLE_B_S_P[base][1])
+    length = tis.BOND_S_B[base][0]
+    cos_p, cos_next = np.cos(tis.ANGLE_P_S_B[base][0]), np.cos(tis.ANGLE_B_S_P[base][0])
     a, b = _unit(p - s), _unit(p_next - s)
     g = a @ b
     alpha = (cos_p - g * cos_next) / (1 - g * g)
@@ -131,9 +128,9 @@ def starting_coordinates(sequence: str, seed: int, spread: float = 0.6,
     rng = np.random.default_rng(seed)
     n = len(sequence)
     types = bead_types(sequence)
-    contact = contact_matrix(types) * 10.0             # A
-    r_ps, r_sp = mp.BOND_P_S[1], mp.BOND_S_P[1]
-    a_psp, a_sps = mp.ANGLE_P_S_P[1], mp.ANGLE_S_P_S[1]
+    contact = contact_matrix(types)
+    r_ps, r_sp = tis.BOND_P_S[0], tis.BOND_S_P[0]
+    a_psp, a_sps = tis.ANGLE_P_S_P[0], tis.ANGLE_S_P_S[0]
 
     def clashes(x, new, placed):
         for i in new:
@@ -162,7 +159,7 @@ def starting_coordinates(sequence: str, seed: int, spread: float = 0.6,
             else:
                 break                                  # dead end: start again
         else:
-            return (x - x.mean(axis=0)) / 10.0
+            return x - x.mean(axis=0)
     raise RuntimeError("Could not generate RNA coordinates without overlaps; "
                        "try another seed.")
 
@@ -326,23 +323,24 @@ def read_rna(path: str):
         x[3 * i + 2] = center(residue, _BASE_ATOMS[sequence[i]])
         if i > 0 or "P" in residue[1]:
             x[3 * i] = center(residue, _PHOSPHATE)
+    x /= 10.0                                          # A to nm
 
     built = []
     if np.isnan(x[0, 0]):
         if n == 1:
             raise ValueError(f"{path}: a single nucleotide needs its phosphate.")
         base = sequence[0]
-        x[0] = _third_bead(x[1], x[3], x[2], mp.BOND_P_S[1], np.cos(mp.ANGLE_P_S_P[1]),
-                           np.cos(mp.ANGLE_P_S_B[base][1]), next_phosphate=False)
+        x[0] = _third_bead(x[1], x[3], x[2], tis.BOND_P_S[0], np.cos(tis.ANGLE_P_S_P[0]),
+                           np.cos(tis.ANGLE_P_S_B[base][0]), next_phosphate=False)
         built.append("first")
     base, last = sequence[-1], 3 * (n - 1)
-    x[-1] = _third_bead(x[last + 1], x[last], x[last + 2], mp.BOND_S_P[1],
-                        np.cos(mp.ANGLE_P_S_P[1]), np.cos(mp.ANGLE_B_S_P[base][1]),
+    x[-1] = _third_bead(x[last + 1], x[last], x[last + 2], tis.BOND_S_P[0],
+                        np.cos(tis.ANGLE_P_S_P[0]), np.cos(tis.ANGLE_B_S_P[base][0]),
                         next_phosphate=True)
     built.append("terminal")
     print(f"  RNA: read chain {chain_id}, {n} nucleotides ({sequence}); "
           f"placed the {' and '.join(built)} phosphate")
-    return sequence, x / 10.0, chain_id, residue_ids
+    return sequence, x, chain_id, residue_ids
 
 
 # ------------------------------------------------------------------------------ model
@@ -470,8 +468,8 @@ class tis_rna(rna_system):
     starting_coordinates = staticmethod(starting_coordinates)
 
     def __init__(self, sequence: str = None, seed: int = None, structure_file: str = None,
-                 phosphate_charge: float = mp.PHOSPHATE_CHARGE,
-                 terminal_charge: float = mp.TERMINAL_CHARGE):
+                 phosphate_charge: float = tis.PHOSPHATE_CHARGE,
+                 terminal_charge: float = tis.TERMINAL_CHARGE):
         self._charge = {"P": float(phosphate_charge), "PT": float(terminal_charge)}
         super().__init__(sequence, seed=seed, structure_file=structure_file)
         self.settings = {"phosphate_charge": self._charge["P"],
@@ -485,7 +483,7 @@ class tis_rna(rna_system):
         return [(i, name) for i in range(n) for name in ("P", "S", "B")] + [(n - 1, "PT")]
 
     def bead_properties(self):
-        return ([mp.MASS[t] for t in self.types], [mp.RMIN_2[t] / 10.0 for t in self.types],
+        return ([tis.MASS[t] for t in self.types], [tis.RMIN_2[t] for t in self.types],
                 [self._charge.get(t, 0.0) for t in self.types])
 
     def bonded_pairs(self):
@@ -494,10 +492,8 @@ class tis_rna(rna_system):
 
     def bond_parameters(self, i, j):
         if i % 3 == 0:
-            k, r0 = mp.BOND_P_S
-        else:
-            k, r0 = mp.BOND_S_B[self.types[j]] if j == i + 1 else mp.BOND_S_P
-        return r0 / 10.0, 2 * k * _KCAL * 100.0
+            return tis.BOND_P_S
+        return tis.BOND_S_B[self.types[j]] if j == i + 1 else tis.BOND_S_P
 
     def excluded_pairs(self):
         """Directly bonded beads only, so P(i) and P(i+1) repel each other."""
@@ -507,14 +503,14 @@ class tis_rna(rna_system):
         return contact_matrix(self.types)
 
     def _angle_parameters(self, i, j, k):
-        """(k, theta0) in published units for the angle i-j-k, with i < k."""
+        """(theta0, k) of the angle i-j-k, with i < k."""
         if j % 3 == 0:
-            return mp.ANGLE_S_P_S                      # S(i)-P(i+1)-S(i+1)
+            return tis.ANGLE_S_P_S                      # S(i)-P(i+1)-S(i+1)
         if k == j + 1:
-            return mp.ANGLE_P_S_B[self.types[k]]       # P(i)-S(i)-B(i)
+            return tis.ANGLE_P_S_B[self.types[k]]       # P(i)-S(i)-B(i)
         if i == j + 1:
-            return mp.ANGLE_B_S_P[self.types[i]]       # B(i)-S(i)-P(i+1)
-        return mp.ANGLE_P_S_P
+            return tis.ANGLE_B_S_P[self.types[i]]       # B(i)-S(i)-P(i+1)
+        return tis.ANGLE_P_S_P
 
     def addBondedForces(self, temperature: float = None, use_pbc: bool = False,
                         offset: int = 0) -> None:
@@ -523,15 +519,15 @@ class tis_rna(rna_system):
         self.addStackingForce(temperature, use_pbc, offset)
 
     def addHarmonicAngleForces(self, use_pbc: bool = False, offset: int = 0) -> None:
-        """Harmonic angles, k (theta - theta0)^2; OpenMM's own form has 1/2 k.
+        """Harmonic angles, 1/2 k (theta - theta0)^2.
 
         ``offset`` is added to every bead index, for RNA appended to a protein.
         """
         self.harmonicAngleForce = mm.HarmonicAngleForce()
         for i, j, k in self.angles_indexes:
-            force_constant, theta0 = self._angle_parameters(i, j, k)
+            theta0, force_constant = self._angle_parameters(i, j, k)
             self.harmonicAngleForce.addAngle(i + offset, j + offset, k + offset, theta0,
-                                             2 * force_constant * _KCAL)
+                                             force_constant)
         self.harmonicAngleForce.setUsesPeriodicBoundaryConditions(use_pbc)
 
     def addStackingForce(self, temperature: float, use_pbc: bool = False,
@@ -552,19 +548,18 @@ class tis_rna(rna_system):
             "U0 = -h + kB*(stacking_T - Tm)*s;"
             "d1 = pi - abs(pi - abs(dihedral(p1, p2, p3, p4) - phi1));"
             "d2 = pi - abs(pi - abs(dihedral(p5, p4, p3, p2) - phi2));"
-            f"k_r = {mp.STACK_K_R * 100.0!r}; k_phi = {mp.STACK_K_PHI!r};"
-            f"phi1 = {mp.STACK_PHI1!r}; phi2 = {mp.STACK_PHI2!r};"
-            f"kB = {mp.KB_KCAL * _KCAL!r}; pi = {float(np.pi)!r}")
+            f"k_r = {tis.STACK_K_R!r}; k_phi = {tis.STACK_K_PHI!r};"
+            f"phi1 = {tis.STACK_PHI1!r}; phi2 = {tis.STACK_PHI2!r};"
+            f"kB = {tis.KB!r}; pi = {float(np.pi)!r}")
         force = mm.CustomCompoundBondForce(7, expression)
         force.addGlobalParameter("stacking_T", float(temperature))
         for name in ("h", "s", "Tm", "r0"):
             force.addPerBondParameter(name)
         for i in range(len(self.sequence) - 1):
-            h, s, tm, r0 = mp.STACKING[self.sequence[i:i + 2]]
             p = 3 * i + offset
             #          P(i)  S(i)   P(i+1) S(i+1) P(i+2) B(i)   B(i+1)
             particles = [p, p + 1, p + 3, p + 4, p + 6, p + 2, p + 5]
-            force.addBond(particles, [h * _KCAL, s, tm, r0 / 10.0])
+            force.addBond(particles, list(tis.STACKING[self.sequence[i:i + 2]]))
         force.setUsesPeriodicBoundaryConditions(use_pbc)
         self.stackingForce = force
 
@@ -599,12 +594,12 @@ class calvados2_rna(rna_system):
                 angle = rng.uniform(0, bend)
                 d = np.cos(angle) * d + np.sin(angle) * side
                 if i:
-                    x[2 * i] = x[2 * i - 2] + cal.BOND_P_P[0] * step
+                    x[2 * i] = x[2 * i - 2] + calvados2.BOND_P_P[0] * step
                 # The base is perpendicular to the chain and turns slowly along it.
                 axis = _unit(step + d)
                 u = u + rng.uniform(-0.3, 0.3) * np.cross(axis, u)
                 u = _unit(u - (u @ axis) * axis)
-                x[2 * i + 1] = x[2 * i] + cal.BOND_P_B[0] * u
+                x[2 * i + 1] = x[2 * i] + calvados2.BOND_P_B[0] * u
             gap = np.linalg.norm(x[:, None] - x[None], axis=-1) - _calvados2_contacts(n)
             for i, j in _calvados2_exclusions(n):
                 gap[i, j] = np.inf
@@ -621,13 +616,13 @@ class calvados2_rna(rna_system):
 
     def bead_properties(self):
         return tuple([values[t] for t in self.types]
-                     for values in (cal.MASS, cal.RMIN_2, cal.CHARGE))
+                     for values in (calvados2.MASS, calvados2.RMIN_2, calvados2.CHARGE))
 
     def bonded_pairs(self):
         return _calvados2_bonds(len(self.sequence))
 
     def bond_parameters(self, i, j):
-        return cal.BOND_P_B if j == i + 1 else cal.BOND_P_P
+        return calvados2.BOND_P_B if j == i + 1 else calvados2.BOND_P_P
 
     def excluded_pairs(self):
         return _calvados2_exclusions(len(self.sequence))
@@ -638,7 +633,7 @@ class calvados2_rna(rna_system):
     def addBondedForces(self, temperature: float = None, use_pbc: bool = False,
                         offset: int = 0) -> None:
         """P-P-P angle, and stacking: the Ashbaugh-Hatch form with its own R, times a factor."""
-        n, (theta0, k) = len(self.sequence), cal.ANGLE_P_P_P
+        n, (theta0, k) = len(self.sequence), calvados2.ANGLE_P_P_P
         self.harmonicAngleForce = mm.HarmonicAngleForce()
         for p in range(offset, offset + 2 * (n - 2), 2):
             self.harmonicAngleForce.addAngle(p, p + 2, p + 4, theta0, k)
@@ -649,8 +644,8 @@ class calvados2_rna(rna_system):
         force = mm.CustomCompoundBondForce(
             2, "scale*epsilon*select(step(r - R), lam*LJ, LJ + 1 - lam);"
                "LJ = x^2 - 2*x; x = (R/r)^6; r = distance(p1, p2);"
-               f"scale = {cal.STACK_SCALE!r}; epsilon = {table.epsilon_kj!r};"
-               f"R = {cal.STACK_RMIN!r}; lam = {float(table.rna.loc['B', 'B'])!r}")
+               f"scale = {calvados2.STACK_SCALE!r}; epsilon = {table.epsilon_kj!r};"
+               f"R = {calvados2.STACK_RMIN!r}; lam = {float(table.rna.loc['B', 'B'])!r}")
         for b in range(offset + 1, offset + 2 * n - 1, 2):
             force.addBond([b, b + 2], [])
         force.setUsesPeriodicBoundaryConditions(use_pbc)
@@ -670,14 +665,14 @@ def _calvados2_exclusions(n: int) -> list:
 
 def _calvados2_contacts(n: int) -> np.ndarray:
     """(2n x 2n) matrix of contact distances in nm: the sum of the two Rmin/2."""
-    radius = np.array([cal.RMIN_2["P"], cal.RMIN_2["B"]] * n)
+    radius = np.array([calvados2.RMIN_2["P"], calvados2.RMIN_2["B"]] * n)
     return radius[:, None] + radius[None]
 
 
 class hps_urry_rna(rna_system):
     """The HPS chain: one bead per nucleotide, joined by harmonic bonds."""
     rna_model = "hps_urry"
-    beads = hps.BASES
+    beads = hps_urry.BASES
 
     @staticmethod
     def read_structure(path):
@@ -697,7 +692,7 @@ class hps_urry_rna(rna_system):
         for _ in range(max_restarts):
             x, d = np.zeros((n, 3)), np.array([1.0, 0, 0])
             for i in range(1, n):
-                x[i] = x[i - 1] + hps.BOND[0] * d
+                x[i] = x[i - 1] + hps_urry.BOND[0] * d
                 angle = rng.uniform(0, bend)
                 d = np.cos(angle) * d + np.sin(angle) * _unit(np.cross(d, rng.normal(size=3)))
             gap = np.linalg.norm(x[:, None] - x[None], axis=-1) - contact
@@ -713,14 +708,14 @@ class hps_urry_rna(rna_system):
         return [(i, "P") for i in range(len(self.sequence))]
 
     def bead_properties(self):
-        return ([hps.MASS[b] for b in self.types], [hps.RMIN_2[b] for b in self.types],
-                [hps.CHARGE] * len(self.types))
+        return ([hps_urry.MASS[b] for b in self.types], [hps_urry.RMIN_2[b] for b in self.types],
+                [hps_urry.CHARGE] * len(self.types))
 
     def bonded_pairs(self):
         return [(i, i + 1) for i in range(len(self.sequence) - 1)]
 
     def bond_parameters(self, i, j):
-        return hps.BOND
+        return hps_urry.BOND
 
     def excluded_pairs(self):
         return self.bonded_pairs()
@@ -731,7 +726,7 @@ class hps_urry_rna(rna_system):
 
 def _hps_contacts(sequence: str) -> np.ndarray:
     """Matrix of contact distances in nm: the sum of the two Rmin/2."""
-    radius = np.array([hps.RMIN_2[b] for b in sequence])
+    radius = np.array([hps_urry.RMIN_2[b] for b in sequence])
     return radius[:, None] + radius[None]
 
 

@@ -876,7 +876,7 @@ binding in TOPO.
 The beads are phosphate (P), sugar (S) and base (B). One more phosphate follows the last nucleotide,
 because the last stacking term needs it, so N nucleotides give 3N + 1 beads. The
 parameters are those of Zhang, Maity and Nguyen, *Biophys. J.* 125, 3456 (2026), SI
-Tables S1–S4 (:mod:`topo.parameters.rna_tis`).
+Tables S1–S4 (:class:`topo.parameters.rna.tis`).
 
 .. math::
 
@@ -916,7 +916,7 @@ here.
 
 A backbone bead (P) carries the charge −1, and a base bead (B) is neutral and sticky. N
 nucleotides give 2N beads. All four bases have the same parameters, so the sequence has no
-effect. The values come from the authors' code (:mod:`topo.parameters.rna_calvados2`).
+effect. The values come from the authors' code (:class:`topo.parameters.rna.calvados2`).
 
 .. list-table::
    :header-rows: 1
@@ -955,7 +955,7 @@ effect. The values come from the authors' code (:mod:`topo.parameters.rna_calvad
 
 Each nucleotide is one bead of charge −1, joined to the next by a harmonic bond of 0.50 nm with
 k = 8368 kJ/mol/nm\ :sup:`2`. There is no angle and no stacking term. Only bonded beads are
-excluded. The values are those of HPS-KR (:mod:`topo.parameters.rna_hps_urry`); the option has
+excluded. The values are those of HPS-KR (:class:`topo.parameters.rna.hps_urry`); the option has
 the name of the protein model it is used with.
 
 .. list-table::

@@ -14,7 +14,7 @@ from openmm import unit
 
 import topo
 from topo.core import rna
-from topo.parameters import rna_tis as mp
+from topo.parameters.rna import tis
 
 PDB = Path(__file__).resolve().parent / "data/5EN1_complex.pdb"
 T = 300.0
@@ -34,7 +34,7 @@ def atoms():
 
 
 def is_rna(line):
-    return line.startswith("ATOM") and line[17:20].strip() in mp.BASES
+    return line.startswith("ATOM") and line[17:20].strip() in tis.BASES
 
 
 def write(name, lines):
@@ -63,7 +63,7 @@ def test_beads_are_centers_of_mass():
     sequence, x, chain, numbers = rna.read_rna(str(PDB))
     residues = {}
     for name, resname, _, number, xyz in atoms():
-        if resname in mp.BASES:
+        if resname in tis.BASES:
             residues.setdefault(number, (resname, {}))[1][name] = xyz
     assert sequence == "".join(r[0] for r in residues.values())
     assert numbers == [str(n) for n in residues] and len(x) == 3 * len(sequence) + 1
@@ -82,11 +82,11 @@ def test_beads_are_centers_of_mass():
 def test_missing_phosphates_are_placed_as_in_an_ideal_chain():
     """Remove the first and terminal phosphates of a chain at equilibrium; both come back."""
     sequence = "GACU"
-    x = 10 * rna.starting_coordinates(sequence, seed=2)
-    first = rna._third_bead(x[1], x[3], x[2], mp.BOND_P_S[1], np.cos(mp.ANGLE_P_S_P[1]),
-                            np.cos(mp.ANGLE_P_S_B["G"][1]), next_phosphate=False)
-    last = rna._third_bead(x[10], x[9], x[11], mp.BOND_S_P[1], np.cos(mp.ANGLE_P_S_P[1]),
-                           np.cos(mp.ANGLE_B_S_P["U"][1]), next_phosphate=True)
+    x = rna.starting_coordinates(sequence, seed=2)
+    first = rna._third_bead(x[1], x[3], x[2], tis.BOND_P_S[0], np.cos(tis.ANGLE_P_S_P[0]),
+                            np.cos(tis.ANGLE_P_S_B["G"][0]), next_phosphate=False)
+    last = rna._third_bead(x[10], x[9], x[11], tis.BOND_S_P[0], np.cos(tis.ANGLE_P_S_P[0]),
+                           np.cos(tis.ANGLE_B_S_P["U"][0]), next_phosphate=True)
     assert np.allclose(first, x[0], atol=1e-6) and np.allclose(last, x[-1], atol=1e-6)
 
 

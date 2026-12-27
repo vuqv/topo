@@ -20,26 +20,12 @@ topo.parameters.model\_parameters module
    :show-inheritance:
    :undoc-members:
 
-topo.parameters.rna\_calvados2 module
--------------------------------------
+topo.parameters.rna module
+--------------------------
 
-.. automodule:: topo.parameters.rna_calvados2
+.. automodule:: topo.parameters.rna
    :members:
-   :show-inheritance:
 
-topo.parameters.rna\_hps\_urry module
---------------------------------------
-
-.. automodule:: topo.parameters.rna_hps_urry
-   :members:
-   :show-inheritance:
-
-topo.parameters.rna\_tis module
--------------------------------
-
-.. automodule:: topo.parameters.rna_tis
-   :members:
-   :show-inheritance:
 
 Module contents
 ---------------

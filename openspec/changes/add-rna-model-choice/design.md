@@ -65,12 +65,13 @@ lambda_rna_rna:
 
 | Item | Location |
 |---|---|
-| Beads, masses, charges, sizes (Rmin/2) | `topo/parameters/rna_<model>.py` |
-| Bonds, angles, stacking constants | `topo/parameters/rna_<model>.py` |
+| Beads, masses, charges, sizes (Rmin/2) | `topo/parameters/rna.py` |
+| Bonds, angles, stacking constants | `topo/parameters/rna.py` |
 | λ, ε and the pairing | `topo/parameters/data/rna/<model>.yaml` |
 | Excluded pairs | the class of the RNA model, in `topo/core/` |
 
-- The three parameter files are `rna_tis.py` (today's `rna_parameters.py`, renamed), `rna_calvados2.py` and `rna_hps_urry.py`.
+- One parameter file, `rna.py`, holds the three models as the classes `tis`, `calvados2` and `hps_urry` (Quyen, 2026-12-27). It replaces one file per model.
+- All values are in kJ/mol, nm and rad, and every bond and angle is `(equilibrium value, k)` for ½k(x − x0)². The TIS values were converted from kcal/mol, Å and k(x − x0)²; the energies do not change.
 - The layout follows the protein: mass, size and charge in a `.py` file, λ in a `.yaml` file. `model_parameters.py` and `data/idr/` do not change.
 - Excluded pairs are a rule, not a number, so they are code.
 - ε is stored once, in the YAML file. It is removed from the TIS parameter file.
