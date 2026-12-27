@@ -65,6 +65,21 @@ With `rna_model = tis`, electrostatics SHALL be the only source of attraction be
 - **WHEN** a neutral residue approaches any bead of a `tis` RNA
 - **THEN** the interaction energy is never negative
 
+### Requirement: Starting position next to a protein
+When an RNA is built with a protein, the RNA SHALL be placed outside the protein with a random orientation and direction set by the seed, with its closest bead at a chosen distance from the protein. With a periodic box, the distance SHALL be the shortest one over all periodic images, and a distance that cannot be reached SHALL stop the run with an error. The protein coordinates SHALL be those of its input structure.
+
+#### Scenario: Default distance
+- **WHEN** a protein and an RNA are built without setting the distance
+- **THEN** the smallest protein–RNA bead distance is between 1.0 and 1.1 nm
+
+#### Scenario: Long RNA in a periodic box
+- **WHEN** the first placement brings the RNA closer to a periodic image of the protein than the chosen distance
+- **THEN** another orientation and direction are used, and the shortest distance over all images is within 0.1 nm of the chosen one
+
+#### Scenario: Recorded distances
+- **WHEN** a run of a protein with RNA starts
+- **THEN** `<outname>_rna.json` holds the requested distance, the generated one and the one after minimization
+
 ### Requirement: Starting from a protein–RNA complex
 When the structure file contains one RNA chain, TOPO SHALL read the RNA sequence and starting coordinates from it, and no RNA sequence is given. The file SHALL set the starting coordinates only: the force field is that of the same protein and sequence given separately.
 

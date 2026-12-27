@@ -852,6 +852,23 @@ binding in TOPO.
    ``hps_urry`` combines HPS-Urry residues with HPS-KR nucleotides, which were scaled to an
    older protein set. We found no publication that tests this pair.
 
+.. _rna-choice:
+
+.. rubric:: Which RNA model should I use?
+
+* **With disordered residues, the protein decides.** ``bt`` goes with ``tis``, and so on, as in the
+  table above. ``bt`` with ``tis`` is the default pair.
+* ``tis`` if the RNA sequence matters. It is the only model in which stacking depends on the
+  sequence. Charge is its only attraction to protein, so it cannot show binding that depends on
+  aromatic or other uncharged residues.
+* ``calvados2`` if the protein uses ``calvados2``. All bases are alike, so do not use it to compare
+  sequences. It binds most strongly to the surface of folded domains.
+* ``hps_urry`` if the protein uses ``hps_urry``, or for the smallest number of beads. The pair has no
+  published validation.
+* **To test a conclusion about binding, repeat it with a second pair** of protein and RNA model. The
+  chain sizes below check the isolated RNA. They do not validate the protein–RNA affinity of any
+  model.
+
 .. _rna-tis:
 
 .. rubric:: ``tis``: three beads per nucleotide
@@ -1032,6 +1049,11 @@ Charged residues also interact with the charged RNA beads through the Yukawa for
 rule (1-2 and 1-3 pairs). Without periodic boundaries nothing keeps the two molecules
 together, so set ``pbc`` and ``box_dimension``.
 
+A generated RNA starts ``rna_distance`` away from the protein, counted to the closest periodic
+image. ``<outname>_rna.json`` records the requested distance, the generated one and the one after
+energy minimization. Minimization can already bring the RNA into contact when it starts within the
+2 nm cutoff, so check the last value before you call a start separated or bound.
+
 .. _rna-from-structure:
 
 .. rubric:: Starting from a protein–RNA complex
@@ -1074,7 +1096,7 @@ Limitations of all three RNA models:
 * The protein–RNA attraction is not calibrated: ``tis`` has charge only, and the λ values of
   the other two models were not fitted to binding data in TOPO.
 * The size of the chain is tested at about 100 mM salt only.
-* ``tis`` needs one temperature per run.
+* ``tis`` needs one temperature per run. A restart at another ``ref_t`` stops with an error.
 
 Extensions to consider:
 

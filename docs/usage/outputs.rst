@@ -34,7 +34,7 @@ After ``topo-mdrun -f md.ini`` finishes, the run folder contains:
      - Last conformation (CA PDB). Reuse as ``init_position`` to seed a follow-up run.
    * - ``<pdb_prefix>_CA.pdb``
      - text
-     - Native structure at CA resolution: the input ``pdb_file`` coarse-grained to its alpha carbons, in the same bead order as the ``.dcd``. Use it as the reference for aligning or computing RMSD of the simulated trajectory against the native state. Named from the input PDB basename (``P0CX28_clean.pdb`` → ``P0CX28_clean_CA.pdb``), not ``outname``.
+     - Native structure at CA resolution: the input ``pdb_file`` coarse-grained to its alpha carbons, in the same bead order as the ``.dcd``. The coordinates are those of the input, also with ``minimize = yes`` and after a restart. Use it as the reference for aligning or computing RMSD of the simulated trajectory against the native state. Named from the input PDB basename (``P0CX28_clean.pdb`` → ``P0CX28_clean_CA.pdb``), not ``outname``.
    * - ``<outname>_runinfo.log``
      - text (INI)
      - Run provenance: package versions, hardware, GPU, timing, coordinate/velocity sources. See below.
@@ -48,12 +48,20 @@ Conditional files:
   ``anneal = yes``: the quench-phase trajectory and log, kept separate from the
   production ``.dcd`` / ``.log`` so the hot phase never contaminates your
   production ensemble. See :doc:`../tutorials/A6_anneal`.
-* ``<outname>_start.pdb`` / ``<outname>_rna.json``: written when the system contains an
-  RNA chain: the starting structure of the whole system (protein and RNA beads), and the
-  RNA model, source of λ, sequence, seed, charges (``tis``), temperature and index of the first RNA
-  bead. In a run of
-  protein with RNA, the ``.psf``, ``.dcd`` and ``_final.pdb`` files hold both molecules,
-  protein first, while ``<pdb_prefix>_CA.pdb`` holds the protein only. See
+* ``<outname>_start.pdb`` / ``<outname>_rna.json``: written at the start of a run with RNA, and
+  kept unchanged by a restart. The ``.pdb`` is the starting structure of the whole system
+  (protein and RNA beads). The ``.json`` is a small text record; the simulation never reads it.
+  It serves two purposes:
+
+  - *To rebuild the starting RNA.* It keeps the RNA model, source of λ, sequence, temperature,
+    charges (``tis``) and the seed. A random seed is stored in no other file.
+  - *For analysis.* ``n_beads`` and ``first_bead`` tell a script which beads are RNA, because the
+    ``.dcd`` holds only coordinates. The scripts of tutorials A.8 and A.9 use them.
+
+  With a protein it also holds the closest protein–RNA distance: as requested (``distance_nm``),
+  as generated (``distance_generated_nm``) and after energy minimization
+  (``distance_start_nm``). The ``.psf``, ``.dcd`` and ``_final.pdb`` files then hold both
+  molecules, protein first, while ``<pdb_prefix>_CA.pdb`` holds the protein only. See
   :doc:`../tutorials/A8_rna_chain` and :doc:`../tutorials/A9_protein_rna`.
 * ``<pdb_prefix>_stride.dat``: cached STRIDE hydrogen-bond output, written next
   to the input PDB (not in the run folder) the first time the model is built.

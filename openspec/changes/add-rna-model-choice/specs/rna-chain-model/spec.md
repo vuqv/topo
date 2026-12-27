@@ -79,11 +79,15 @@ With `rna_model = tis`, the stacking depth SHALL be U0 = −h + kB(T − Tm)s, w
 - **THEN** the parameters of AG are used, not those of GA
 
 ### Requirement: Changing temperature with RNA
-A run with `rna_model = tis` that changes temperature during the simulation SHALL be rejected, because the stacking depth is defined for one temperature. The parameters of `calvados2` and `hps_urry` do not depend on temperature, so this rule does not apply to them.
+A run with `rna_model = tis` that changes temperature during the simulation SHALL be rejected, because the stacking depth is defined for one temperature. This includes a restart at another temperature. The parameters of `calvados2` and `hps_urry` do not depend on temperature, so this rule does not apply to them.
 
 #### Scenario: Quench requested
 - **WHEN** a run with `rna_model = tis` has annealing switched on
 - **THEN** it stops before the first step, with an error that gives the reason
+
+#### Scenario: Restart at another temperature
+- **WHEN** a `tis` run is restarted with a `ref_t` that differs from the temperature of the checkpoint
+- **THEN** the run stops with an error that names both temperatures, before any output is appended
 
 ### Requirement: Exclusions within the RNA
 The RNA model SHALL supply the list of excluded RNA pairs. With `rna_model = tis`, nonbonded forces SHALL skip RNA pairs that are directly bonded (1-2) and SHALL keep pairs two bonds apart (1-3). Protein chains SHALL keep excluding both 1-2 and 1-3 pairs.

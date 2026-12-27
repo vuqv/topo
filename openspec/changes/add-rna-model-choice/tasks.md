@@ -38,3 +38,12 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 - [x] 5.3 CHANGELOG entry, marked BREAKING for `calvados2` and `hps_urry` with RNA
 - [ ] 5.4 Update the Purpose sections of `rna-chain-model` and `rna-interactions` when archiving, including the new name of the TIS parameter file
 - [ ] 5.5 Quyen reviews; then archive this change
+
+## 6. Fixes from the review of dc71b8b (Quyen, 2026-12-27)
+
+- [x] 6.1 Write `<pdb_prefix>_CA.pdb` from the input structure; verify for each RNA model, the protein alone and a restart
+- [x] 6.2 Measure `rna_distance` over the periodic images; verify a long RNA, an impossible distance, and that a short RNA is placed as before
+- [x] 6.3 Refuse a `tis` restart at another temperature; verify that no output is appended
+- [x] 6.4 Refuse `tcoupl = no` when the control file is read
+- [x] 6.5 Make `restart = yes` without a checkpoint a complete fresh run
+- [x] 6.6 Correct the native-contact fractions of tutorial A.9 and explain the starting contact, the errors and the choice of model

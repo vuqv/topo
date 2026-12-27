@@ -79,6 +79,22 @@ All notable changes to TOPO are documented here. The format is loosely based on
   Finish in-flight continuous-synthesis runs on the previous version; do not
   resume them across this change.
 
+### Fixed
+- `<pdb_prefix>_CA.pdb` holds the coordinates of the input structure, as documented. With
+  `minimize = yes` it held the minimized ones, and a restart replaced it. Fractions of native
+  contacts or RMSD values computed against the old file change slightly; for proteins with
+  disordered residues they can change a lot. `topo.analysis` reads the all-atom structure and is
+  not affected.
+- `rna_distance` is measured to the closest periodic image. A long RNA in a small box could start
+  much closer than requested. `<outname>_rna.json` now records the requested distance, the
+  generated one and the one after minimization.
+- A restart of a `tis` RNA at another `ref_t` stops with an error. The stacking energy kept the
+  temperature of the checkpoint before.
+- `restart = yes` without a checkpoint is a complete fresh run: it writes the RNA record and
+  minimizes when asked to.
+- `tcoupl = no` stops with a clear error when the control file is read. It was accepted before, and
+  every such run failed later with a `TypeError`.
+
 ### Docs
 - `usage/model_theory` describes the three RNA models, their pairing with the IDR models, their
   limits and the size of the isolated chain. Tutorials A.8 and A.9 show how to switch models.

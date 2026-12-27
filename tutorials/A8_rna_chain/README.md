@@ -42,7 +42,7 @@ ref_t = 293.15
 - `rna_seed`: sets the shape of the generated starting chain. Without it the seed is random; the
   value used is saved in `traj/traj_rna.json`.
 - With `tis`, `ref_t` also sets the stacking energy, so the temperature must stay constant. A run with
-  `anneal = yes` or `tcoupl = no` stops with an error.
+  `anneal = yes` stops with an error, and so does a restart at another `ref_t`.
 
 All options are listed in [Simulation control options](../usage/simulation_control.rst).
 
@@ -54,14 +54,24 @@ python rg.py
 ```
 
 Besides the usual files (see [Tutorial A.3](A3_restart.md)), `traj/` holds `traj_start.pdb` (the
-starting chain) and `traj_rna.json` (RNA model, sequence, seed and charges).
+starting chain) and `traj_rna.json`, a small text record of the RNA model, sequence, seed and
+number of beads. The simulation does not read it; `rg.py` does, and with the seed you can rebuild
+the same starting chain.
 
 ## What to look for
 
 ```
+Rg in ten blocks of the run (A): 26.8 26.7 26.7 26.7 26.7 26.7 26.9 26.9 26.7 26.8
 160 frames, 100 copies
-Rg = 26.78 +/- 0.05 A
+Rg = 26.76 +/- 0.05 A
 ```
+
+- **How `rg.py` works.** It discards the first 20% of the frames, averages the mass-weighted Rg over
+  time within each copy, and reports the mean of the copies. The error is the standard error over
+  the 100 copies, which are independent.
+- **Is the run long enough?** The generated chain starts extended. Here the blocks show no drift:
+  the start is forgotten within the first block. If the first blocks differ from the later ones,
+  discard more frames with `--skip` or run longer.
 
 This is rU30 at 20 °C. The measured value is 26.8 ± 0.6 Å, and the published simulation of the
 model gives 26.29 Å (Zhang, Maity and Nguyen, *Biophys. J.* 125, 3456, 2026).
@@ -82,10 +92,11 @@ python rg.py --run traj_calvados2
 
 | `rna_model` | Beads per nucleotide | Stacking | Does the sequence matter? | Rg of rU30 in this demo (Å) |
 |---|---|---|---|---|
-| `tis` | 3 | yes | yes | 26.78 ± 0.05 |
+| `tis` | 3 | yes | yes | 26.76 ± 0.05 |
 | `calvados2` | 2 | yes | no | 26.80 ± 0.06 |
 | `hps_urry` | 1 | no | yes, weakly | 26.16 ± 0.04 |
 
+- **Which one?** See [Which RNA model should I use](../usage/model_theory.rst).
 - **For RNA with a disordered protein the choice is fixed.** The RNA model must match the IDR
   model: `bt` with `tis`, `calvados2` with `calvados2`, `hps_urry` with `hps_urry`.
 - **The published sizes differ from these.** They are 28.8 Å for `calvados2` and 27.0 Å for

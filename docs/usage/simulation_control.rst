@@ -148,7 +148,7 @@ description).
    * - ``rna_distance``
      - float (``1.0``)
      - no
-     - With ``pdb_file`` and ``rna_sequence``: starting distance (nm) between the protein and the closest RNA bead. The direction and orientation follow ``rna_seed``.
+     - With ``pdb_file`` and ``rna_sequence``: starting distance (nm) between the protein and the closest RNA bead, over the periodic images too. A distance that does not fit in the box stops with an error. The direction and orientation follow ``rna_seed``.
    * - Integration & bonds
      -
      -
@@ -176,15 +176,15 @@ description).
    * - ``tcoupl``
      - bool (``yes``)
      - no
-     - Langevin thermostat on/off. (NVE is not used.)
+     - Langevin thermostat. Only ``yes`` is supported; ``no`` stops with an error when the control file is read.
    * - ``ref_t``
      - float [K] (``300``)
      - no
-     - Reference temperature. Used when ``tcoupl = yes``.
+     - Reference temperature.
    * - ``tau_t``
      - float [ps⁻¹] (``0.05``)
      - no
-     - Friction coefficient coupling the system to the heat bath. Used when ``tcoupl = yes``.
+     - Friction coefficient coupling the system to the heat bath.
    * - Temperature protocol (anneal / quench): optional, off by default
      -
      -
@@ -300,11 +300,11 @@ description).
    * - ``restart``
      - bool (``no``)
      - no
-     - Restart from ``checkpoint`` instead of the PDB coordinates. Forces ``minimize = no``.
+     - Restart from ``checkpoint`` instead of the PDB coordinates; ``minimize`` is then ignored. If the checkpoint does not exist, the run starts fresh. With ``rna_model = tis``, ``ref_t`` must be the temperature of the checkpoint.
    * - ``minimize``
      - bool (``yes``)
      - no
-     - Energy-minimize the input structure before dynamics. Forced ``no`` when ``restart = yes``.
+     - Energy-minimize the input structure before dynamics. Ignored when a checkpoint is loaded.
    * - Hardware
      -
      -
@@ -341,8 +341,8 @@ Bond treatment (``constraints``)
     two modes are mutually exclusive.
 
 Temperature / pressure coupling
-    ``ref_t`` and ``tau_t`` are only consumed when ``tcoupl = yes``; ``ref_p``
-    and ``frequency_p`` only when ``pcoupl = yes``. Pressure coupling additionally
+    Every run uses the Langevin thermostat with ``ref_t`` and ``tau_t``; ``ref_p``
+    and ``frequency_p`` are only used when ``pcoupl = yes``. Pressure coupling additionally
     requires ``pbc = yes`` (asserted at parse time).
 
 Temperature protocol (``anneal`` / ``t_high`` / ``anneal_*``)

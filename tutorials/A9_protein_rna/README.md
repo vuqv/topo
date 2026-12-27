@@ -85,16 +85,26 @@ contact distance.
 
 ## What to look for
 
+Each run has 20 copies of 7.5 ns. Errors are the standard error over the copies.
+
 | | P0CX28 + rU30 | 5EN1 complex |
 |---|---|---|
-| Frames with protein–RNA contact | 100% | 2% |
+| Frames with protein–RNA contact | 99.9 ± 0.1% | 2.4 ± 0.5% |
+| Copies in contact in the first saved frame (0.075 ns) | 95% | 20% |
 | Contact probability per positive residue | 0.218 | 0.001 |
 | per neutral residue | 0.125 | < 0.001 |
 | per negative residue | 0.061 | < 0.001 |
-| Native contacts kept by the protein | 77% | 89% |
+| Native contacts kept by the protein | 78.0 ± 0.1% | 88.0 ± 0.1% |
 
 - **P0CX28** has a charge of +27 and holds the RNA all the time, mostly through its positive
-  residues. The RNA does not unfold it: without RNA it also keeps 77% of its native contacts.
+  residues. The RNA does not unfold it: without RNA it keeps 77.5 ± 0.2% of its native contacts.
+- **This run shows that contact persists, not that the RNA finds the protein.** The RNA is generated
+  1 nm away, inside the 2 nm cutoff, and energy minimization brings it into contact before the
+  dynamics begins. Contact in 100% of the frames says nothing about the affinity. To study
+  association, start runs from both separated and bound states and run until they agree.
+  `distance_start_nm` in `traj_rna.json` gives the closest distance after minimization.
+- **Native contacts** are counted here by geometry: Cα pairs closer than 8 Å in the input
+  structure. This is not the list of native contacts in TOPO's force field.
 - **5EN1**: the RNA leaves its binding site at once and rarely returns. It is short, and its real
   binding depends on specific contacts that the model does not have. Do not use this model to ask
   whether a specific complex is stable.
@@ -116,19 +126,25 @@ The one exception is glutamate with `hps_urry`, where λ is slightly negative an
 | | `tis` | `hps_urry` | `calvados2` |
 |---|---|---|---|
 | **P0CX28 + rU30** | | | |
+| Frames with protein–RNA contact | 99.9% | 100% | 100% |
 | Contact probability per positive residue | 0.218 | 0.401 | 0.530 |
 | per neutral residue | 0.125 | 0.286 | 0.413 |
 | per negative residue | 0.061 | 0.171 | 0.383 |
-| Native contacts kept by the protein | 77% | 78% | 76% |
+| Native contacts kept by the protein | 78.0% | 78.4% | 78.1% |
 | **5EN1 complex** | | | |
-| Frames with protein–RNA contact | 2% | 5% | 37% |
-| Native contacts kept by the protein | 89% | 89% | 90% |
+| Frames with protein–RNA contact | 2.4 ± 0.5% | 4.6 ± 1.0% | 37 ± 6% |
+| the same, in each quarter of the run | 5, 1, 1, 2% | 11, 3, 4, 1% | 63, 38, 29, 15% |
+| Native contacts kept by the protein | 88.0% | 88.1% | 87.9% |
 
 - **RNA sticks to folded surfaces.** The effect is strongest with `calvados2`, where the RNA
   touches negative residues almost as often as positive ones. Check this for your own protein
   before you interpret binding.
+- **None of the three RNAs unfolds the protein.** The native-contact fractions agree within 0.4
+  points; the standard errors are 0.1 to 0.2 points.
+- **The 5EN1 runs are not converged.** They start in the complex, and contact still falls during the
+  run, most clearly with `calvados2`. Do not read these numbers as affinities.
 - The models differ in the number and size of their beads, so compare the contact probabilities
-  only roughly. These demo runs are short.
+  only roughly.
 - **Not validated:** we found no publication that tests the nucleotide values of `hps_urry`
   (HPS-KR) with HPS-Urry residues.
 
@@ -154,7 +170,7 @@ pair stops with an error that names the key to change.
   are not supported: a PDB file with more than one RNA chain stops the run with an error.
   `n_copies` does not change this. It runs independent copies, each with one protein and one
   RNA, that do not interact with each other.
-- Constant temperature with `rna_model = tis`.
+- Constant temperature with `rna_model = tis`, also after a restart.
 - No base pairing.
 
 Limits of the model and planned extensions are listed in
