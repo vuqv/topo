@@ -11,6 +11,10 @@ keeps its structure. This is the only new ingredient beyond Tutorial A.2: a
 [Tutorial A.2](A2_multidomain.md) first. This tutorial reuses the same runner and
 the same `domain.yaml` file, adding one section.
 
+![P28566 at 300 K: the tail and the loop move, the core does not](img/process.gif)
+
+*P28566 at 300 K (1.5 ns), aligned on the folded core. Grey: folded core. Orange: disordered N-terminal tail. Blue: disordered intracellular loop.*
+
 ---
 
 ## The system
@@ -120,11 +124,17 @@ frame on the folded core and measuring the per-residue fluctuation (RMSF) over t
 
 | Region | mean RMSF |
 |--------|-----------|
-| Folded core (19–164) | ~0.7 Å |
-| N-terminal IDR (1–18) | ~17 Å |
-| Intracellular-loop IDR (218–281) | ~26 Å |
+| Folded core (19–164) | ~0.9 Å |
+| N-terminal IDR (1–18) | ~18 Å |
+| Intracellular-loop IDR (218–281) | ~21 Å |
 
-i.e. the disordered regions are ~20–35× more mobile than the core: flexible,
+(Means of five runs; the loop varied from 20 to 24 Å between runs.)
+
+![Overlay of 15 frames, and RMSF of each residue](img/ensemble_rmsf.png)
+
+*One run. Left: 15 frames on top of each other, aligned on the core. Right: RMSF of each residue over the 100 frames; shading marks the residues listed under `disordered:`.*
+
+i.e. the disordered regions are ~20–25× more mobile than the core: flexible,
 but still attached and (at the default attraction) compact rather than fully
 extended. Watch it in VMD:
 

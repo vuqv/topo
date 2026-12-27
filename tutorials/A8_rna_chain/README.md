@@ -8,6 +8,10 @@ gyration (Rg).
 **Prerequisite:** [Tutorial A.1](A1_single_domain.md) for the runner and
 [Tutorial A.4](A4_multicopy.md) for many copies in one run.
 
+![rU30 relaxing from its generated starting chain](img/process.gif)
+
+*One rU30 chain with `tis` during the first 0.9 ns, from the generated start. Orange: phosphate. Grey: sugar. Green: base.*
+
 ---
 
 ## The model in brief
@@ -17,6 +21,10 @@ shows [how to switch](#choose-another-rna-model). In `tis`, each nucleotide has 
 follows the last nucleotide, so N nucleotides give 3N + 1 beads. Neighbouring bases stack,
 phosphates repel each other, and all beads have a hard core. There is **no base pairing**: use
 this model for unstructured RNA only. Details: [Unstructured RNA](../usage/model_theory.rst).
+
+![Beads of the three RNA models](img/bead_models.png)
+
+*Three nucleotides in each model (not to scale). Solid lines are bonds, dotted lines are stacking. The orange beads carry the charge, −1 each, except the extra P of `tis`, which has none.*
 
 ## Files in this folder
 
@@ -72,6 +80,10 @@ Rg = 26.76 +/- 0.05 A
 - **Is the run long enough?** The generated chain starts extended. Here the blocks show no drift:
   the start is forgotten within the first block. If the first blocks differ from the later ones,
   discard more frames with `--skip` or run longer.
+
+![Rg against time, and Rg of the three models](img/rg.png)
+
+*Left: Rg of three single copies and the mean of all 100. The single chains fluctuate widely; the mean is steady. Right: Rg of the [three models](#choose-another-rna-model) in this demo (error bars, standard error over the copies) and the measured value. The figure comes from a repeat of the runs, so its values differ slightly from the numbers on this page.*
 
 This is rU30 at 20 °C. The measured value is 26.8 ± 0.6 Å, and the published simulation of the
 model gives 26.29 Å (Zhang, Maity and Nguyen, *Biophys. J.* 125, 3456, 2026).

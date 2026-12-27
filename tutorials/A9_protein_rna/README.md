@@ -21,6 +21,10 @@ sequence, or from the PDB file of a protein–RNA complex.
 The energy function is the same in both cases. A complex only sets the starting position: its
 protein–RNA contacts do **not** become native contacts.
 
+![The two starting structures](img/two_starts.png)
+
+*Starting structures of the two runs, after energy minimization.*
+
 ## Files in this folder
 
 | File | Role |
@@ -62,6 +66,10 @@ python contacts.py md_sequence.ini
 Use a periodic box: without it nothing keeps the two molecules together. The box size sets the
 concentration.
 
+![rU30 stays on the surface of P0CX28](img/process_sequence.gif)
+
+*P0CX28 with rU30 over 1.8 ns, aligned on the protein. Orange: RNA. Blue: positive residues. Red: negative residues. The RNA stays bound and moves over the surface.*
+
 ## Start 2: from a complex
 
 ```ini
@@ -83,6 +91,10 @@ message that names the residue. The phosphate of the first nucleotide may be abs
 `minimize = yes` is needed here, because beads of a crystal complex start closer than their
 contact distance.
 
+![The RNA leaves hnRNP A2/B1](img/process_complex.gif)
+
+*The 5EN1 complex during the first 0.36 ns, in the same colors. The RNA leaves its binding site.*
+
 ## What to look for
 
 Each run has 20 copies of 7.5 ns. Errors are the standard error over the copies.
@@ -95,6 +107,10 @@ Each run has 20 copies of 7.5 ns. Errors are the standard error over the copies.
 | per neutral residue | 0.125 | < 0.001 |
 | per negative residue | 0.061 | < 0.001 |
 | Native contacts kept by the protein | 78.0 ± 0.1% | 88.0 ± 0.1% |
+
+![Contact over time, and contact probability of each residue of P0CX28](img/contacts.png)
+
+*Left: share of the 20 copies with protein–RNA contact. Right: contact probability of each residue of P0CX28, colored by charge. The figures on this page come from a repeat of the runs, so their values differ slightly from the tables.*
 
 - **P0CX28** has a charge of +27 and holds the RNA all the time, mostly through its positive
   residues. The RNA does not unfold it: without RNA it keeps 77.5 ± 0.2% of its native contacts.
@@ -135,6 +151,10 @@ The one exception is glutamate with `hps_urry`, where λ is slightly negative an
 | Frames with protein–RNA contact | 2.4 ± 0.5% | 4.6 ± 1.0% | 37 ± 6% |
 | the same, in each quarter of the run | 5, 1, 1, 2% | 11, 3, 4, 1% | 63, 38, 29, 15% |
 | Native contacts kept by the protein | 88.0% | 88.1% | 87.9% |
+
+![Contacts with the three RNA models](img/models.png)
+
+*Left: contact probability per residue of P0CX28, by charge. Right: contact in the 5EN1 runs, by quarter of the run. Error bars: standard error over the 20 copies.*
 
 - **RNA sticks to folded surfaces.** The effect is strongest with `calvados2`, where the RNA
   touches negative residues almost as often as positive ones. Check this for your own protein
