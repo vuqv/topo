@@ -19,7 +19,7 @@ production-length protocol.
 
 ![stability trajectory at a candidate nscale](img/process.gif)
 
-*One stability trajectory: each round runs 10 of these; the fraction that stay folded (via Q) decides whether the current `nscale` passes or is raised.*
+*One stability trajectory of the last round; each round runs 10. Blue: domain A. Orange: domain B. The fraction of folded frames (via Q) decides whether the current `nscale` passes or is raised.*
 
 ---
 
@@ -117,6 +117,10 @@ default run short. Strongly coupled multidomain systems can legitimately need
 more, so raise `max_rounds` for them. Any unit still unstable when
 `max_rounds` is reached is flagged with a WARNING in the report, so you can
 inspect it, increase `max_rounds`, or exclude it.
+
+![Folded frames of each trajectory in every round](img/rounds.png)
+
+*The search for this protein with the `optimize.ini` of this folder. Each dot is one trajectory; the green band is the 98 % that all ten must reach. Domain A passes in round 1 and domain B in round 3. The interface never passes, so in round 6 it gets the fallback value, and the report ends with a WARNING. These runs are short (0.75 ns), so your result can differ.*
 
 ## 4. Run it
 

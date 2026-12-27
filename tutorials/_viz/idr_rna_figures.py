@@ -17,99 +17,14 @@ import argparse
 import functools
 import json
 import os
-import subprocess
-import tempfile
-import warnings
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import MDAnalysis as mda
 import numpy as np
-from MDAnalysis.analysis.align import rotation_matrix
-from PIL import Image
 
-warnings.filterwarnings("ignore")
-
-GREY, TAIL, LOOP = "#8F969E", "#D55E00", "#0072B2"
-POS, NEG, RNA = "#2F6DB5", "#C0392B", "#E08A1E"
-PHOS, SUGAR, BASE = "#E08A1E", "#B8BDC4", "#1E8C86"
-MODELS = {"tis": ("#222222", "o"), "calvados2": ("#009E73", "s"), "hps_urry": ("#AA4499", "^")}
-plt.rcParams.update({
-    "font.family": "sans-serif", "font.sans-serif": ["Arial", "DejaVu Sans"], "font.size": 9,
-    "axes.titlesize": 9, "axes.labelsize": 9, "legend.fontsize": 8, "xtick.labelsize": 8,
-    "ytick.labelsize": 8, "axes.spines.top": False, "axes.spines.right": False,
-    "legend.frameon": False, "axes.titlelocation": "left", "savefig.dpi": 200, "savefig.bbox": "tight"})
-
-
-# ------------------------------------------------------------------------------- rendering
-def rgb(color):
-    return " ".join(f"{c:.3f}" for c in matplotlib.colors.to_rgb(color))
-
-
-def render(psf, frames, reps, out, *, rot=(0, 0, 0), scale=1.0, size=(900, 900), gif=False,
-           width=520, delay=8, draw=None):
-    """Ray-trace coordinates (frame, atom, xyz) with VMD, to a trimmed PNG or a GIF.
-
-    reps: (VMD selection, VMD style, color) triples. draw: frames shown on top of each other.
-    """
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
-        u = mda.Universe(str(psf))
-        with mda.Writer(str(tmp / "x.dcd"), u.atoms.n_atoms) as w:
-            u.load_new(np.asarray(frames, dtype=np.float32), order="fac")
-            for _ in u.trajectory:
-                w.write(u.atoms)
-        tcl = [f"mol new {{{Path(psf).resolve()}}} type psf waitfor all",
-               f"mol addfile {tmp}/x.dcd type dcd waitfor all", "mol delrep 0 top",
-               "display projection Orthographic", "color Display Background white",
-               "axes location off", "display depthcue off", "display shadows on",
-               "display ambientocclusion on", "display aoambient 0.85", "display aodirect 0.55",
-               f"display resize {size[0]} {size[1]}"]
-        for k, (selection, style, color) in enumerate(reps):
-            tcl += [f"color change rgb {k + 1} {rgb(color)}", f"mol representation {style}",
-                    f"mol color ColorID {k + 1}", f"mol selection {{{selection}}}",
-                    "mol material AOChalky", "mol addrep top"]
-            if draw:
-                tcl.append(f"mol drawframes top {k} {{{draw}}}")
-        tcl += ["animate goto 0", "display resetview"]
-        tcl += [f"rotate {axis} by {angle}" for axis, angle in zip("xyz", rot)]
-        tcl.append(f"scale by {scale}")
-        for f in range(len(frames) if gif else 1):
-            tcl += [f"animate goto {f}", f"render TachyonInternal {tmp}/f{f:04d}.tga"]
-        # through stdin: with -e, VMD 2.0 stops early when stdin is closed
-        subprocess.run(["vmd", "-dispdev", "text"], input="\n".join(tcl + ["quit\n"]), text=True,
-                       check=True, capture_output=True)
-        images = [np.asarray(Image.open(p).convert("RGB")) for p in sorted(tmp.glob("f*.tga"))]
-        darkest = np.min([im.min(-1) for im in images], axis=0)        # union of all frames
-        y, x = np.where(darkest < 250)
-        box = slice(max(y.min() - 18, 0), y.max() + 19), slice(max(x.min() - 18, 0), x.max() + 19)
-        images = [im[box] for im in images]
-        if not gif:
-            return images[0] if out is None else Image.fromarray(images[0]).save(out)
-        for k, im in enumerate(images):
-            Image.fromarray(im).save(tmp / f"g{k:04d}.png")
-        subprocess.run(["convert", "-delay", str(delay), "-loop", "0", *sorted(map(str, tmp.glob("g*.png"))),
-                        "-resize", f"{width}x", "-colors", "64", "-layers", "Optimize", str(out)], check=True)
-
-
-def positions(run, multi=False):
-    psf = run / ("traj_multi.psf" if multi else "traj.psf")
-    u = mda.Universe(str(psf), str(run / "traj.dcd"))
-    n = mda.Universe(str(run / "traj.psf")).atoms.n_atoms
-    return np.array([f.positions.reshape(-1, n, 3) for f in u.trajectory], dtype=float)
-
-
-def superpose(x, idx, reference):
-    """Rotate and translate each frame of x so that atoms idx fit the reference."""
-    center = reference[idx].mean(0)
-    out = np.empty_like(x)
-    for k, frame in enumerate(x):
-        c = frame[idx].mean(0)
-        R, _ = rotation_matrix(frame[idx] - c, reference[idx] - center)
-        out[k] = (frame - c) @ R.T
-    return out
+from style import (BASE, GREY, LOOP, MODELS, NEG, PHOS, POS, RNA, SUGAR, TAIL, positions, render,
+                   superpose)
 
 
 # ------------------------------------------------------------------------------------- A.7
