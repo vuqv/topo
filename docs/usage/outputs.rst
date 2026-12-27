@@ -59,8 +59,15 @@ Conditional files:
     ``.dcd`` holds only coordinates. The scripts of tutorials A.8 and A.9 use them.
 
   With a protein it also holds the closest protein–RNA distance: as requested (``distance_nm``),
-  as generated (``distance_generated_nm``) and after energy minimization
-  (``distance_start_nm``). The ``.psf``, ``.dcd`` and ``_final.pdb`` files then hold both
+  as generated (``distance_generated_nm``) and at the start of the dynamics, after energy
+  minimization (``distance_start_nm``).
+
+  *With* ``init_position``, both files describe the coordinates you supplied: ``start`` is
+  ``init_position``, and the first two distances are empty, because the generated placement is
+  not used. With several copies, which can then differ, ``_start.pdb`` holds all copies, as
+  ``_final.pdb`` does, and ``distance_start_nm`` is a list with one value for each copy.
+
+  The ``.psf``, ``.dcd`` and ``_final.pdb`` files hold both
   molecules, protein first, while ``<pdb_prefix>_CA.pdb`` holds the protein only. See
   :doc:`../tutorials/A8_rna_chain` and :doc:`../tutorials/A9_protein_rna`.
 * ``<pdb_prefix>_stride.dat``: cached STRIDE hydrogen-bond output, written next

@@ -801,9 +801,10 @@ def place_next_to(protein: np.ndarray, rna: np.ndarray, distance: float, seed: i
     """Move ``rna`` next to ``protein`` (coordinates in nm).
 
     The RNA gets a random orientation and approaches the protein along a random direction
-    until its closest bead is ``distance`` away, to within 0.1 nm. In a periodic ``box`` a
-    long RNA can come closer to an image of the protein than to the protein itself. Another
-    orientation and direction are then tried, up to ``max_tries`` times.
+    until its closest bead is between ``distance`` and ``distance`` + 0.1 nm away. That can
+    fail in two ways: the RNA passes the protein without coming this close, or, in a periodic
+    ``box``, it comes closer to an image of the protein. Another orientation and direction are
+    then tried, up to ``max_tries`` times.
     """
     rng = np.random.default_rng([seed, 1])
     center = protein.mean(axis=0)
@@ -824,11 +825,14 @@ def place_next_to(protein: np.ndarray, rna: np.ndarray, distance: float, seed: i
         while shift > 0 and gap(shift) > distance + 0.1:
             shift -= min(0.1, gap(shift) - distance)
         placed = x + center + shift * direction
-        if box is None or closest_distance(protein, placed, box) >= distance - 1e-6:
+        if distance - 1e-6 <= closest_distance(protein, placed, box) <= distance + 0.1 + 1e-6:
             return placed
-    raise ValueError(f"Could not place the RNA {distance:g} nm from the protein: in a box of "
-                     f"{' x '.join(f'{v:g}' for v in box)} nm it comes closer to a periodic image. "
-                     f"Use a larger box_dimension or a smaller rna_distance.")
+    if box is None:
+        raise ValueError(f"Could not place the RNA {distance:g} nm from the protein. Use another "
+                         f"rna_distance or rna_seed.")
+    raise ValueError(f"Could not place the RNA {distance:g} nm from the protein in a box of "
+                     f"{' x '.join(f'{v:g}' for v in box)} nm. If the distance is large, the RNA comes "
+                     f"closer to a periodic image: use a larger box_dimension or a smaller rna_distance.")
 
 
 def append_rna(model: system, rna: rna_system, temperature: float = None, distance: float = 1.0,

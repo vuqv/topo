@@ -156,6 +156,7 @@ def test_runner_needs_only_the_structure_file():
     cfg = config("pbc = yes\nbox_dimension = 20\nn_copies = 2\nrna_phosphate_charge = -0.5\n")
     cfg.prepare_output_dir()
     built = topo.engine.build_system(cfg)
+    topo.engine.setup_simulation(cfg, built)
     n = built.cgModel.n_atoms
     assert built.system.getNumParticles() == 2 * n
     record = json.loads(Path("traj/traj_rna.json").read_text())

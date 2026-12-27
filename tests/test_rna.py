@@ -346,6 +346,7 @@ def test_runner_builds_and_records_the_rna(tmp_path):
     cfg = _config(tmp_path, "n_copies = 2\n")
     cfg.prepare_output_dir()
     built = topo.engine.build_system(cfg)
+    topo.engine.setup_simulation(cfg, built)
     n = 3 * len(SEQ) + 1
     assert built.system.getNumParticles() == 2 * n
     record = json.loads((tmp_path / "traj" / "traj_rna.json").read_text())

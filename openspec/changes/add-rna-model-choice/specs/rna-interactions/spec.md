@@ -80,6 +80,14 @@ When an RNA is built with a protein, the RNA SHALL be placed outside the protein
 - **WHEN** a run of a protein with RNA starts
 - **THEN** `<outname>_rna.json` holds the requested distance, the generated one and the one after minimization
 
+#### Scenario: RNA slides past the protein
+- **WHEN** the RNA passes the protein without reaching the chosen distance
+- **THEN** another orientation and direction are used, so that the distance is never more than 0.1 nm too large
+
+#### Scenario: Supplied start
+- **WHEN** a run starts from `init_position`
+- **THEN** `<outname>_start.pdb` and `distance_start_nm` describe the supplied coordinates, for every copy
+
 ### Requirement: Starting from a protein–RNA complex
 When the structure file contains one RNA chain, TOPO SHALL read the RNA sequence and starting coordinates from it, and no RNA sequence is given. The file SHALL set the starting coordinates only: the force field is that of the same protein and sequence given separately.
 

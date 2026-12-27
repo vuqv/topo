@@ -257,5 +257,7 @@ def test_run_records_the_model():
                               "output_dir = traj\n")
     cfg = topo.read_simulation_config("md.ini", verbose=False)
     cfg.prepare_output_dir()
-    assert topo.engine.build_system(cfg).system.getNumParticles() == 4
+    built = topo.engine.build_system(cfg)
+    topo.engine.setup_simulation(cfg, built)
+    assert built.system.getNumParticles() == 4
     assert '"rna_model": "hps_urry"' in Path("traj/traj_rna.json").read_text()

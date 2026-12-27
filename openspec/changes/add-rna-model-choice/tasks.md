@@ -51,3 +51,8 @@ Design approved by Quyen, 2026-12-26. Tests and simulations run in `bioenv` on a
 ## 7. One parameter file (Quyen, 2026-12-27)
 
 - [x] 7.1 Merge `rna_tis.py`, `rna_calvados2.py` and `rna_hps_urry.py` into `topo/parameters/rna.py`, in kJ/mol and nm; verify that every force parameter, starting chain and stored energy is unchanged
+
+## 8. Fixes from the follow-up review of 74f1bf7 (2026-12-27)
+
+- [x] 8.1 Record the coordinates that the run starts from, also with `init_position`; verify the context, the saved PDB and the JSON for one and for several copies
+- [x] 8.2 Check both limits of `rna_distance`, with and without a box; verify that the a004 starts are unchanged

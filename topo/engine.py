@@ -88,10 +88,6 @@ def build_system(cfg) -> BuiltSystem:
     # a multi-copy run additionally writes <outname>_multi.psf for the combined DCD.
     cgModel.dumpTopology(cfg.output_path('.psf'))               # single-chain
 
-    if rna:
-        # On restart, keep the files of the original run: its seed set the start.
-        if not cfg.restart_active():
-            _write_rna_record(cfg, cgModel)
     if cfg.pdb_file is not None:
         # Also write the native structure in CG (CA-only) resolution: the alpha carbons of
         # the input structure, before energy minimization -- a reference for aligning the
@@ -134,31 +130,41 @@ def _check_stacking_temperature(context, cfg) -> None:
             f"continue, or start a new run at {new:g} K from the last structure (init_position).")
 
 
-def _write_rna_record(cfg, model) -> None:
-    """Write the starting structure and what is needed to rebuild the RNA."""
-    model.dumpStructure(cfg.output_path('_start.pdb'))
+def _write_rna_record(cfg, built, positions) -> None:
+    """Write the starting structure and what is needed to rebuild the RNA.
+
+    ``positions`` are the coordinates that the dynamics starts from. Generated copies are all
+    alike, so the structure file holds one of them. Copies from ``init_position`` can differ:
+    the file then holds all of them, and ``distance_start_nm`` has one value for each.
+    """
+    model, supplied = built.cgModel, bool(cfg.init_position)
     mixed = cfg.pdb_file is not None
     rna = model.rna if mixed else model
+    every_copy = supplied and cfg.n_copies > 1
+    x = np.array([list(p) for p in positions.value_in_unit(unit.nanometer)])
+    with open(cfg.output_path('_start.pdb'), 'w') as file:
+        topology, saved = ((built.topology, x) if every_copy
+                           else (model.topology, x[:model.n_atoms]))
+        mm.app.PDBFile.writeFile(topology, saved * unit.nanometer, file)
+    start = None
+    if mixed:
+        n = model.rna_start
+        start = [round(closest_distance(copy[:n], copy[n:], cfg.box_dimension), 3)
+                 for copy in x.reshape(cfg.n_copies, model.n_atoms, 3)[:None if every_copy else 1]]
+        start = start if every_copy else start[0]
+    placed = mixed and rna.seed is not None and not supplied
     record = dict(rna_model=rna.rna_model, lambda_source=rna.lambda_table.source,
                   sequence=rna.sequence, n_nucleotides=len(rna.sequence),
                   n_beads=rna.n_atoms, first_bead=model.rna_start if mixed else 0, seed=rna.seed,
                   protein=cfg.pdb_file,
-                  start="pdb_file" if rna.seed is None else "generated",
-                  distance_nm=cfg.rna_distance if mixed and rna.seed is not None else None,
-                  distance_generated_nm=model.rna_distance if mixed else None,
-                  distance_start_nm=_start_distance(cfg, model) if mixed else None,
+                  start=("init_position" if supplied else
+                         "pdb_file" if rna.seed is None else "generated"),
+                  distance_nm=cfg.rna_distance if placed else None,
+                  distance_generated_nm=model.rna_distance if placed else None,
+                  distance_start_nm=start,
                   temperature_K=cfg.temperature_K(), **rna.settings,
                   init_position=cfg.init_position)
     Path(cfg.output_path('_rna.json')).write_text(json.dumps(record, indent=2) + '\n')
-
-
-def _start_distance(cfg, model) -> Optional[float]:
-    """Closest protein-RNA distance (nm) at the start of the dynamics, after minimization.
-    ``None`` if the run starts from ``init_position``."""
-    if cfg.init_position:
-        return None
-    x = np.array([list(p) for p in model.positions.value_in_unit(unit.nanometer)])
-    return round(closest_distance(x[:model.rna_start], x[model.rna_start:], cfg.box_dimension), 3)
 
 
 def setup_simulation(cfg, built: BuiltSystem,
@@ -228,6 +234,9 @@ def setup_simulation(cfg, built: BuiltSystem,
         # translation/ribosome geometries that depend on absolute positions.
         simulation.context.setPositions(init_pos)
         simulation.context.setVelocitiesToTemperature(cfg.ref_t)
+        # Written here, from the coordinates in use. A restart keeps the original files.
+        if cfg.has_rna():
+            _write_rna_record(cfg, built, init_pos)
         done_steps = 0
         vel_source = f"Boltzmann distribution at {cfg.ref_t}"
 

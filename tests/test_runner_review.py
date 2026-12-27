@@ -1,5 +1,6 @@
-"""Runner behaviour found in the review of 2026-12-27: the native CA file, placement in a
-periodic box, restart at another temperature, ``tcoupl = no``, restart without a checkpoint."""
+"""Runner behaviour found in the reviews of 2026-12-27: the native CA file, placement in a
+periodic box, restart at another temperature, ``tcoupl = no``, restart without a checkpoint,
+and the record of a start from ``init_position``."""
 import json
 from pathlib import Path
 
@@ -7,6 +8,8 @@ import numpy as np
 import pytest
 
 pytest.importorskip("openmm")
+from openmm import unit
+from openmm.app import PDBFile
 
 import topo
 from topo.core.rna import closest_distance, place_next_to
@@ -100,20 +103,88 @@ def test_short_rna_is_placed_as_without_a_box():
 
 
 def test_impossible_distance_stops():
-    with pytest.raises(ValueError, match=r"Could not place the RNA 12 nm .* 20 x 20 x 20 nm"):
+    with pytest.raises(ValueError, match=r"Could not place the RNA 12 nm .* box of 20 x 20 x 20 nm"):
         place_next_to(line(20, 0.3), line(80, 0.45), 12.0, 1, [20.0] * 3, max_tries=20)
+
+
+@pytest.mark.parametrize("box", [None, [40.0] * 3])
+def test_both_limits_of_the_distance_hold(box):
+    """An RNA can slide past a sparse protein. The direct approach along the first direction
+    then ends too far away, and another direction is needed."""
+    protein = np.array([[0, 0, 0], [0, 6.0, 0], [6.0, 0, 0], [0, 0, 6.0]])
+    for seed in range(40):
+        x = place_next_to(protein, line(6, 0.4), 0.4, seed, box)
+        assert 0.4 - 1e-6 <= closest_distance(protein, x, box) <= 0.5 + 1e-6
+    with pytest.raises(ValueError, match="Could not place the RNA 0.4 nm"):
+        for seed in range(40):
+            place_next_to(protein, line(6, 0.4), 0.4, seed, box, max_tries=1)
 
 
 def test_record_holds_the_three_distances():
     cfg = config(pdb_file=PDB, rna_sequence="GACUUGCA", rna_seed=1, rna_distance=1.0, minimize="yes",
                  pbc="yes", box_dimension=20)
-    model = topo.engine.build_system(cfg).cgModel
+    built = topo.engine.build_system(cfg)
+    topo.engine.setup_simulation(cfg, built)
+    model = built.cgModel
     record = json.loads(Path("traj/traj_rna.json").read_text())
     x = np.array([list(p) for p in model.positions._value])
     assert record["distance_nm"] == 1.0 and 1.0 <= record["distance_generated_nm"] <= 1.1
     assert record["distance_start_nm"] == pytest.approx(
         closest_distance(x[:106], x[106:], [20] * 3), abs=1e-3)
     assert record["distance_start_nm"] < record["distance_generated_nm"]
+
+
+# ---------------------------------------------------------------- start from init_position
+def start_state(run, copies=1):
+    x = run.simulation.context.getState(getPositions=True).getPositions()._value
+    x = np.array([list(p) for p in x])
+    saved = np.array([list(p) for p in PDBFile("traj/traj_start.pdb").getPositions()._value])
+    return x.reshape(copies, -1, 3), saved, json.loads(Path("traj/traj_rna.json").read_text())
+
+
+SYSTEM = dict(pdb_file=PDB, rna_sequence="ACGU", rna_seed=2, pbc="yes", box_dimension=20)
+
+
+def test_supplied_start_is_the_one_recorded():
+    setup(rna_distance=5, **SYSTEM)
+    Path("traj/traj_start.pdb").rename("given.pdb")
+    _, run = setup(rna_distance=1, init_position="given.pdb", **SYSTEM)
+    x, saved, record = start_state(run)
+    assert np.allclose(saved, x[0], atol=1e-4)
+    distance = closest_distance(x[0, :106], x[0, 106:], [20] * 3)
+    assert 5.0 <= distance <= 5.1 and record["distance_start_nm"] == pytest.approx(distance, abs=1e-3)
+    assert record["start"] == "init_position" and record["init_position"] == "given.pdb"
+    assert record["distance_nm"] is None and record["distance_generated_nm"] is None
+
+
+def test_every_supplied_copy_is_recorded():
+    """Three copies with their own start. The saved file can be used as init_position again."""
+    cfg, run = setup(rna_distance=2, n_copies=3, **SYSTEM)
+    one, saved, record = start_state(run, 3)
+    assert len(saved) == one.shape[1] and isinstance(record["distance_start_nm"], float)
+    moved = one.copy()
+    for i in range(3):
+        moved[i, 106:, 0] += 0.5 * i
+    topology = topo.engine.build_system(cfg).topology
+    with open("given.pdb", "w") as file:
+        PDBFile.writeFile(topology, moved.reshape(-1, 3) * unit.nanometer, file)
+    for given in ("given.pdb", "again.pdb"):
+        _, run = setup(n_copies=3, init_position=given, **SYSTEM)
+        x, saved, record = start_state(run, 3)
+        assert np.allclose(x, moved, atol=2e-4) and np.allclose(saved, x.reshape(-1, 3), atol=1e-4)
+        expected = [closest_distance(c[:106], c[106:], [20] * 3) for c in x]
+        assert record["distance_start_nm"] == pytest.approx(expected, abs=1e-3)
+        assert len(set(record["distance_start_nm"])) == 3
+        Path("traj/traj_start.pdb").rename("again.pdb")
+
+
+def test_no_record_for_an_unusable_start():
+    setup(**SYSTEM)
+    Path("traj/traj_start.pdb").rename("given.pdb")
+    Path("traj/traj_rna.json").unlink()
+    with pytest.raises(SystemExit, match="must match"):
+        setup(init_position="given.pdb", **dict(SYSTEM, rna_sequence="ACGUA"))
+    assert not Path("traj/traj_rna.json").exists() and not Path("traj/traj_start.pdb").exists()
 
 
 # --------------------------------------------------------- restart at a new temperature

@@ -287,7 +287,7 @@ def test_run_records_the_model_and_the_source_of_lambda(capsys):
     cfg = config(f"pdb_file = {PDB}\ndomain_def = {domain('bt')}\nrna_sequence = {SEQ}\n"
                  f"rna_model = tis\nrna_seed = 5\n")
     cfg.prepare_output_dir()
-    topo.engine.build_system(cfg)
+    topo.engine.setup_simulation(cfg, topo.engine.build_system(cfg))
     record = json.loads(Path("traj/traj_rna.json").read_text())
     assert record["rna_model"] == "tis" and "by design" in record["lambda_source"]
     assert record["phosphate_charge"] == -1.0 and record["terminal_charge"] == 0.0
@@ -299,7 +299,7 @@ def test_run_records_the_model_and_the_source_of_lambda(capsys):
 def test_record_of_a_second_model(toy):
     cfg = config(f"rna_sequence = {SEQ}\nrna_model = toy\n")
     cfg.prepare_output_dir()
-    topo.engine.build_system(cfg)
+    topo.engine.setup_simulation(cfg, topo.engine.build_system(cfg))
     record = json.loads(Path("traj/traj_rna.json").read_text())
     assert record["rna_model"] == "toy" and record["temperature_K"] == 300
     assert "phosphate_charge" not in record

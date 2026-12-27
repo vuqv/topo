@@ -296,7 +296,7 @@ description).
    * - ``init_position``
      - str (``—``)
      - no
-     - Optional PDB of starting coordinates for a fresh run (atom count must match the system). If unset, the coordinates from ``pdb_file`` are used. Ignored on a successful restart (coordinates come from the checkpoint).
+     - Optional PDB of starting coordinates for a fresh run (atom count must match the system). With several copies the file must hold all of them, each with its own start if you like. The coordinates are used as they are: ``minimize`` and ``rna_distance`` do not apply. If unset, the coordinates from ``pdb_file`` are used. Ignored on a successful restart (coordinates come from the checkpoint).
    * - ``restart``
      - bool (``no``)
      - no

@@ -86,8 +86,11 @@ All notable changes to TOPO are documented here. The format is loosely based on
   disordered residues they can change a lot. `topo.analysis` reads the all-atom structure and is
   not affected.
 - `rna_distance` is measured to the closest periodic image. A long RNA in a small box could start
-  much closer than requested. `<outname>_rna.json` now records the requested distance, the
-  generated one and the one after minimization.
+  much closer than requested. A placement that ends more than 0.1 nm too far away is also
+  repeated. `<outname>_rna.json` now records the requested distance, the generated one and the
+  one at the start of the dynamics.
+- With `init_position`, `<outname>_start.pdb` and `<outname>_rna.json` describe the supplied
+  coordinates. They described the generated placement, which the run did not use.
 - A restart of a `tis` RNA at another `ref_t` stops with an error. The stacking energy kept the
   temperature of the checkpoint before.
 - `restart = yes` without a checkpoint is a complete fresh run: it writes the RNA record and

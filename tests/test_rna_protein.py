@@ -192,6 +192,7 @@ def test_runner_with_both_inputs(tmp_path):
     cfg = topo.read_simulation_config(str(ini), verbose=False)
     cfg.prepare_output_dir()
     built = topo.engine.build_system(cfg)
+    topo.engine.setup_simulation(cfg, built)
     n = N_RES + 3 * len(SEQ) + 1
     assert built.system.getNumParticles() == n and built.system.usesPeriodicBoundaryConditions()
     record = json.loads((tmp_path / "traj/traj_rna.json").read_text())
