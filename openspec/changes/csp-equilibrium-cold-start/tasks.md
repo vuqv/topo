@@ -39,6 +39,13 @@ Branch `feat/csp-cold-start`, from `dev`. Each group is one commit with the suit
 - [x] 5.3 The full `*_model_cg.pdb` models have no template, since the lookup and the checksum are per file. Decided 2026-12-29: ship none. `*_model_cg.pdb` is the re-truncation master and the `ribosome` key takes a truncated file, so no run points at one. The case that does arise is a user's own crop from `truncate_ribosome.py`, which cannot be shipped for; `ribosome_preparation.md` now says such a crop needs its own template and gives the command. Confirm or overrule.
 - **Verify**: **passed, 2026-12-29.** JMJD3 from residue 900 on the human 60S ran all three residues at dt = 0.015 ps with no `[stability]` line, where the straight layout needed three halvings and never finished one. Job 59198628, 4 min 17 s.
 
+## 6. A collinear seed is its own failure (found 2026-12-29)
+
+The first `L0 = 900` run still died, with an infinite or NaN energy at the minimization starting point. The cause was the extension itself: laid perfectly straight, every bond angle is 180 degrees and the angle force is singular. That is why `core.cold_start_positions` carries a transverse zig-zag.
+
+- [x] 6.1 Give the extended residues the same zig-zag, on the same scale. Superseded 2026-12-29: the amplitude is no longer copied from `core` but derived from the 130 degree basin, which also keeps the bonds exact (section 7).
+- [x] 6.2 Reject three beads straighter than 179.4 degrees in `validate`, so this cannot pass the checks again.
+
 ## 7. The part of the chain that has already emerged
 
 The template covers the tunnel. Everything past the exit is a zig-zag along +x, so at `L0 = 900` the run starts with 840 residues in a 290 nm spike. It is stable, but it is not a conformation the model would ever produce, and it is slow: 566 to 634 steps/s at L = 900, against 4,363 in a run that grew to the same length, because the spike inflates the nonbonded grid. Both effects go away as it collapses, over a time nobody has measured.
@@ -49,6 +56,6 @@ The template covers the tunnel. Everything past the exit is a zig-zag along +x, 
 - [x] 7.2 Decide whether a late start should also seed the emerged residues, from an off-ribosome structure of the same protein, rather than a line. Decided no (Quyen, 2026-12-29): the starting ensemble of the emerged part is accepted as the price of starting late, so no off-ribosome seeding is planned.
 - [x] 7.3 Say in the docs that a late start is an assumption about the starting ensemble, not a prediction. Done 2026-12-29: a warning box closes section 7 of the synthesis guide, naming what is absent from the starting state and saying to start from `L0 = 1` for any claim about how the chain reached that length.
 
-## 6. Documentation
+## 8. Documentation
 
-- [x] 6.1 Record the format, the organism dependence and the failure modes in the synthesis usage guide, and note the removal in the changelog. Done 2026-12-29: section 7 of `continuous_synthesis.md`, the `cold_start_pdb` and `L0` rows in `synthesis_control.rst`, and two changelog entries under Unreleased, one of them marked BREAKING for the abort.
+- [x] 8.1 Record the format, the organism dependence and the failure modes in the synthesis usage guide, and note the removal in the changelog. Done 2026-12-29: section 7 of `continuous_synthesis.md`, the `cold_start_pdb` and `L0` rows in `synthesis_control.rst`, and two changelog entries under Unreleased, one of them marked BREAKING for the abort.
