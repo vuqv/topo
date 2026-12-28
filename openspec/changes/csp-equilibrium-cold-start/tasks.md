@@ -41,11 +41,13 @@ Branch `feat/csp-cold-start`, from `dev`. Each group is one commit with the suit
 
 ## 7. The part of the chain that has already emerged
 
-The template covers the tunnel. Everything past the exit is still laid straight, so at `L0 = 900` the run starts with 840 residues in a 320 nm spike. It is stable, but it is not a conformation the model would ever produce, and it is slow: 566 to 634 steps/s at L = 900, against 4,363 in a run that grew to the same length, because the spike inflates the nonbonded grid. Both effects go away as it collapses, over a time nobody has measured.
+The template covers the tunnel. Everything past the exit is a zig-zag along +x, so at `L0 = 900` the run starts with 840 residues in a 290 nm spike. It is stable, but it is not a conformation the model would ever produce, and it is slow: 566 to 634 steps/s at L = 900, against 4,363 in a run that grew to the same length, because the spike inflates the nonbonded grid. Both effects go away as it collapses, over a time nobody has measured.
+
+2026-12-29: the zig-zag is now built at `COLD_START_ANGLE_DEG` = 130, the extended basin, with the advance and offset as the legs of one bond, so bonds are exactly 0.381 nm and satisfy `constraints = AllBonds` as they stand. Measured gain: potential energy after the first 500 steps at L = 900 is +7.1499e+03 kJ/mol, against +1.2919e+04 for the earlier 162 degree stretched layout. The spike itself is unchanged in kind, so 7.1 and 7.3 stand.
 
 - [ ] 7.1 Measure how long the extended part takes to collapse, and what the speed is once it has.
-- [ ] 7.2 Decide whether a late start should also seed the emerged residues, from an off-ribosome structure of the same protein, rather than a line.
-- [ ] 7.3 Until then, say in the docs that a late start is an assumption about the starting ensemble, not a prediction.
+- [x] 7.2 Decide whether a late start should also seed the emerged residues, from an off-ribosome structure of the same protein, rather than a line. Decided no (Quyen, 2026-12-29): the starting ensemble of the emerged part is accepted as the price of starting late, so no off-ribosome seeding is planned.
+- [ ] 7.3 Say in the docs that a late start is an assumption about the starting ensemble, not a prediction.
 
 ## 6. Documentation
 
