@@ -57,7 +57,7 @@ from typing import List, Optional
 import numpy as np
 import openmm as mm
 
-from topo.csp.core import (RunParams,
+from topo.csp.core import (COLD_START_ANGLE_DEG, RunParams,
                                        precompute_contacts,
                                        run_length, optimal_ptc_targets)
 from topo.csp.ribosome import (load_ribosome, anchor_coord)
@@ -290,7 +290,8 @@ def run_continuous_synthesis(full_pdb: str, ribosome_pdb: str, *,
                                  what=f"cold start at L0 = {L0}")
         extended = L0 - len(tmpl_xyz)
         print(f"Cold start: {min(L0, len(tmpl_xyz))} residues from {tmpl.name}"
-              + (f", {extended} extended straight past the exit" if extended > 0 else "")
+              + (f", {extended} extended past the exit as a "
+                 f"{COLD_START_ANGLE_DEG:.0f} degree zig-zag" if extended > 0 else "")
               + f"; closest approach to the ribosome {gap:.3f} nm.")
 
     print()
