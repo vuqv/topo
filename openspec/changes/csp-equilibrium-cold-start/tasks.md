@@ -36,7 +36,7 @@ Branch `feat/csp-cold-start`, from `dev`. Each group is one commit with the suit
 
 - [x] 5.1 Grow 4c5c from residue 1 to 60 against each of the four structures, 5 to 7 minutes each on a P100, no `[stability]` line in any of them.
 - [x] 5.2 Cut a 60-residue template from each and commit it beside its structure. Closest approach to the ribosome: E. coli 0.360 nm, yeast 0.453, N. crassa 0.456, human 0.426, against a 0.20 nm floor and the 0.117 nm of the straight layout.
-- [ ] 5.3 The full `*_model_cg.pdb` models have no template, since the lookup and the checksum are per file. Decide whether to ship one for each or leave late starts to the truncated models.
+- [x] 5.3 The full `*_model_cg.pdb` models have no template, since the lookup and the checksum are per file. Decided 2026-12-29: ship none. `*_model_cg.pdb` is the re-truncation master and the `ribosome` key takes a truncated file, so no run points at one. The case that does arise is a user's own crop from `truncate_ribosome.py`, which cannot be shipped for; `ribosome_preparation.md` now says such a crop needs its own template and gives the command. Confirm or overrule.
 - **Verify**: **passed, 2026-12-29.** JMJD3 from residue 900 on the human 60S ran all three residues at dt = 0.015 ps with no `[stability]` line, where the straight layout needed three halvings and never finished one. Job 59198628, 4 min 17 s.
 
 ## 7. The part of the chain that has already emerged
