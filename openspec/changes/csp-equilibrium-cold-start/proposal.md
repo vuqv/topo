@@ -1,6 +1,6 @@
 # Proposal
 
-> **Status: awaiting Quyen's approval, written 2026-12-28.** Nothing is implemented. The branch `feat/csp-cold-start` exists as a worktree at `src/topo-coldstart` on Roar; `main` and `feat/tis-mrna` are untouched.
+> **Status: design settled with Quyen on 2026-12-29; not yet implemented.** All three open questions are answered below. Implementation waits until Quyen has looked at the L1grow trajectory the template would be cut from. The branch `feat/csp-cold-start` exists as a worktree at `src/topo-coldstart` on Roar; `main` and `feat/tis-mrna` are untouched.
 
 > **Canonical copy.** A read-only copy for the owner lives in the chaperna vault at `openspec/changes/csp-equilibrium-cold-start/`; changes are made here.
 

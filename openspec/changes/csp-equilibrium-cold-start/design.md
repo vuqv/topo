@@ -1,6 +1,6 @@
 # Design
 
-> **Status: awaiting Quyen's approval, written 2026-12-28.** Nothing is implemented. The branch `feat/csp-cold-start` exists as a worktree at `src/topo-coldstart` on Roar; `main` and `feat/tis-mrna` are untouched.
+> **Status: design settled with Quyen on 2026-12-29; not yet implemented.** All three open questions are answered below. Implementation waits until Quyen has looked at the L1grow trajectory the template would be cut from. The branch `feat/csp-cold-start` exists as a worktree at `src/topo-coldstart` on Roar; `main` and `feat/tis-mrna` are untouched.
 
 > **Canonical copy.** A read-only copy for the owner lives in the chaperna vault at `openspec/changes/csp-equilibrium-cold-start/`; changes are made here.
 
@@ -21,14 +21,14 @@ The source for the human 60S is in hand: `chaperna_data/a006_nascent_no_utr/spee
 
 **Geometry transfers, chemistry does not.** The positions come from another protein's residues, so only the path is reused; the bead radii of the run's own sequence apply. The seeded structure is minimized and then runs for one codon's dwell before the next residue arrives, as any cold start does.
 
-## Open questions for Quyen
+## Settled with Quyen, 2026-12-29
 
-1. **Interface.** Look for `<ribosome stem>_coldstart.pdb` automatically and let `cold_start_pdb` override it, or require the key always? Automatic with an override is proposed.
-2. **Checksum mismatch.** Refuse outright, or allow an explicit `cold_start_check = no` for the case where you know two structures are equivalent? Refusal with that escape hatch is proposed.
-3. **One template or several.** Copies seeded from the same template share a conformation, so an ensemble started late is correlated by construction. Generating several templates, from different lengths of the same run or from independent runs, removes that at the cost of bookkeeping. Proposed: allow a directory of templates and pick one per copy, but implement the single-file case first.
+1. **Interface: automatic, with an override.** The template is looked for as `<ribosome stem>_coldstart.pdb` beside the ribosome structure, and `cold_start_pdb` overrides that when it is set.
+2. **A checksum mismatch is refused**, since tunnel geometry is organism-specific, with an explicit key as the only escape for structures known to be equivalent.
+3. **One template first.** A directory of templates, one per copy, is the eventual goal; the single-file case is implemented first.
 
 ## Risks
 
 - **The emerged part is still a line.** For a late start only the in-tunnel residues are equilibrated; everything outside the exit is laid straight and has to collapse during the run. That is an assumption about the starting ensemble and belongs in any report that uses a late start, not a prediction of the model.
-- **A template fixes one conformation of the tunnel occupant.** See open question 3.
+- **A template fixes one conformation of the tunnel occupant.** Under decision 3 the single-file case comes first, so until several templates exist, every copy of a late-started ensemble begins from the same in-tunnel conformation and the copies are correlated by construction. Any report of such an ensemble has to say so.
 - **Templates age with the asset.** If a ribosome structure is ever regenerated, its templates must be rebuilt; the checksum makes that failure loud instead of silent.
