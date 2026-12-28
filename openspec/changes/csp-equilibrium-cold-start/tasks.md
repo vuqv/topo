@@ -37,7 +37,15 @@ Branch `feat/csp-cold-start`, from `dev`. Each group is one commit with the suit
 - [x] 5.1 Grow 4c5c from residue 1 to 60 against each of the four structures, 5 to 7 minutes each on a P100, no `[stability]` line in any of them.
 - [x] 5.2 Cut a 60-residue template from each and commit it beside its structure. Closest approach to the ribosome: E. coli 0.360 nm, yeast 0.453, N. crassa 0.456, human 0.426, against a 0.20 nm floor and the 0.117 nm of the straight layout.
 - [ ] 5.3 The full `*_model_cg.pdb` models have no template, since the lookup and the checksum are per file. Decide whether to ship one for each or leave late starts to the truncated models.
-- **Verify**: a 12-minute run at `L0 = 900` holds dt = 0.015 ps with no `[stability]` line, which the straight layout never did. **Not yet run.**
+- **Verify**: **passed, 2026-12-29.** JMJD3 from residue 900 on the human 60S ran all three residues at dt = 0.015 ps with no `[stability]` line, where the straight layout needed three halvings and never finished one. Job 59198628, 4 min 17 s.
+
+## 7. The part of the chain that has already emerged
+
+The template covers the tunnel. Everything past the exit is still laid straight, so at `L0 = 900` the run starts with 840 residues in a 320 nm spike. It is stable, but it is not a conformation the model would ever produce, and it is slow: 566 to 634 steps/s at L = 900, against 4,363 in a run that grew to the same length, because the spike inflates the nonbonded grid. Both effects go away as it collapses, over a time nobody has measured.
+
+- [ ] 7.1 Measure how long the extended part takes to collapse, and what the speed is once it has.
+- [ ] 7.2 Decide whether a late start should also seed the emerged residues, from an off-ribosome structure of the same protein, rather than a line.
+- [ ] 7.3 Until then, say in the docs that a late start is an assumption about the starting ensemble, not a prediction.
 
 ## 6. Documentation
 

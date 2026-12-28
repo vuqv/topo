@@ -43,7 +43,12 @@ def test_seed_keeps_bond_lengths_and_lands_on_the_target(template, L0):
     assert x.shape == (L0, 3)
     np.testing.assert_allclose(x[-1], target, atol=1e-12)
     d = np.linalg.norm(np.diff(x, axis=0), axis=1)
-    np.testing.assert_allclose(d, CG_BOND_LENGTH_NM, atol=1e-6)
+    # Residues past the exit carry the transverse zig-zag that keeps the angle force
+    # finite, so their bonds are the hypotenuse, a per cent longer. The validator's
+    # tolerance is what matters, not exactness.
+    assert np.all(np.abs(d - CG_BOND_LENGTH_NM) <= cs.BOND_TOLERANCE * CG_BOND_LENGTH_NM)
+    if L0 <= len(template):
+        np.testing.assert_allclose(d, CG_BOND_LENGTH_NM, atol=1e-6)
 
 
 def test_a_short_start_takes_the_c_terminal_end(template):
@@ -124,6 +129,20 @@ def test_the_straight_layout_is_caught(repo_root):
         cs.validate(straight, ribosome(repo_root))
 
 
+def test_a_collinear_chain_is_caught(repo_root):
+    """Exactly straight means a singular angle force, which OpenMM reports as NaN."""
+    straight = np.array([[50.0 + CG_BOND_LENGTH_NM * i, 50.0, 50.0] for i in range(20)])
+    with pytest.raises(SystemExit, match="collinear"):
+        cs.validate(straight, ribosome(repo_root))
+
+
+def test_an_extended_start_is_not_collinear(template, repo_root):
+    """The residues placed past the exit carry the same zig-zag core uses."""
+    x = cs.seed_positions(template, 200, np.array([0.2, 0.0, 0.0]))
+    cs.validate(x[:150], ribosome(repo_root), what="extended part")   # no raise
+
+
 def test_a_chain_outside_the_ribosome_passes(repo_root):
-    far = np.array([[50.0 + CG_BOND_LENGTH_NM * i, 50.0, 50.0] for i in range(20)])
+    far = np.array([[50.0 + CG_BOND_LENGTH_NM * i, 50.0 + 0.03 * (-1) ** i, 50.0]
+                    for i in range(20)])
     assert cs.validate(far, ribosome(repo_root)) > 1.0

@@ -28,13 +28,17 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-from topo.csp.core import CG_BOND_LENGTH_NM
+from topo.csp.core import CG_BOND_LENGTH_NM, COLD_START_ZIGZAG_NM
 
 #: A template is looked for under this suffix beside its ribosome structure.
 TEMPLATE_SUFFIX = "_coldstart.pdb"
 
 #: Consecutive beads must sit within this fraction of the CG bond length.
 BOND_TOLERANCE = 0.10
+
+#: Three consecutive beads this straight make the angle force singular, which is a NaN on
+#: the first minimization step. The zig-zag below keeps the extended part well clear of it.
+STRAIGHTNESS_LIMIT = -0.999   # cos of the bond angle; -1 is exactly straight
 
 #: No seeded bead may come closer than this to a ribosome bead (nm). The wall is stiff but
 #: finite, so an equilibrated chain does touch it; this floor only catches a bead placed
@@ -154,8 +158,16 @@ def seed_positions(template: np.ndarray, L0: int, p_target: np.ndarray) -> np.nd
             raise SystemExit("[cold start] the template's two outermost beads coincide, so "
                              "there is no direction to extend along.")
         step = step / norm * CG_BOND_LENGTH_NM
+        # A perfectly straight chain has every bond angle at 180 degrees, where the angle
+        # force is singular; topo.csp.core.cold_start_positions breaks that with a small
+        # transverse zig-zag and so does this, on the same scale.
+        perp = np.cross(step, [0.0, 0.0, 1.0])
+        if np.linalg.norm(perp) < 1e-9:
+            perp = np.cross(step, [0.0, 1.0, 0.0])
+        perp = perp / np.linalg.norm(perp) * COLD_START_ZIGZAG_NM
         extra = L0 - n
-        head = template[0] + step * np.arange(extra, 0, -1)[:, None]
+        k = np.arange(extra, 0, -1)
+        head = template[0] + step * k[:, None] + perp * ((-1.0) ** k)[:, None]
         out = np.vstack([head, template])
     return out + (np.asarray(p_target, float) - out[-1])
 
@@ -177,6 +189,16 @@ def validate(positions: np.ndarray, ribosome: np.ndarray, *,
         raise SystemExit(
             f"[cold start] {what}: residues {i + 1} and {i + 2} are {d[i]:.3f} nm apart, "
             f"more than {tol:.0%} from the {CG_BOND_LENGTH_NM} nm CG bond.")
+    if len(positions) > 2:
+        a, b = positions[:-2] - positions[1:-1], positions[2:] - positions[1:-1]
+        cos = np.einsum("ij,ij->i", a, b) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1))
+        straight = np.flatnonzero(cos < STRAIGHTNESS_LIMIT)
+        if straight.size:
+            i = int(straight[0])
+            raise SystemExit(
+                f"[cold start] {what}: residues {i + 1} to {i + 3} are collinear to within "
+                f"{np.degrees(np.arccos(max(cos[i], -1.0))):.2f} degrees. The angle force is "
+                f"singular there and minimization returns NaN before the first step.")
     from scipy.spatial import cKDTree
     gap = cKDTree(ribosome).query(positions)[0]
     j = int(gap.argmin())
