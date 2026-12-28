@@ -28,7 +28,8 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-from topo.csp.core import CG_BOND_LENGTH_NM, COLD_START_ZIGZAG_NM
+from topo.csp.core import (CG_BOND_LENGTH_NM, COLD_START_ADVANCE_NM,
+                           COLD_START_ANGLE_DEG, COLD_START_OFFSET_NM)
 
 #: A template is looked for under this suffix beside its ribosome structure.
 TEMPLATE_SUFFIX = "_coldstart.pdb"
@@ -142,8 +143,9 @@ def seed_positions(template: np.ndarray, L0: int, p_target: np.ndarray) -> np.nd
 
     The last row of the template is the residue at the PTC. For ``L0`` at most the template's
     length the last ``L0`` rows are used; for a longer start every row is used and the
-    remaining N-terminal residues are extended straight out from its outermost two beads, one
-    CG bond apart -- past the exit there is nothing to collide with. The result is translated
+    remaining N-terminal residues are extended out from its outermost two beads as a zig-zag
+    at ``COLD_START_ANGLE_DEG`` with exact bonds -- past the exit there is nothing to collide
+    with, so only the bonded terms need to start at a minimum. The result is translated
     rigidly, never rotated: template and run share the ribosome's frame.
     """
     n = len(template)
@@ -157,17 +159,20 @@ def seed_positions(template: np.ndarray, L0: int, p_target: np.ndarray) -> np.nd
         if norm < 1e-9:
             raise SystemExit("[cold start] the template's two outermost beads coincide, so "
                              "there is no direction to extend along.")
-        step = step / norm * CG_BOND_LENGTH_NM
+        step = step / norm * COLD_START_ADVANCE_NM
         # A perfectly straight chain has every bond angle at 180 degrees, where the angle
-        # force is singular; topo.csp.core.cold_start_positions breaks that with a small
-        # transverse zig-zag and so does this, on the same scale.
+        # force is singular. The extension is a planar zig-zag at COLD_START_ANGLE_DEG
+        # about the template's own outward direction: advance and offset are the legs of
+        # one bond, so each bond is exactly CG_BOND_LENGTH_NM (a bond constraint is already
+        # satisfied) and each angle starts in the extended basin. The principal axis is
+        # unchanged, so the extension still runs away from the ribosome and cannot clash.
         perp = np.cross(step, [0.0, 0.0, 1.0])
         if np.linalg.norm(perp) < 1e-9:
             perp = np.cross(step, [0.0, 1.0, 0.0])
-        perp = perp / np.linalg.norm(perp) * COLD_START_ZIGZAG_NM
+        perp = perp / np.linalg.norm(perp) * COLD_START_OFFSET_NM
         extra = L0 - n
-        k = np.arange(extra, 0, -1)
-        head = template[0] + step * k[:, None] + perp * ((-1.0) ** k)[:, None]
+        k = np.arange(extra, 0, -1)          # outermost residue first: k = extra..1
+        head = template[0] + step * k[:, None] + perp * (k % 2)[:, None]
         out = np.vstack([head, template])
     return out + (np.asarray(p_target, float) - out[-1])
 

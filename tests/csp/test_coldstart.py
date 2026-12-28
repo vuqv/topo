@@ -3,7 +3,8 @@ import numpy as np
 import pytest
 
 from topo.csp import coldstart as cs
-from topo.csp.core import CG_BOND_LENGTH_NM, cold_start_positions
+from topo.csp.core import (CG_BOND_LENGTH_NM, COLD_START_ANGLE_DEG,
+                           cold_start_positions)
 
 HUMAN = ("assets/csp/prepare_ribosome/structures/human/"
          "8g61_60S_model_cg_trunc.pdb")
@@ -43,12 +44,19 @@ def test_seed_keeps_bond_lengths_and_lands_on_the_target(template, L0):
     assert x.shape == (L0, 3)
     np.testing.assert_allclose(x[-1], target, atol=1e-12)
     d = np.linalg.norm(np.diff(x, axis=0), axis=1)
-    # Residues past the exit carry the transverse zig-zag that keeps the angle force
-    # finite, so their bonds are the hypotenuse, a per cent longer. The validator's
-    # tolerance is what matters, not exactness.
-    assert np.all(np.abs(d - CG_BOND_LENGTH_NM) <= cs.BOND_TOLERANCE * CG_BOND_LENGTH_NM)
-    if L0 <= len(template):
-        np.testing.assert_allclose(d, CG_BOND_LENGTH_NM, atol=1e-6)
+    # Exact, not merely within tolerance: the zig-zag's advance and offset are the legs
+    # of one bond, so a run with constrained bonds starts already satisfying them
+    # (Quyen, 2026-12-29).
+    np.testing.assert_allclose(d, CG_BOND_LENGTH_NM, atol=1e-9)
+
+
+def test_the_extension_sits_in_the_extended_basin(template):
+    """Every angle the extension creates is at theta_beta, not on the shoulder near 180."""
+    x = cs.seed_positions(template, 200, np.array([0.2, 0.0, 0.0]))
+    head = x[:len(x) - len(template) + 1]          # the extension, plus its junction bead
+    a, b = head[:-2] - head[1:-1], head[2:] - head[1:-1]
+    cos = np.einsum("ij,ij->i", a, b) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1))
+    np.testing.assert_allclose(np.degrees(np.arccos(cos)), COLD_START_ANGLE_DEG, atol=1e-6)
 
 
 def test_a_short_start_takes_the_c_terminal_end(template):
@@ -137,7 +145,7 @@ def test_a_collinear_chain_is_caught(repo_root):
 
 
 def test_an_extended_start_is_not_collinear(template, repo_root):
-    """The residues placed past the exit carry the same zig-zag core uses."""
+    """The residues placed past the exit zig-zag at the angle potential's extended basin."""
     x = cs.seed_positions(template, 200, np.array([0.2, 0.0, 0.0]))
     cs.validate(x[:150], ribosome(repo_root), what="extended part")   # no raise
 
