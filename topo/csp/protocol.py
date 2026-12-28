@@ -62,6 +62,7 @@ from topo.csp.core import (RunParams,
                                        run_length, optimal_ptc_targets)
 from topo.csp.ribosome import (load_ribosome, anchor_coord)
 from topo.utils.config import read_ini, strtobool
+from topo.csp import coldstart
 from topo.csp import kinetics
 from topo.csp import resume as resume_mod
 from topo.csp import synth_mrna
@@ -270,6 +271,28 @@ def run_continuous_synthesis(full_pdb: str, ribosome_pdb: str, *,
         print(f"Tunnel wall plane: x >= {ep.tunnel_wall_x0_nm:.4f} nm "
               f"(auto: lower C-terminus hold plane).")
 
+    # --- cold start: a late start is seeded from an equilibrated template -----
+    # The straight layout of cold_start_positions does not fit a real tunnel, so it is
+    # reached only at L0 = 1, where the one residue sits at the P-site. See topo.csp.coldstart.
+    cold_start_coords = None
+    if L0 > 1:
+        tmpl = coldstart.template_path(ribosome_pdb, ep.cold_start_pdb)
+        if not tmpl.is_file():
+            raise SystemExit(
+                f"[cold start] L0 = {L0} needs an equilibrated template, and none is at "
+                f"{tmpl}. Point cold_start_pdb at one, or build it from a run that grew from "
+                f"L0 = 1 with this ribosome:\n"
+                f"    python -m topo.csp.coldstart -o <synth_out> -L <length> "
+                f"--ribosome {ribosome_pdb}")
+        tmpl_xyz = coldstart.read_template(tmpl, ribosome_pdb, check=ep.cold_start_check)
+        cold_start_coords = coldstart.seed_positions(tmpl_xyz, L0, p_target)
+        gap = coldstart.validate(cold_start_coords, coldstart.read_beads(ribosome_pdb),
+                                 what=f"cold start at L0 = {L0}")
+        extended = L0 - len(tmpl_xyz)
+        print(f"Cold start: {min(L0, len(tmpl_xyz))} residues from {tmpl.name}"
+              + (f", {extended} extended straight past the exit" if extended > 0 else "")
+              + f"; closest approach to the ribosome {gap:.3f} nm.")
+
     print()
     print("=" * 66)
     print("[ O'Brien continuous synthesis -- kinetic schedule ]")
@@ -323,7 +346,7 @@ def run_continuous_synthesis(full_pdb: str, ribosome_pdb: str, *,
         f1 = run_length(L, full_pdb=full_pdb, R_full=R_full, eps_full=eps_full,
                         p_anchor=stage1_anchor, a_anchor=a_anchor,
                         prev_final=prev_final, out_root=out_path, params=ep,
-                        ribo=ribo, restrain=True,
+                        ribo=ribo, restrain=True, cold_start_coords=cold_start_coords,
                         out_subdir=ldir, outname="traj_s1", persist_final=False,
                         n_steps_override=s1,
                         seed_point=seed_point, tether_segid=stage1_segid,
@@ -785,6 +808,11 @@ def read_csp_config(config_file: str, verbose: bool = True) -> CSPConfig:
     # (extend it); no (default) -> re-run the ejection fresh. See RunParams.ejection_restart.
     if opt("restart") is not None:
         p.ejection_restart = bool(strtobool(opt("restart")))
+
+    if opt("cold_start_pdb") is not None:
+        p.cold_start_pdb = opt("cold_start_pdb")
+    if opt("cold_start_check") is not None:
+        p.cold_start_check = bool(strtobool(opt("cold_start_check")))
 
     # Validation: per-codon timing needs both the (protein-specific) mRNA and an explicit
     # codon-time table -- there is no bundled default (pick one under

@@ -949,6 +949,9 @@ class RunParams:
     # Resume policy (see topo.csp.resume): "auto" (resume iff a progress.log exists,
     # else fresh), "yes" (resume; error if no progress.log), "no" (always fresh).
     resume: str = "auto"
+    # --- cold start (see topo.csp.coldstart); only used when L0 > 1 ---
+    cold_start_pdb: Optional[str] = None   # template; default: beside the ribosome
+    cold_start_check: bool = True          # enforce the template's ribosome checksum
     # --- test clamps (production: leave both at their defaults / None) ---
     max_steps_per_stage: Optional[int] = None  # cap each stage (tutorial: small)
     min_steps_per_stage: int = 1               # floor each stage
@@ -1032,6 +1035,7 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
                out_subdir: Optional[str] = None,
                n_steps_override: Optional[int] = None,
                seed_point: Optional[np.ndarray] = None,
+               cold_start_coords: Optional[np.ndarray] = None,
                tether_segid: str = "PtR",
                tether_prev_segid: Optional[str] = None,
                nascent_rmin_2: Optional[np.ndarray] = None,
@@ -1136,7 +1140,15 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
                 f"seed_override has {seed_override.shape[0]} residues but L = {L}.")
         nascent_pos = seed_override
     elif prev_final is None:        # cold start (L == L0)
-        nascent_pos = cold_start_positions(L, p_anchor)
+        if cold_start_coords is not None:
+            # An equilibrated template (topo.csp.coldstart). The straight layout below does
+            # not fit a real exit tunnel, so it is only reached at L0 = 1.
+            if cold_start_coords.shape[0] != L:
+                raise ValueError(f"cold_start_coords has {cold_start_coords.shape[0]} "
+                                 f"residues but L = {L}.")
+            nascent_pos = np.asarray(cold_start_coords, float)
+        else:
+            nascent_pos = cold_start_positions(L, p_anchor)
     else:                           # continue from previous length + new residue
         if prev_final.shape[0] != L - 1:
             raise ValueError(
