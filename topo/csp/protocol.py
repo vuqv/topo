@@ -284,7 +284,10 @@ def run_continuous_synthesis(full_pdb: str, ribosome_pdb: str, *,
                 f"L0 = 1 with this ribosome:\n"
                 f"    python -m topo.csp.coldstart -o <synth_out> -L <length> "
                 f"--ribosome {ribosome_pdb}")
-        tmpl_xyz = coldstart.read_template(tmpl, ribosome_pdb, check=ep.cold_start_check)
+        # Strict for the template found beside the ribosome; advisory for one the ini
+        # names, which says deliberately that another template is wanted.
+        tmpl_xyz = coldstart.read_template(tmpl, ribosome_pdb,
+                                           strict=ep.cold_start_pdb is None)
         cold_start_coords = coldstart.seed_positions(tmpl_xyz, L0, p_target)
         gap = coldstart.validate(cold_start_coords, coldstart.read_beads(ribosome_pdb),
                                  what=f"cold start at L0 = {L0}")
@@ -812,8 +815,6 @@ def read_csp_config(config_file: str, verbose: bool = True) -> CSPConfig:
 
     if opt("cold_start_pdb") is not None:
         p.cold_start_pdb = opt("cold_start_pdb")
-    if opt("cold_start_check") is not None:
-        p.cold_start_check = bool(strtobool(opt("cold_start_check")))
 
     # Validation: per-codon timing needs both the (protein-specific) mRNA and an explicit
     # codon-time table -- there is no bundled default (pick one under

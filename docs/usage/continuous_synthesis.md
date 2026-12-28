@@ -477,6 +477,64 @@ unchanged (up to 6 halvings). Watch for `[stability] …` lines in the log. With
 default `AllBonds` seeding the guard essentially never fires: Tutorial B.2's full-length run
 (`csp_val.ini`, L = 1 → 306, `AllBonds`) completes all 919 stages with zero blow-ups.
 
+### 7. Starting above `L0 = 1`: the cold-start template
+
+A run that begins at `L0 = 1` needs no starting conformation: the one residue is placed at
+the P-site target. A run that begins higher does, and the first `L0` residues are read from
+an *equilibrated template* rather than generated. Laying them along the tunnel axis instead
+buries beads in the ribosome wall -- the closest approach is about 0.12 nm -- and the run
+dies with an infinite or NaN energy before the first minimization step.
+
+**Where the template comes from.** It is the last residues of a finished synthesis that grew
+from `L0 = 1` with the same ribosome, so the coordinates are ones the model itself produced.
+Build one with:
+
+```bash
+python -m topo.csp.coldstart -o <synth_out> -L <length> --ribosome <ribosome.pdb>
+```
+
+**Where it is looked for.** Beside the ribosome structure, as `<ribosome stem>_coldstart.pdb`:
+the human 60S `8g61_60S_model_cg_trunc.pdb` pairs with
+`8g61_60S_model_cg_trunc_coldstart.pdb` in the same directory. The four ribosomes shipped
+under `assets/csp/prepare_ribosome/structures/` each carry one, so no key is needed for
+them. `cold_start_pdb` points somewhere else when you want a different template.
+
+**Format.** CA records in the ribosome structure's own frame, N-terminus first, the last row
+being the residue at the PTC; it is translated onto the run's P-site target and never
+rotated. `REMARK` lines record the ribosome's file name and SHA-256, the synthesis run and
+nascent length it was cut from, and the residue count.
+
+**The template is organism-specific.** The bore of the exit tunnel differs between
+organisms, so coordinates equilibrated in one do not belong in another, which is what the
+recorded checksum is for. A template found automatically whose checksum does not match the
+ribosome in use is refused: there the pair shipped together and disagree. One named by
+`cold_start_pdb` is reported and used, because naming it says deliberately that another
+template is wanted. There is no separate key for that choice.
+
+**Residues past the template.** For `L0` greater than the template's residue count, the
+template is used whole and the remaining N-terminal residues are extended outward from its
+two outermost beads as a planar zig-zag at 130 degrees, the extended basin of the angle
+potential. The advance along the axis and the offset across it are the two legs of one bond,
+so every bond is exactly 0.381 nm -- satisfying `constraints = AllBonds` as it stands,
+with nothing for the constraint solver to displace -- and every angle starts at a minimum of
+the angle term. The principal axis is unchanged, so the chain runs away from the exit and
+cannot fold back onto the ribosome.
+
+**What is checked before minimization.** Consecutive CA distances within 10% of the CG bond
+length; no bead closer to a ribosome bead than 0.20 nm; no three consecutive beads straighter
+than 179.4 degrees, since the angle force is singular at 180. A failure aborts, naming the
+file and the residue, and is never repaired silently.
+
+```{warning}
+A late start is an assumption about the starting ensemble, not a prediction. The template
+covers the exit tunnel, but everything already past the exit begins as that zig-zag, which is
+not a conformation the model would ever produce: at `L0 = 900` it is 840 residues in a 290 nm
+spike that then collapses. Co-translational folding of the earlier part of the chain has not
+been simulated, and anything that depends on it -- a domain that folded before `L0`, a
+contact formed on the way out -- is absent from the starting state. Start from `L0 = 1` for
+any claim about how the chain reached that length.
+```
+
 ## Configuration
 
 CSP reads a single INI control file: a flat `key = value` list, parsed by

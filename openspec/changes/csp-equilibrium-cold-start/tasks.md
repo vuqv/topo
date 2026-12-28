@@ -47,8 +47,8 @@ The template covers the tunnel. Everything past the exit is a zig-zag along +x, 
 
 - [ ] 7.1 Measure how long the extended part takes to collapse, and what the speed is once it has.
 - [x] 7.2 Decide whether a late start should also seed the emerged residues, from an off-ribosome structure of the same protein, rather than a line. Decided no (Quyen, 2026-12-29): the starting ensemble of the emerged part is accepted as the price of starting late, so no off-ribosome seeding is planned.
-- [ ] 7.3 Say in the docs that a late start is an assumption about the starting ensemble, not a prediction.
+- [x] 7.3 Say in the docs that a late start is an assumption about the starting ensemble, not a prediction. Done 2026-12-29: a warning box closes section 7 of the synthesis guide, naming what is absent from the starting state and saying to start from `L0 = 1` for any claim about how the chain reached that length.
 
 ## 6. Documentation
 
-- [ ] 6.1 Record the format, the organism dependence and the failure modes in the synthesis usage guide, and note the removal in the changelog.
+- [x] 6.1 Record the format, the organism dependence and the failure modes in the synthesis usage guide, and note the removal in the changelog. Done 2026-12-29: section 7 of `continuous_synthesis.md`, the `cold_start_pdb` and `L0` rows in `synthesis_control.rst`, and two changelog entries under Unreleased, one of them marked BREAKING for the abort.

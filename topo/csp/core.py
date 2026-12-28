@@ -959,8 +959,8 @@ class RunParams:
     # else fresh), "yes" (resume; error if no progress.log), "no" (always fresh).
     resume: str = "auto"
     # --- cold start (see topo.csp.coldstart); only used when L0 > 1 ---
-    cold_start_pdb: Optional[str] = None   # template; default: beside the ribosome
-    cold_start_check: bool = True          # enforce the template's ribosome checksum
+    cold_start_pdb: Optional[str] = None   # template; default: beside the ribosome.
+    #: Naming one also makes its ribosome checksum advisory rather than fatal.
     # --- test clamps (production: leave both at their defaults / None) ---
     max_steps_per_stage: Optional[int] = None  # cap each stage (tutorial: small)
     min_steps_per_stage: int = 1               # floor each stage

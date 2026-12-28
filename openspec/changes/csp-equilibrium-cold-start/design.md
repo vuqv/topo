@@ -13,7 +13,7 @@ The source for the human 60S is in hand: `chaperna_data/a006_nascent_no_utr/spee
 
 ## Decisions
 
-**The template is organism-dependent (Quyen, 2026-12-28).** The bore of the 60S differs between organisms, so coordinates equilibrated in one do not belong in another. A template therefore carries the ribosome's file name and SHA-256, and a run that supplies a different structure is refused rather than warned. Templates live beside the ribosome they belong to, as `<ribosome stem>_coldstart.pdb`.
+**The template is organism-dependent (Quyen, 2026-12-28).** The bore of the 60S differs between organisms, so coordinates equilibrated in one do not belong in another. A template therefore carries the ribosome's file name and SHA-256, and a run whose automatically found template was built against a different structure is refused rather than warned. Templates live beside the ribosome they belong to, as `<ribosome stem>_coldstart.pdb`.
 
 **Translation, not fitting.** Template and run share one frame, so the template is moved rigidly until its last row sits on the run's P-site target, and never rotated. The P-site target is solved at run time by `optimal_ptc_targets`, so the shift is small but not zero.
 
@@ -24,7 +24,7 @@ The source for the human 60S is in hand: `chaperna_data/a006_nascent_no_utr/spee
 ## Settled with Quyen, 2026-12-29
 
 1. **Interface: automatic, with an override.** The template is looked for as `<ribosome stem>_coldstart.pdb` beside the ribosome structure, and `cold_start_pdb` overrides that when it is set.
-2. **A checksum mismatch is refused**, since tunnel geometry is organism-specific, with an explicit key as the only escape for structures known to be equivalent.
+2. **A checksum mismatch is refused** for the template found beside the ribosome, since tunnel geometry is organism-specific. Naming one with `cold_start_pdb` makes the mismatch advisory instead: the override and the escape are the same act, so there is no second key (Quyen, 2026-12-29). `cold_start_check` was dropped for that reason.
 3. **One template first.** A directory of templates, one per copy, is the eventual goal; the single-file case is implemented first.
 
 ## Risks

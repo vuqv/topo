@@ -22,11 +22,13 @@ When a synthesis with an explicit ribosome begins at a nascent length greater th
 
 ### Requirement: Templates are bound to one ribosome structure
 
-A template SHALL record, in REMARK lines, the file name and SHA-256 of the ribosome structure it was equilibrated against, the synthesis run and nascent length it was cut from, and its residue count. A run SHALL compare that checksum with the structure in use and SHALL refuse a template built against a different one, because tunnel geometry is organism-specific. The refusal SHALL be overridable only by an explicit key, never by default.
+A template SHALL record, in REMARK lines, the file name and SHA-256 of the ribosome structure it was equilibrated against, the synthesis run and nascent length it was cut from, and its residue count. A run SHALL compare that checksum with the structure in use, because tunnel geometry is organism-specific. What a mismatch means SHALL follow from how the template was found, with no key of its own: a template resolved automatically beside the ribosome SHALL be refused, since there the two shipped together and disagree; a template named by `cold_start_pdb` SHALL be reported and used, since naming it states deliberately that another template is wanted (Quyen, 2026-12-29).
 
 #### Scenario: A template from another organism
-- **WHEN** a template's recorded checksum differs from the ribosome structure of the run
+- **WHEN** a template found automatically has a recorded checksum differing from the ribosome structure of the run
 - **THEN** the run SHALL abort, naming both the template's ribosome and the run's
+- **WHEN** a template named by `cold_start_pdb` has a recorded checksum differing from it, or records none
+- **THEN** the run SHALL print what differs and continue
 
 ### Requirement: Placement of a template
 

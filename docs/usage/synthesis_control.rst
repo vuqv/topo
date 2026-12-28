@@ -133,7 +133,7 @@ per length: STRIDE / contact analysis are never re-run).
    * - ``L0``
      - int (``1``)
      - no
-     - First nascent length. Omit or leave blank to start from a single residue (both runners).
+     - First nascent length. Omit or leave blank to start from a single residue (both runners). For ``topo-csp``, any value above 1 is seeded from an equilibrated cold-start template and aborts when none is found; see the cold-start section of :doc:`continuous_synthesis`.
    * - ``L_max``
      - int (full length)
      - no
@@ -264,6 +264,10 @@ per residue the whole codon dwell is one segment, not a three-way split.)
    * - ``ribosome``
      - str (required)
      - Truncated CG ribosome PDB: the P-/A-anchors and the rigid (mass-0) scenery. Supplying it *is* the signal to load it as rigid (no ``rigid_ribosome`` key). Must carry tRNA beads under the fixed names (segids ``PtR``/``AtR``, resid 76, beads ``R``/``P``/``BR2``).
+   * - ``cold_start_pdb``
+     - str (*beside the ribosome*)
+     - no
+     - Equilibrated template for a start at ``L0`` > 1. Default: ``<ribosome stem>_coldstart.pdb`` in the ribosome's own directory, which the shipped structures each carry. Naming one here also makes its recorded ribosome checksum advisory rather than fatal, since doing so states deliberately that another template is wanted. Build one with ``python -m topo.csp.coldstart``.
    * - ``time_stage_1``
      - float [s] (``0.00034``)
      - Mean peptidyl-transfer (stage 1) dwell; the actual dwell is an exponential draw with this mean.

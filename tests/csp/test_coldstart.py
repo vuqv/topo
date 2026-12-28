@@ -93,19 +93,23 @@ def test_a_template_records_the_structure_it_belongs_to(tmp_path, template, fake
     out = cs.write_template(tmp_path / "t.pdb", template, ["ALA"] * len(template),
                             ribosome_pdb=fake_ribosome, source_run="run", source_length=10,
                             protein="test", clearance_nm=0.5)
-    xyz = cs.read_template(out, fake_ribosome, check=True)
+    xyz = cs.read_template(out, fake_ribosome, strict=True)
     np.testing.assert_allclose(xyz, template, atol=1e-3)   # PDB holds 3 decimals, in A
 
 
-def test_a_template_from_another_structure_is_refused(tmp_path, template, fake_ribosome):
+def test_a_template_from_another_structure_is_refused(tmp_path, template, fake_ribosome, capsys):
+    """Fatal for the automatic pairing; a warning when the ini named the template itself."""
     out = cs.write_template(tmp_path / "t.pdb", template, ["ALA"] * len(template),
                             ribosome_pdb=fake_ribosome, source_run="run", source_length=10,
                             protein="test", clearance_nm=0.5)
     other = tmp_path / "other.pdb"
     other.write_text(fake_ribosome.read_text().replace("999.000 999.000", "998.000 999.000"))
     with pytest.raises(SystemExit, match="organism-specific"):
-        cs.read_template(out, other, check=True)
-    cs.read_template(out, other, check=False)              # the explicit escape
+        cs.read_template(out, other, strict=True)
+    capsys.readouterr()
+    xyz = cs.read_template(out, other, strict=False)       # cold_start_pdb was given
+    np.testing.assert_allclose(xyz, template, atol=1e-3)
+    assert "Using it anyway" in capsys.readouterr().out
 
 
 def test_a_template_without_a_checksum_is_refused(tmp_path, template, fake_ribosome):
@@ -115,7 +119,8 @@ def test_a_template_without_a_checksum_is_refused(tmp_path, template, fake_ribos
     out.write_text("\n".join(l for l in out.read_text().splitlines()
                              if "RIBOSOME-SHA256" not in l))
     with pytest.raises(SystemExit, match="records no RIBOSOME-SHA256"):
-        cs.read_template(out, fake_ribosome, check=True)
+        cs.read_template(out, fake_ribosome, strict=True)
+    cs.read_template(out, fake_ribosome, strict=False)     # named explicitly: a warning only
 
 
 def test_a_missing_template_says_so(tmp_path):

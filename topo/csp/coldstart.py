@@ -93,7 +93,7 @@ def template_path(ribosome_pdb, explicit: Optional[str] = None) -> Path:
     return p.with_name(p.stem + TEMPLATE_SUFFIX)
 
 
-def read_template(path, ribosome_pdb=None, check: bool = True) -> np.ndarray:
+def read_template(path, ribosome_pdb=None, strict: bool = True) -> np.ndarray:
     """Read a template and return its ``(N, 3)`` coordinates in nm, N-terminus first.
 
     Parameters
@@ -101,15 +101,20 @@ def read_template(path, ribosome_pdb=None, check: bool = True) -> np.ndarray:
     path : path-like
         The template PDB.
     ribosome_pdb : path-like, optional
-        The structure the run uses. When given and ``check`` is set, the template's recorded
-        checksum must match it.
-    check : bool
-        Enforce that match. Only turn it off for structures known to be equivalent.
+        The structure the run uses. When given, the template's recorded checksum is compared
+        against it.
+    strict : bool
+        What a failed comparison means. ``True`` for a template found automatically beside its
+        ribosome, where a mismatch means the pair shipped together disagree: that is fatal.
+        ``False`` for one named by ``cold_start_pdb``, where the user has deliberately asked
+        for another template: the mismatch is reported and the run goes on. There is no ini
+        key for this -- it follows from whether the path was given (Quyen, 2026-12-29).
 
     Raises
     ------
     SystemExit
-        If the file is missing, carries no checksum, or was built against another structure.
+        If the file is missing, or -- when ``strict`` -- it carries no checksum or was built
+        against another structure.
     """
     path = Path(path)
     if not path.is_file():
@@ -121,20 +126,26 @@ def read_template(path, ribosome_pdb=None, check: bool = True) -> np.ndarray:
         elif line.startswith("REMARK") and " RIBOSOME " in line:
             name = line.split()[-1]
     xyz, _ = read_ca(path)
-    if ribosome_pdb is not None and check:
+    if ribosome_pdb is not None:
         if recorded is None:
-            raise SystemExit(
-                f"[cold start] {path} records no RIBOSOME-SHA256, so it cannot be matched to "
-                f"a structure. Rebuild it with topo.csp.coldstart, or set "
-                f"cold_start_check = no if you are certain it belongs to this ribosome.")
-        actual = sha256_file(ribosome_pdb)
-        if actual != recorded:
-            raise SystemExit(
-                f"[cold start] {path} was built against {name or 'another structure'} "
-                f"(sha256 {recorded[:12]}...), but this run uses {Path(ribosome_pdb).name} "
-                f"(sha256 {actual[:12]}...). Tunnel geometry is organism-specific, so the "
-                f"coordinates do not transfer. Build a template for this structure, or set "
-                f"cold_start_check = no if the two are equivalent.")
+            msg = (f"[cold start] {path} records no RIBOSOME-SHA256, so it cannot be matched "
+                   f"to a structure. Rebuild it with topo.csp.coldstart.")
+            if strict:
+                raise SystemExit(msg)
+            print(f"{msg} Using it anyway: you named it with cold_start_pdb.")
+        else:
+            actual = sha256_file(ribosome_pdb)
+            if actual != recorded:
+                msg = (f"[cold start] {path} was built against {name or 'another structure'} "
+                       f"(sha256 {recorded[:12]}...), but this run uses "
+                       f"{Path(ribosome_pdb).name} (sha256 {actual[:12]}...). Tunnel geometry "
+                       f"is organism-specific, so the coordinates do not transfer.")
+                if strict:
+                    raise SystemExit(
+                        f"{msg} Build a template for this structure, or point cold_start_pdb "
+                        f"at one deliberately.")
+                print(f"{msg} Using it anyway: you named it with cold_start_pdb. Check the "
+                      f"closest-approach figure below before trusting the run.")
     return xyz
 
 
