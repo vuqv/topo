@@ -1,0 +1,5 @@
+# hnRNP A2/B1, both RRM domains as one unit. The nscale is a PLACEHOLDER (the value
+# calibrated for P0CX28); calibrate it with topo's optimizer (Tutorial A.5) before use.
+n_residues: 184
+intra_domains:
+  A: {residues: [1-184], nscale: 2.5044}

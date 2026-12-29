@@ -55,6 +55,10 @@ IDP.
 * :doc:`A.7 · Disordered / IDR regions <tutorials/A7_idr_mixed>`: mark part of a
   chain intrinsically disordered with a ``disordered:`` section; the folded core
   keeps its shape while the tails and loops stay flexible.
+* :doc:`A.8 · An RNA chain <tutorials/A8_rna_chain>`: simulate an unstructured RNA
+  from its sequence.
+* :doc:`A.9 · Protein with RNA <tutorials/A9_protein_rna>`: simulate a protein with
+  an RNA, from a sequence or from the PDB file of a complex.
 
 .. rubric:: Reference
 

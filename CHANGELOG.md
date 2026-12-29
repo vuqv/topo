@@ -15,6 +15,26 @@ All notable changes to TOPO are documented here. The format is loosely based on
   and SHA-256, and a mismatch is fatal for the automatic pairing and advisory for
   one named by `cold_start_pdb`. Build them with `python -m topo.csp.coldstart`
   (also installed as `topo-csp-coldstart`).
+- **Unstructured RNA chain, alone or with a protein** (`rna_sequence` in `md.ini`, or
+  `topo.models.buildRNAModel` / `buildProteinRNAModel`), `rna_model = tis`, the default:
+  three beads per nucleotide with
+  harmonic bonds and angles, stacking between consecutive bases, excluded volume and
+  electrostatics. Parameters from Zhang, Maity & Nguyen, Biophys. J. 125, 3456 (2026),
+  with `eps = 0.2` kcal/mol for the excluded volume. RNA and protein interact through
+  excluded volume and electrostatics only. Protein-only simulations are unchanged.
+- **`rna_model` selects the RNA model**: `tis`, `calvados2` or `hps_urry`. It must match the
+  IDR model (`bt`, `calvados2`, `hps_urry`); a protein without disordered residues takes any.
+- **CALVADOS RNA chain** (`rna_model = calvados2`): two beads per nucleotide, parameters from
+  the authors' code (Yasuda et al., J. Chem. Theory Comput. 2025). Used with the `calvados2`
+  IDR model.
+- **HPS RNA chain** (`rna_model = hps_urry`): one bead per nucleotide, HPS-KR values (Regy et
+  al., Nucleic Acids Res. 2020). Used with the `hps_urry` IDR model; this pair has no
+  published validation.
+- **Protein–RNA complex from one structure file.** When `pdb_file` contains an RNA chain,
+  its sequence and starting coordinates are read from the file and `rna_sequence` must not
+  be set. RNA in `pdb_file` was ignored before; remove it from the file to simulate the
+  protein alone.
+- **Tutorials A.8 (an RNA chain) and A.9 (protein with RNA).**
 - **Tutorial C.1: temperature replica-exchange MD (T-REMD)**, the first of a new
   Part C, "Advanced tutorials". Runs T-REMD on 1JO8 with a hand-written driver or
   openmmtools, then uses MBAR for the heat capacity, melting temperature and
@@ -41,6 +61,11 @@ All notable changes to TOPO are documented here. The format is loosely based on
   130 degrees. The previous layout offset beads by a fixed 0.03 nm on top of a
   full-bond advance, which left bonds 1.2% long -- so a run with constrained bonds
   began by having the constraint solver displace them -- and angles at 162 degrees.
+- **BREAKING: `calvados2` or `hps_urry` in `domain.yaml` together with an RNA needs the matching
+  `rna_model`.** Without the key such a run used the `tis` RNA; it now stops with an error that
+  names the key to add. `bt` and fully folded proteins keep the `tis` RNA and the same energies.
+- The Ashbaugh–Hatch force is evaluated directly from `R_ij`, without converting it to
+  `sigma_ij`. The function is the same; its OpenMM global parameter `rmin_scale` is gone.
 - **BREAKING: the per-amino-acid `Rmin_2` table is now `rvdw * 2^(1/6)` from the
   full-precision transferable residue vdW radii.** The previous values were
   O'Brien's rounded radii; the new ones differ by at most 1.4%. This shifts the
@@ -77,7 +102,28 @@ All notable changes to TOPO are documented here. The format is loosely based on
   Finish in-flight continuous-synthesis runs on the previous version; do not
   resume them across this change.
 
+### Fixed
+- `<pdb_prefix>_CA.pdb` holds the coordinates of the input structure, as documented. With
+  `minimize = yes` it held the minimized ones, and a restart replaced it. Fractions of native
+  contacts or RMSD values computed against the old file change slightly; for proteins with
+  disordered residues they can change a lot. `topo.analysis` reads the all-atom structure and is
+  not affected.
+- `rna_distance` is measured to the closest periodic image. A long RNA in a small box could start
+  much closer than requested. A placement that ends more than 0.1 nm too far away is also
+  repeated. `<outname>_rna.json` now records the requested distance, the generated one and the
+  one at the start of the dynamics.
+- With `init_position`, `<outname>_start.pdb` and `<outname>_rna.json` describe the supplied
+  coordinates. They described the generated placement, which the run did not use.
+- A restart of a `tis` RNA at another `ref_t` stops with an error. The stacking energy kept the
+  temperature of the checkpoint before.
+- `restart = yes` without a checkpoint is a complete fresh run: it writes the RNA record and
+  minimizes when asked to.
+- `tcoupl = no` stops with a clear error when the control file is read. It was accepted before, and
+  every such run failed later with a `TypeError`.
+
 ### Docs
+- `usage/model_theory` describes the three RNA models, their pairing with the IDR models, their
+  limits and the size of the isolated chain. Tutorials A.8 and A.9 show how to switch models.
 - `usage/disordered_regions`, `usage/model_theory`, `usage/optimization_control`
   and Tutorial A.7 describe the `model:` key and the lambda form, and no longer
   describe `idr_scale` or `eps_ev_kj` as settings.
@@ -107,6 +153,10 @@ All notable changes to TOPO are documented here. The format is loosely based on
   em dashes and bold inside sentences were removed, and tutorial titles now use a
   colon ("Tutorial A.1: ..."). No commands, keys, numbers or technical statements
   were changed.
+
+### Fixed
+- Multi-copy runs (`n_copies` > 1) with `pbc = yes` failed at start-up, because the
+  copied system lost its periodic box.
 
 ## [2026.3] — 2026-07-21
 

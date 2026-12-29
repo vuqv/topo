@@ -11,7 +11,7 @@ tutorial reuses the same single-domain protein (`P0CX28`).
 
 ![P0CX28 continued trajectory](img/process.gif)
 
-*The run: stage 1 (0→5 000 steps) continued from the checkpoint to 10 000 steps: one unbroken trajectory.*
+*Stage 1 (0→5 000 steps) continued from the checkpoint to 10 000 steps: one unbroken trajectory. Orange: helix. Blue: strands. Grey: the rest. The protein loosens because this demo has no `domain.yaml` with a calibrated `nscale`.*
 
 ---
 
@@ -71,6 +71,10 @@ Watch the console: it prints
 tail -3 traj/traj.log     # you should now see step 10000 at the end
 ```
 The `.dcd` trajectory has likewise grown: it was appended to, not overwritten.
+
+![Potential energy over both stages](img/restart.png)
+
+*`traj.log` after both stages. The energy continues from where stage 1 stopped. For this figure and the movie, `nstlog` and `nstxout` were set to 100.*
 
 > If you re-run stage 2 again, it will see `steps_done = 10000`, compute
 > `remaining = 0`, and do nothing. A job script can therefore re-run it safely to

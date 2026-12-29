@@ -151,21 +151,15 @@ Define the dimensionless Lennard–Jones shape
 .. math::
 
 
-   L(r)=4\left[
-   \left(\frac{\sigma}{r}\right)^{12}
+   L(r)=
+   \left(\frac{R_{ij}}{r}\right)^{12}
    -
-   \left(\frac{\sigma}{r}\right)^6
-   \right],
+   2\left(\frac{R_{ij}}{r}\right)^6.
 
-with
-
-.. math::
-
-
-   \sigma=2^{-1/6}R_{ij}.
-
-The minimum of :math:`L(r)` is therefore at :math:`r=R_{ij}`, where
-:math:`L(R_{ij})=-1`. TOPO evaluates every IDR–IDR and folded–IDR pair with
+The minimum of :math:`L(r)` is at :math:`r=R_{ij}`, where
+:math:`L(R_{ij})=-1`. This is the usual
+:math:`4[(\sigma/r)^{12}-(\sigma/r)^6]` with :math:`\sigma=2^{-1/6}R_{ij}`.
+TOPO evaluates every IDR–IDR and folded–IDR pair with
 
 .. math::
 
@@ -732,8 +726,8 @@ For ``calvados2``,
 where :math:`\lambda_i` is the per-residue CALVADOS 2 stickiness value of Tesei
 and Lindorff-Larsen [3], taken from the ``lambdas`` column of
 ``examples/single_RNA/residues_C2RNA.csv`` in the CALVADOS repository
-(https://github.com/KULL-Centre/CALVADOS). Only the 20 amino acids are used; the
-RNA beads in that file are not. The table values range from 0.0007 (GLU–GLU) to
+(https://github.com/KULL-Centre/CALVADOS). Only the 20 amino acids are used
+here; the RNA beads in that file belong to ``rna_model = calvados2`` (:ref:`rna-model`). The table values range from 0.0007 (GLU–GLU) to
 0.9894 (TRP–TRP). Every pair has a positive :math:`\lambda_{ij}`, so no pair is
 purely repulsive, although GLU–GLU has almost no well.
 
@@ -806,16 +800,9 @@ parameter table. A folded residue keeps its structure-derived
 Karanicolas–Brooks :math:`R_{\min}/2`, including when it interacts with an IDR
 residue.
 
-The radius is an :math:`R_{\min}/2` value, not a :math:`\sigma/2` value. TOPO performs the
-conversion inside the AH force:
-
-.. math::
-
-
-   \sigma_{ij}=2^{-1/6}R_{ij}.
-
-No additional :math:`2^{1/6}` conversion should be applied when populating the
-per-residue radius array.
+The radius is an :math:`R_{\min}/2` value, not a :math:`\sigma/2` value, and the AH
+force uses :math:`R_{ij}` directly. A published :math:`\sigma` is converted once, when
+it is entered in the parameter table: :math:`R_{\min}/2=2^{1/6}\sigma/2`.
 
 Overriding the per-residue radius, rather than only the pair matrix, also keeps
 the nascent-chain–nascent-chain and nascent-chain–ribosome excluded-volume

@@ -18,11 +18,13 @@ this module. A future nascent-chain (translation) runner can reuse the same
 build/setup/finalize helpers and supply its own driver loop.
 """
 from dataclasses import dataclass
+import json
 from pathlib import Path
 from typing import Any, Optional
 import time
 import warnings
 
+import numpy as np
 import openmm as mm
 from openmm import unit
 
@@ -30,6 +32,7 @@ import parmed as pmd
 from parmed.exceptions import OpenMMWarning
 
 import topo
+from topo.core.rna import closest_distance
 
 # Suppress OpenMM warnings (same as the original runner).
 warnings.filterwarnings("ignore", category=OpenMMWarning)
@@ -62,7 +65,15 @@ def build_system(cfg) -> BuiltSystem:
     PSF topology (and a ``_multi.psf`` for multi-copy runs), and add a
     ``CMMotionRemover`` only when ``nstcomm`` is set.
     """
-    cgModel = topo.models.buildCoarseGrainModel(cfg.pdb_file, **cfg.build_kwargs())
+    rna = cfg.has_rna()
+    if rna:
+        cfg.check_rna()
+        if cfg.pdb_file is not None:
+            cgModel = topo.models.buildProteinRNAModel(cfg.pdb_file, **cfg.rna_kwargs())
+        else:
+            cgModel = topo.models.buildRNAModel(cfg.rna_sequence, **cfg.rna_kwargs())
+    else:
+        cgModel = topo.models.buildCoarseGrainModel(cfg.pdb_file, **cfg.build_kwargs())
     print("Model built successfully...")
 
     # Single chain by default; replicate into non-interacting copies if requested.
@@ -77,16 +88,17 @@ def build_system(cfg) -> BuiltSystem:
     # a multi-copy run additionally writes <outname>_multi.psf for the combined DCD.
     cgModel.dumpTopology(cfg.output_path('.psf'))               # single-chain
 
-    # Also write the native structure in CG (CA-only) resolution. After
-    # buildCoarseGrainModel, cgModel.topology/positions hold only the alpha
-    # carbons, so this is the input structure coarse-grained -- a reference for
-    # aligning the simulated trajectory to the native CG state. Named from the
-    # input pdb_file basename (e.g. P0CX28_clean.pdb -> P0CX28_clean_CA.pdb) so
-    # it is tied to the source structure rather than the run's outname.
-    ca_native = str(Path(cfg.output_dir) / f'{Path(cfg.pdb_file).stem}_CA.pdb')
-    cgModel.dumpStructure(ca_native)
-    if not getattr(cfg, 'quiet', False):
-        print(f"Wrote native CG (CA-only) structure to {ca_native}")
+    if cfg.pdb_file is not None:
+        # Also write the native structure in CG (CA-only) resolution: the alpha carbons of
+        # the input structure, before energy minimization -- a reference for aligning the
+        # simulated trajectory to the native CG state. It is the same for every RNA model
+        # and after a restart. Named from the
+        # input pdb_file basename (e.g. P0CX28_clean.pdb -> P0CX28_clean_CA.pdb) so
+        # it is tied to the source structure rather than the run's outname.
+        ca_native = str(Path(cfg.output_dir) / f'{Path(cfg.pdb_file).stem}_CA.pdb')
+        cgModel.dumpStructure(ca_native, native=True)
+        if not getattr(cfg, 'quiet', False):
+            print(f"Wrote native CG (CA-only) structure to {ca_native}")
 
     if cfg.n_copies > 1:
         pmd.openmm.load_topology(topology, system=system, xyz=positions).save(
@@ -100,6 +112,59 @@ def build_system(cfg) -> BuiltSystem:
 
     return BuiltSystem(cgModel=cgModel, system=system,
                        topology=topology, positions=positions)
+
+
+def _check_stacking_temperature(context, cfg) -> None:
+    """Raise ``ValueError`` if a loaded checkpoint has another RNA stacking temperature.
+
+    A checkpoint restores the global parameters of the forces, so the stacking energy would
+    keep the old temperature while the thermostat takes the new one.
+    """
+    if "stacking_T" not in context.getParameters():
+        return
+    old, new = context.getParameter("stacking_T"), cfg.temperature_K()
+    if abs(old - new) > 1e-6:
+        raise ValueError(
+            f"The checkpoint was written at {old:g} K, but ref_t = {new:g} K. The stacking energy "
+            f"of rna_model = {cfg.rna_model} depends on the temperature. Set ref_t = {old:g} to "
+            f"continue, or start a new run at {new:g} K from the last structure (init_position).")
+
+
+def _write_rna_record(cfg, built, positions) -> None:
+    """Write the starting structure and what is needed to rebuild the RNA.
+
+    ``positions`` are the coordinates that the dynamics starts from. Generated copies are all
+    alike, so the structure file holds one of them. Copies from ``init_position`` can differ:
+    the file then holds all of them, and ``distance_start_nm`` has one value for each.
+    """
+    model, supplied = built.cgModel, bool(cfg.init_position)
+    mixed = cfg.pdb_file is not None
+    rna = model.rna if mixed else model
+    every_copy = supplied and cfg.n_copies > 1
+    x = np.array([list(p) for p in positions.value_in_unit(unit.nanometer)])
+    with open(cfg.output_path('_start.pdb'), 'w') as file:
+        topology, saved = ((built.topology, x) if every_copy
+                           else (model.topology, x[:model.n_atoms]))
+        mm.app.PDBFile.writeFile(topology, saved * unit.nanometer, file)
+    start = None
+    if mixed:
+        n = model.rna_start
+        start = [round(closest_distance(copy[:n], copy[n:], cfg.box_dimension), 3)
+                 for copy in x.reshape(cfg.n_copies, model.n_atoms, 3)[:None if every_copy else 1]]
+        start = start if every_copy else start[0]
+    placed = mixed and rna.seed is not None and not supplied
+    record = dict(rna_model=rna.rna_model, lambda_source=rna.lambda_table.source,
+                  sequence=rna.sequence, n_nucleotides=len(rna.sequence),
+                  n_beads=rna.n_atoms, first_bead=model.rna_start if mixed else 0, seed=rna.seed,
+                  protein=cfg.pdb_file,
+                  start=("init_position" if supplied else
+                         "pdb_file" if rna.seed is None else "generated"),
+                  distance_nm=cfg.rna_distance if placed else None,
+                  distance_generated_nm=model.rna_distance if placed else None,
+                  distance_start_nm=start,
+                  temperature_K=cfg.temperature_K(), **rna.settings,
+                  init_position=cfg.init_position)
+    Path(cfg.output_path('_rna.json')).write_text(json.dumps(record, indent=2) + '\n')
 
 
 def setup_simulation(cfg, built: BuiltSystem,
@@ -123,21 +188,24 @@ def setup_simulation(cfg, built: BuiltSystem,
 
     # Resolve the checkpoint path (defaults to <output_dir>/<outname>.chk).
     checkpoint = cfg.checkpoint_path()
+    built_source = (f"pdb_file '{cfg.pdb_file}'" if cfg.pdb_file
+                    else "coordinates generated from rna_sequence")
 
     # Coordinate / velocity sourcing:
     #   restart=yes + checkpoint present -> positions AND velocities from checkpoint.
     #   otherwise (fresh start, including restart with a missing checkpoint):
     #       coordinates from init_position if set, else the built model (pdb_file);
     #       velocities drawn from the Boltzmann distribution at ref_t.
-    restart_active = cfg.restart and Path(checkpoint).is_file()
+    restart_active = cfg.restart_active()
     if cfg.restart and not restart_active:
         src = (f"init_position '{cfg.init_position}'" if cfg.init_position
-               else f"pdb_file '{cfg.pdb_file}'")
+               else built_source)
         print(f"[warning] restart=yes but checkpoint not found ({checkpoint}); "
               f"starting fresh from {src} with Boltzmann velocities at {cfg.ref_t}.")
 
     if restart_active:
         simulation.loadCheckpoint(checkpoint)
+        _check_stacking_temperature(simulation.context, cfg)
         done_steps = simulation.context.getState().getStepCount()
         print(f"Restart simulation from step: {done_steps}")
         # Report the energy of the loaded checkpoint state (what will actually be
@@ -158,7 +226,7 @@ def setup_simulation(cfg, built: BuiltSystem,
             coord_source = f"init_position ({cfg.init_position})"
         else:
             init_pos = built.positions
-            coord_source = f"pdb_file ({cfg.pdb_file})"
+            coord_source = (f"pdb_file ({cfg.pdb_file})" if cfg.pdb_file else built_source)
 
         # Use the input coordinates as-is (no shift into the positive octant):
         # an automatic translation would corrupt carefully placed coordinates,
@@ -166,6 +234,9 @@ def setup_simulation(cfg, built: BuiltSystem,
         # translation/ribosome geometries that depend on absolute positions.
         simulation.context.setPositions(init_pos)
         simulation.context.setVelocitiesToTemperature(cfg.ref_t)
+        # Written here, from the coordinates in use. A restart keeps the original files.
+        if cfg.has_rna():
+            _write_rna_record(cfg, built, init_pos)
         done_steps = 0
         vel_source = f"Boltzmann distribution at {cfg.ref_t}"
 

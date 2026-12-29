@@ -12,7 +12,7 @@ and is ejected once complete.
 
 ![residue-by-residue synthesis of 4c5c](4c5c/img/process.gif)
 
-*Synthesis on the ribosome: the chain (coloured beads) grows through TOPO's coarse-grained ribosome (translucent grey); already-emerged N-terminal residues fold while the C-terminus is still being added inside.*
+*Synthesis of 4c5c on TOPO's coarse-grained ribosome, one frame for every 5 residues. The front half of the ribosome is left out, to show the chain in the tunnel. Blue, orange, green: domains A, B, C.*
 
 > The GIF is for the `4c5c/` system. After a run, view your own synthesis in VMD:
 > stitch the per-length frames into one movie (adding the ribosome as scenery),
@@ -72,8 +72,18 @@ ribosome, so rigid bonds seed cleanly. A successful full-length run shows no
 - `synth_out/ejection/`: the post-synthesis release: `traj_final.pdb`, the
   built-once native-contact PDB, and run metadata.
 
+![The chain at 100, 200 and 306 residues](4c5c/img/stages.png)
+
+*Three chain lengths from the 4c5c run. Domain B has two segments, before and after domain C, so it is complete only at the end.*
+
+![Residues outside the ribosome, and native contacts of each domain](4c5c/img/folding.png)
+
+*The same run. Left: residues past x = 100 Å, near the end of the tunnel. Right: native contacts within each domain, as a percentage of all its contacts (running mean over 5 lengths). The contacts appear in the order in which the domains come out, but stay below 35 %: this demo limits each stage to 2 000 steps, too few for the domains to fold. Delete the two `*_steps_per_stage` lines of `csp_val.ini` for real kinetics.*
+
 ## Validating the run
 
 A successful run leaves no `[stability]` lines in the log (per-stage potential
-energy stayed finite throughout), and `synth_out/ejection/traj_final.pdb` shows the
-released chain clear of the tunnel, not penetrating the ribosome.
+energy stayed finite throughout), and in `synth_out/ejection/traj_final.pdb` the
+released chain does not penetrate the ribosome. The `ejection_steps = 20000` of the
+4c5c demo is too short for the chain to clear the tunnel: about 40 residues were still
+inside at the end of our run. Increase it to see the whole release.

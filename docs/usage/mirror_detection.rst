@@ -35,6 +35,16 @@ opposite handedness. It is a different, non-superimposable molecule (you cannot
 rotate a left hand onto a right hand), yet every *distance-based* observable is
 unchanged.
 
+.. figure:: img/mirror.gif
+   :width: 85%
+   :align: center
+   :alt: The native structure and a mirror fold from a simulation, turning on the two sides of a mirror.
+
+   Left: the native structure of the bundled ``test_case``. Right: frame 17498 of its
+   folding trajectory, turned in the opposite direction, as a reflection would be.
+   The fold matches the *reflected* native to 2.8 Å and the native only to
+   12.8 Å, yet its *Q* is 0.74. Orange: helix. Blue: strands. Grey: the rest.
+
 A Cα Gō model is prone to this because the forcefield rewards native
 distances and has essentially no term that rewards native handedness. The
 mirror fold satisfies the distance restraints just as well as the native fold, so
@@ -161,16 +171,15 @@ Worked example: a mirror from a CG run
 ---------------------------------------
 
 .. figure:: img/mirror.png
-   :width: 65%
+   :width: 90%
    :align: center
-   :alt: Native (blue) and mirror (red) Cα traces superimposed.
+   :alt: The last frame superimposed on the native structure and on its reflection.
 
-   Native vs. a mirror-image fold. Blue: the native Cα reference. Red: the
-   final conformation of a coarse-grained folding trajectory (the bundled
-   ``test_case``), superimposed on the native by a proper-rotation (no-reflection)
-   fit. The two share the same chain topology and nearly the same set of
-   contacts, yet pack with opposite handedness: the red fold cannot be
-   rotated onto the blue one, only reflected onto it.
+   The final conformation of a coarse-grained folding trajectory (the bundled
+   ``test_case``, orange), superimposed by a proper-rotation (no-reflection) fit on
+   the native Cα reference (left, blue) and on its reflection (right, blue). Thick
+   tubes are helices and strands. For these alone the RMSD is 9.8 Å on the native and
+   6.0 Å on its reflection. The loops are flexible and add to both values.
 
 For this frame the metrics are:
 
@@ -219,6 +228,19 @@ per-trajectory verdict, ``TRAJECTORY_MIRROR``, taken over the last
    (\overline{\text{RMSD ratio}}_\text{tail} < 0.9),
 
 i.e. the tail means of each signal thresholded by the same cutoffs.
+
+.. figure:: img/mirror_timeseries.png
+   :width: 90%
+   :align: center
+   :alt: Q, K and the RMSD ratio over the trajectory, with their thresholds.
+
+   The three signals over the ``test_case`` trajectory (running mean over 101 frames).
+   Shading marks the range that counts towards a mirror. *Q* stays above 0.5 almost
+   from the start and gives no warning. The RMSD ratio switches between about 0.4, a
+   mirror fold, and about 1, where neither reference fits better. 71 % of all frames
+   are flagged. The verdict therefore depends on where the last 133 frames fall: here
+   they are a mirror fold, so the verdict is ``TRAJECTORY_MIRROR = True``. Look at the
+   whole curve, not only at the verdict.
 
 .. note::
 

@@ -84,7 +84,11 @@ class system:
     idr_non_bonded_force : :code:`mm.CustomNonbondedForce`
         Stores the OpenMM :code:`CustomNonbondedForce` implementing the Ashbaugh-Hatch
         12-6 for every pair touching a disordered (IDR) bead. :code:`None` for a
-        fully-folded build.
+        fully-folded build. Also evaluates every pair with an RNA bead.
+    harmonicAngleForce : :code:`mm.HarmonicAngleForce`
+        RNA bond angles. :code:`None` for a protein.
+    stackingForce : :code:`mm.CustomCompoundBondForce`
+        Stacking between consecutive RNA bases. :code:`None` for a protein.
     forceGroups : :code:`collections.OrderedDict`
         A dict that uses force names as keys and their corresponding force
         as values.
@@ -133,6 +137,10 @@ class system:
         self.topology = self.structure.topology
         self.positions = self.structure.positions
 
+        self._init_attributes(model)
+
+    def _init_attributes(self, model: str) -> None:
+        """Set every attribute that does not depend on the input structure."""
         self.model = model
         # particle properties
         self.particles_mass = None
@@ -158,6 +166,13 @@ class system:
         self.angles_indexes = []
         self.n_angles = None
         self.gaussianAngleForce = None
+        # RNA only (topo.core.rna). rna_start is the index of the first RNA bead when RNA is
+        # appended to a protein, and rna_exclusions the pairs of RNA beads that every
+        # nonbonded force skips, as the RNA model lists them.
+        self.rna_start = None
+        self.rna_exclusions = None
+        self.harmonicAngleForce = None
+        self.stackingForce = None
 
         self.torsions = OrderedDict()
         self.torsions_indexes = []
@@ -173,6 +188,7 @@ class system:
         # Ashbaugh-Hatch contact force for pairs touching a disordered (IDR) bead.
         # Stays None for a fully-folded build.
         self.idr_non_bonded_force = None
+        self.idr_force_label = 'IDR Non-Bonded Energy'
 
         # Define parameters for DH potential Force
         self.yukawaForce = None
@@ -610,6 +626,19 @@ class system:
                 # print(f"{torsion[0].residue.name}, {torsion[1].residue.name}, {torsion[2].residue.name}, {torsion[3].residue.name}, {j}: {k_D_j:.6f}\t{delta_j:.6f}")
 
 
+    def _add_exclusions(self, force) -> None:
+        """Exclude bonded neighbours from a nonbonded force.
+
+        A protein excludes pairs up to ``bonded_exclusions_index`` bonds apart. RNA excludes
+        the pairs in ``rna_exclusions``, which its model supplies.
+        """
+        bonds = [(b[0].index, b[1].index) for b in self.topology.bonds()]
+        if self.rna_exclusions is not None:
+            bonds = [b for b in bonds if max(b) < (self.rna_start or 0)]     # protein only
+        force.createExclusionsFromBonds(bonds, self.bonded_exclusions_index)
+        for i, j in self.rna_exclusions or []:
+            force.addExclusion(i, j)
+
     def addYukawaForces(self, use_pbc: bool) -> None:
         r"""
         Creates a nonbonded force term for electrostatic interaction DH potential.
@@ -673,8 +702,7 @@ class system:
                 self.yukawaForce.addParticle((self.particles_charge[i],))
 
         # set exclusions rule
-        bonded_exclusions = [(b[0].index, b[1].index) for b in list(self.topology.bonds())]
-        self.yukawaForce.createExclusionsFromBonds(bonded_exclusions, self.bonded_exclusions_index)
+        self._add_exclusions(self.yukawaForce)
 
    
 
@@ -771,8 +799,7 @@ class system:
         self.custom_non_bonded_force.setCutoffDistance(2.0 * unit.nanometer)
 
         # set exclusion rule
-        bonded_exclusions = [(b[0].index, b[1].index) for b in list(self.topology.bonds())]
-        self.custom_non_bonded_force.createExclusionsFromBonds(bonded_exclusions, self.bonded_exclusions_index)
+        self._add_exclusions(self.custom_non_bonded_force)
 
         # Domain restriction, set once, here. See the `interaction_group` docstring.
         if interaction_group is not None:
@@ -788,8 +815,8 @@ class system:
         The sibling of :meth:`addCustomNonBondedForce`. Where that force evaluates
         folded-folded pairs with the Karanicolas-Brooks 12-10-6, this one evaluates
         IDR-IDR and IDR-folded pairs with an Ashbaugh-Hatch split on a plain 12-6.
-        With :math:`L(r) = 4[(\sigma/r)^{12} - (\sigma/r)^6]` and
-        :math:`\sigma = 2^{-1/6} R_{ij}`:
+        With :math:`L(r) = (R_{ij}/r)^{12} - 2(R_{ij}/r)^6`, the plain 12-6 written with
+        its minimum :math:`R_{ij}` instead of :math:`\sigma = 2^{-1/6} R_{ij}`:
 
         .. math::
 
@@ -833,7 +860,7 @@ class system:
         rmin_matrix : numpy.ndarray
             The same (n_atoms x n_atoms) well-position matrix (nm) the 12-10-6 gets;
             IDR-involving entries are the sum rule ``Rmin/2_i + Rmin/2_j``. The
-            :math:`2^{-1/6}` conversion to sigma happens inside the expression.
+            expression uses R directly; nothing is converted to sigma.
         lambda_matrix : numpy.ndarray
             (n_atoms x n_atoms) dimensionless :math:`\lambda_{ij}`; the well depth of
             a pair is ``lambda_ij * epsilon_kj``. Only IDR-involving entries are read.
@@ -864,15 +891,13 @@ class system:
         #   r <  R:  epsilon*(LJ + 1 - lam)
         #   r >= R:  epsilon*lam*LJ
         energy_function = 'epsilon*select(step(r - R), lam*LJ, LJ + 1 - lam);'
-        energy_function += 'LJ = 4*(sr6^2 - sr6);'
-        energy_function += 'sr6 = (sigma/r)^6;'
-        energy_function += 'sigma = R/rmin_scale;'        # sigma = 2^(-1/6) R
+        energy_function += 'LJ = x^2 - 2*x;'              # 12-6 with its minimum, -1, at r = R
+        energy_function += 'x = (R/r)^6;'
         energy_function += 'lam = lambda_table(id1, id2);'
         energy_function += 'R = R_table(id1, id2);'
 
         self.idr_non_bonded_force = mm.CustomNonbondedForce(energy_function)
         self.idr_non_bonded_force.addGlobalParameter('epsilon', epsilon_kj)
-        self.idr_non_bonded_force.addGlobalParameter('rmin_scale', 2.0 ** (1.0 / 6.0))
         self.idr_non_bonded_force.addTabulatedFunction(
             'lambda_table', mm.Discrete2DFunction(n_atoms, n_atoms, table_lam_ravel))
         self.idr_non_bonded_force.addTabulatedFunction(
@@ -889,9 +914,7 @@ class system:
 
         # Identical exclusion list to the 12-10-6 (OpenMM's CPU platform requires
         # every CustomNonbondedForce in a System to share one).
-        bonded_exclusions = [(b[0].index, b[1].index) for b in list(self.topology.bonds())]
-        self.idr_non_bonded_force.createExclusionsFromBonds(bonded_exclusions,
-                                                            self.bonded_exclusions_index)
+        self._add_exclusions(self.idr_non_bonded_force)
 
         # This force's domain: every pair touching an IDR bead, and nothing else --
         # the exact complement of the {folded} x {folded} group the 12-10-6 gets.
@@ -1173,9 +1196,17 @@ class system:
 
         if self.idr_non_bonded_force is not None:
             self.system.addForce(self.idr_non_bonded_force)
-            self.forceGroups['IDR Non-Bonded Energy'] = self.idr_non_bonded_force
+            self.forceGroups[self.idr_force_label] = self.idr_non_bonded_force
 
-    def dumpStructure(self, output_file: str) -> None:
+        if self.harmonicAngleForce is not None:
+            self.system.addForce(self.harmonicAngleForce)
+            self.forceGroups['Harmonic Angle Energy'] = self.harmonicAngleForce
+
+        if self.stackingForce is not None:
+            self.system.addForce(self.stackingForce)
+            self.forceGroups['Stacking Energy'] = self.stackingForce
+
+    def dumpStructure(self, output_file: str, native: bool = False) -> None:
         """
         Writes a structure file of the system in its current state.
 
@@ -1185,14 +1216,24 @@ class system:
         ----------
         output_file : string
             name of the PDB output file.
+        native : bool, optional (default: False)
+            Write the protein with its input coordinates: without energy minimization, and
+            without RNA beads that were appended to it.
 
         Returns
         -------
         None
         """
 
+        topology, positions = self.topology, self.positions
+        if native:
+            if self.rna_start is not None:
+                modeller = mm.app.Modeller(topology, positions)
+                modeller.delete([a for a in topology.atoms() if a.index >= self.rna_start])
+                topology = modeller.topology
+            positions = self.native_positions
         with open(output_file, 'w') as ff:
-            self.structure.writeFile(self.topology, self.positions, file=ff)
+            self.structure.writeFile(topology, positions, file=ff)
 
     def dumpTopology(self, output_file: str) -> None:
         """

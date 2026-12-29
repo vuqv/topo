@@ -107,8 +107,8 @@ description).
      -
    * - ``pdb_file``
      - str (``—``)
-     - yes
-     - Input structure (``.pdb`` / ``.cif``) used to build the model (topology, force field) and, by default, the initial coordinates.
+     - yes, unless ``rna_sequence`` is set
+     - Input structure (``.pdb`` / ``.cif``) used to build the model (topology, force field) and, by default, the initial coordinates. It may hold a protein in complex with one RNA chain, all-atom; do not set ``rna_sequence`` then. See :ref:`rna-from-structure`.
    * - ``model``
      - str (``topo``)
      - no
@@ -121,6 +121,34 @@ description).
      - str (``—``)
      - no
      - Path to a precomputed STRIDE output. If omitted, STRIDE is run automatically on the structure (and cached to ``{prefix}_stride.dat``).
+   * - RNA chain: optional, alone or with the protein of ``pdb_file``
+     -
+     -
+     -
+   * - ``rna_sequence``
+     - str (``—``)
+     - no
+     - Not needed when ``pdb_file`` contains the RNA. RNA sequence, 5′ to 3′, or the path of a FASTA / text file (``.fa``, ``.fasta``, ``.fna``, ``.txt``). T is read as U. ``rna_model = tis`` needs ``tcoupl = yes`` and cannot be combined with ``anneal``. See :ref:`rna-model`.
+   * - ``rna_model``
+     - str (``tis``)
+     - with ``calvados2`` or ``hps_urry`` in ``domain_def``
+     - RNA model: ``tis``, ``calvados2`` or ``hps_urry``. With disordered residues it must match their ``model:`` (``bt`` goes with ``tis``). See :ref:`rna-pairing`.
+   * - ``rna_seed``
+     - int (random)
+     - no
+     - Seed of the generated starting coordinates; not used for an RNA read from ``pdb_file``. The value used is written to ``<outname>_rna.json``.
+   * - ``rna_phosphate_charge``
+     - float (``-1``)
+     - no
+     - ``tis`` only. Charge of each phosphate. Change it only to compare with the published model.
+   * - ``rna_terminal_charge``
+     - float (``0``)
+     - no
+     - ``tis`` only. Charge of the phosphate after the last nucleotide.
+   * - ``rna_distance``
+     - float (``1.0``)
+     - no
+     - With ``pdb_file`` and ``rna_sequence``: starting distance (nm) between the protein and the closest RNA bead, over the periodic images too. A distance that does not fit in the box stops with an error. The direction and orientation follow ``rna_seed``.
    * - Integration & bonds
      -
      -
@@ -148,15 +176,15 @@ description).
    * - ``tcoupl``
      - bool (``yes``)
      - no
-     - Langevin thermostat on/off. (NVE is not used.)
+     - Langevin thermostat. Only ``yes`` is supported; ``no`` stops with an error when the control file is read.
    * - ``ref_t``
      - float [K] (``300``)
      - no
-     - Reference temperature. Used when ``tcoupl = yes``.
+     - Reference temperature.
    * - ``tau_t``
      - float [ps⁻¹] (``0.05``)
      - no
-     - Friction coefficient coupling the system to the heat bath. Used when ``tcoupl = yes``.
+     - Friction coefficient coupling the system to the heat bath.
    * - Temperature protocol (anneal / quench): optional, off by default
      -
      -
@@ -268,15 +296,15 @@ description).
    * - ``init_position``
      - str (``—``)
      - no
-     - Optional PDB of starting coordinates for a fresh run (atom count must match the system). If unset, the coordinates from ``pdb_file`` are used. Ignored on a successful restart (coordinates come from the checkpoint).
+     - Optional PDB of starting coordinates for a fresh run (atom count must match the system). With several copies the file must hold all of them, each with its own start if you like. The coordinates are used as they are: ``minimize`` and ``rna_distance`` do not apply. If unset, the coordinates from ``pdb_file`` are used. Ignored on a successful restart (coordinates come from the checkpoint).
    * - ``restart``
      - bool (``no``)
      - no
-     - Restart from ``checkpoint`` instead of the PDB coordinates. Forces ``minimize = no``.
+     - Restart from ``checkpoint`` instead of the PDB coordinates; ``minimize`` is then ignored. If the checkpoint does not exist, the run starts fresh. With ``rna_model = tis``, ``ref_t`` must be the temperature of the checkpoint.
    * - ``minimize``
      - bool (``yes``)
      - no
-     - Energy-minimize the input structure before dynamics. Forced ``no`` when ``restart = yes``.
+     - Energy-minimize the input structure before dynamics. Ignored when a checkpoint is loaded.
    * - Hardware
      -
      -
@@ -313,8 +341,8 @@ Bond treatment (``constraints``)
     two modes are mutually exclusive.
 
 Temperature / pressure coupling
-    ``ref_t`` and ``tau_t`` are only consumed when ``tcoupl = yes``; ``ref_p``
-    and ``frequency_p`` only when ``pcoupl = yes``. Pressure coupling additionally
+    Every run uses the Langevin thermostat with ``ref_t`` and ``tau_t``; ``ref_p``
+    and ``frequency_p`` are only used when ``pcoupl = yes``. Pressure coupling additionally
     requires ``pbc = yes`` (asserted at parse time).
 
 Temperature protocol (``anneal`` / ``t_high`` / ``anneal_*``)

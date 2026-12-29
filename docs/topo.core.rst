@@ -5,7 +5,7 @@ topo.core package
 
    The ``models`` and ``system`` modules have dedicated, curated pages:
    :doc:`modules/models` and :doc:`modules/system`. Only the ``geometry``
-   helper module is documented here to avoid duplicate API entries.
+   and ``rna`` modules are documented here to avoid duplicate API entries.
 
 Submodules
 ----------
@@ -17,3 +17,10 @@ topo.core.geometry module
    :members:
    :show-inheritance:
    :undoc-members:
+
+topo.core.rna module
+--------------------
+
+.. automodule:: topo.core.rna
+   :members:
+   :show-inheritance:

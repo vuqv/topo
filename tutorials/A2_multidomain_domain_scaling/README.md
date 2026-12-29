@@ -11,7 +11,7 @@ multidomain enzyme.
 
 ![1AKE 300 K trajectory](img/process.gif)
 
-*The run: Langevin dynamics at 300 K; per-domain and interface `nscale` keep both domains folded.*
+*Langevin dynamics at 300 K (7.5 ns), aligned on domain A. Blue: domain A. Orange: domain B, which opens and closes and loses part of its native contacts with these `nscale` values.*
 
 ---
 
@@ -62,6 +62,10 @@ Reading it out:
   (including contacts *between* the two segments) scaled by 1.1556.
 - Domain B = residues 118–165; B–B contacts scaled by 1.6871.
 - A–B interface contacts scaled by 1.8611.
+
+![The two domains of 1AKE and the scale of each native contact](img/contact_map.png)
+
+*Left: the two domains. Right: every native contact, with the scale it gets. The blue contacts far from the diagonal, between residues 1–117 and 166–214, join the two segments of domain A.*
 
 > **Note:** an unspecified interface defaults to scale 1.0 (native contacts
 > kept, unscaled): the scaling only *modulates* contacts that already exist in

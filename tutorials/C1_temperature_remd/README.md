@@ -14,6 +14,10 @@ You will simulate a small protein at ten temperatures, then calculate:
 
 The protein is 1JO8, an SH3 domain of 58 residues. The model is TOPO's usual one-bead-per-residue model ([theory](../usage/model_theory.rst)).
 
+![1JO8 at 298 K and at 400 K](img/00_two_states.png)
+
+*The two states this tutorial counts: 12 frames each from ordinary simulations (15 ns) below and above the melting temperature. Q is the fraction of native contacts. Orange: helix. Blue: strands. Grey: the rest. These two runs are not part of the REMD data.*
+
 **The answer you should reach:**
 
 | Quantity | Value |

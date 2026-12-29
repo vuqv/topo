@@ -9,7 +9,7 @@ simplest possible configuration.
 ![P0CX28 300 K trajectory](img/process.gif)
 
 *The run: 3 000-step Langevin dynamics at 300 K; the calibrated `nscale`
-keeps the fold stable. CA trace coloured N→C (blue→red).*
+keeps the fold stable. Orange: helix. Blue: strands. Grey: the rest.*
 
 ---
 
@@ -23,6 +23,10 @@ keeps the fold stable. CA trace coloured N→C (blue→red).*
 | `run_simulation.py` | The runner (reads `md.ini`, builds the model, runs MD); a thin shim to `topo.mdrun`, so `topo-mdrun -f md.ini` is equivalent. |
 
 ## Background concepts
+
+![From all atoms to one bead per residue with native contacts](img/coarse_graining.png)
+
+*What TOPO does with the PDB file. Blue: alpha-carbons. Orange lines: residue pairs in contact in the native structure (heavy atoms within 4.5 Å, more than 3 residues apart).*
 
 - Coarse-graining. TOPO reads your all-atom PDB but keeps one bead per
   residue at the alpha-carbon position. A 106-residue protein → 106 particles.
@@ -103,6 +107,10 @@ head traj/traj.log
 The columns are step, time (ps), potential / kinetic / total energy (kJ/mol),
 temperature (K), speed, and remaining time. A stable temperature near 300 K and
 a non-exploding potential energy mean the run is healthy.
+
+![Potential energy and temperature of the run](img/log.png)
+
+*`traj.log` of this run. The energy rises at first because the run starts at the energy minimum. The temperature of such a small system fluctuates widely; look at its mean.*
 
 ## Try next
 

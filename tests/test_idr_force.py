@@ -115,7 +115,6 @@ def _ah_context(expr, R, eps, eps_ev):
     """A 2-particle OpenMM context evaluating ``expr`` for one pair."""
     f = mm.CustomNonbondedForce(expr)
     f.addGlobalParameter("epsilon", eps_ev)
-    f.addGlobalParameter("rmin_scale", 2.0 ** (1.0 / 6.0))
     f.addTabulatedFunction("lambda_table", mm.Discrete2DFunction(2, 2, [eps / eps_ev] * 4))
     f.addTabulatedFunction("R_table", mm.Discrete2DFunction(2, 2, [R] * 4))
     f.addPerParticleParameter("id")

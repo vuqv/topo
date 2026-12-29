@@ -12,7 +12,7 @@ a GPU.
 
 ![10-copy trajectory](img/process.gif)
 
-*The run: every copy evolves independently, giving 10 trajectories per run to split apart for analysis.*
+*The 10 copies start from the same structure and evolve independently, giving 10 trajectories per run. They are placed on a grid for display.*
 
 ---
 
@@ -121,6 +121,10 @@ import MDAnalysis as mda
 u = mda.Universe("traj/traj.psf", "traj/traj_0.dcd")
 # RMSD, Q, Rg, ... per independent trajectory
 ```
+
+![RMSD of each copy against time](img/rmsd.png)
+
+*RMSD of each copy from the common starting structure, in the colors of the movie. The copies get different random forces and separate within a few picoseconds. (`nstxout = 100` for this figure.)*
 
 ## Notes & tips
 

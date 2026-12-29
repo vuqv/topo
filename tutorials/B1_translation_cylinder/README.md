@@ -14,7 +14,7 @@ it can fold co-translationally as it extrudes and once it clears the bore.
 
 ![full protein synthesis and ejection through the tunnel](img/process.gif)
 
-*Protein synthesis → ejection. The chain (N→C rainbow beads) grows from the PTC (C-terminus, red) and extrudes N-terminus-first down the transparent blue bore (with the red closed PTC cap and the translucent grey exit-face wall), emerges past the wall, and folds into the ejected protein just outside the tunnel.*
+*Synthesis, then release. The chain grows from the closed end of the tunnel (red cap) and comes out N-terminus first. Orange: residues inside the tunnel. Blue: residues past the exit wall (grey).*
 
 ## The cylinder ribosome model (`topo.csp.cylinder`)
 
@@ -80,6 +80,10 @@ protein diffuses out of the tunnel and folds in the cytosol.
 ```ini
 ejection_steps     = 300_000   # use a LONG run so the protein can clear the tunnel
 ```
+
+![Residues past the exit, and native contacts during and after synthesis](img/folding.png)
+
+*The run of this tutorial. Left: the first residues come out at a chain length of about 73. Middle: native contacts formed (blue) and those whose two residues have both been made (dashed). Right: after release. About 50 of the 146 contacts are formed and the number does not grow in 4.5 ns, so the protein leaves the tunnel but does not fold in this demo. Folding needs a much longer `ejection_steps`.*
 
 ## Visualize / validate
 

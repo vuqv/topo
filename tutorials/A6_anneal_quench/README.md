@@ -13,7 +13,7 @@ first. This tutorial reuses the same single-domain protein (`P0CX28`) and its ca
 
 ![unfold then refold trajectory](img/process.gif)
 
-*Temperature protocol (unfold → refold). The quench phase at 600 K unfolds the chain (native contacts break), then the T-jump back to 300 K lets it refold. CA trace coloured N→C (blue→red).*
+*Unfolding at 600 K, then refolding after the T-jump to 300 K. This movie uses longer phases than the demo (40 000 and 400 000 steps). Q is the fraction of native contacts. Orange: helix. Blue: strands. Grey: the rest.*
 
 ---
 
@@ -180,6 +180,10 @@ For a real study you'd track the fraction of native contacts *Q* with
 `traj_quench.dcd` (the hot hold) and climb back toward 1 across `traj.dcd` (the
 `ref_t` production). With the tiny demo step counts here this is only
 illustrative: increase `anneal_steps` and `md_steps` for a meaningful curve.
+
+![Temperature and Q in the demo runs and in a longer run](img/quench.png)
+
+*Shading: quench phase. Left: the two demo runs. The hold is too short to unfold the protein: Q only falls to about 0.5. Right: the same T-jump with `anneal_steps = 40_000` and `md_steps = 400_000`. Q falls to about 0.1 and recovers to 0.65 in 6 ns, still below the 0.81 of a run at 300 K that was never heated (dotted line): this copy has not fully refolded.*
 
 ## Annealing + restart
 
