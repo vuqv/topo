@@ -38,9 +38,6 @@ topo-cylinder = "topo.csp.cylinder:cylinder"
 # Console command to stitch the CSP per-residue/-stage trajectories into one VMD
 # movie: `topo-csp-movie -o synth_out`
 topo-csp-movie = "topo.csp.movie:main"
-# Console command to cut a cold-start template out of a finished synthesis
-# (topo.csp.coldstart): `topo-csp-coldstart -o synth_out -L 60 --ribosome r.pdb`
-topo-csp-coldstart = "topo.csp.coldstart:main"
 # Console command to pre-generate a fastest/slowest synonymous-codon mRNA for a protein
 # (same prep the runners do for `mrna = fastest/slowest`):
 # `topo-make-mrna --pdb prot.pdb --codon-times table.txt --mode fastest`

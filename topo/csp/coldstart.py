@@ -277,7 +277,7 @@ def build(run_root, length: int, residues: int, ribosome_pdb, out=None,
 
 def main(argv: Optional[List[str]] = None) -> None:
     """``python -m topo.csp.coldstart`` -- build a template from a finished synthesis."""
-    ap = argparse.ArgumentParser(prog="topo-csp-coldstart", description=build.__doc__)
+    ap = argparse.ArgumentParser(prog="python -m topo.csp.coldstart", description=build.__doc__)
     ap.add_argument("-o", "--out-root", required=True, help="the synthesis output root")
     ap.add_argument("-L", "--length", type=int, required=True, help="nascent length to cut from")
     ap.add_argument("-n", "--residues", type=int, default=60, help="residues to keep")

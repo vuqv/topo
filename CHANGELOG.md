@@ -13,8 +13,9 @@ All notable changes to TOPO are documented here. The format is loosely based on
   each of the four shipped ribosomes now carries one, so late starts need no new
   key; `cold_start_pdb` points elsewhere. A template records the ribosome's name
   and SHA-256, and a mismatch is fatal for the automatic pairing and advisory for
-  one named by `cold_start_pdb`. Build them with `python -m topo.csp.coldstart`
-  (also installed as `topo-csp-coldstart`).
+  one named by `cold_start_pdb`. Build them with `python -m topo.csp.coldstart`.
+  Cold starting is a feature of `topo-csp`, reached by setting `L0` above 1; the
+  builder is a one-off preparation step with no console command of its own.
 - **Unstructured RNA chain, alone or with a protein** (`rna_sequence` in `md.ini`, or
   `topo.models.buildRNAModel` / `buildProteinRNAModel`), `rna_model = tis`, the default:
   three beads per nucleotide with
