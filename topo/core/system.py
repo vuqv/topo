@@ -430,9 +430,8 @@ class system:
         """
         Change the forcefield parameters for bonded terms.
 
-        Set the harmonic bond constant force parameters. The input can be
-        a float, to set the same parameter for all force interactions, or
-        a list, to define a unique parameter for each force interaction.
+        Set the harmonic bond constant of every bond to the model's
+        ``bond_force_constant``: the k of E = 1/2 k (r - r0)^2, in kJ/mol/nm^2.
 
         Parameters
         ----------
@@ -529,7 +528,7 @@ class system:
             - The keys are 2-tuples for two atom items in :code:`self.topology.atoms` attribute.
             - The values are a 2-tuple of parameters in the following order:
                 - first  -> bond0 (quantity)
-                - second -> k (float) (measured in unit of kj/mol/nm^2)
+                - second -> k (float) of the 1/2 k form above (measured in unit of kj/mol/nm^2)
 
 
         Returns
@@ -1479,14 +1478,14 @@ class system:
                 For example, use in set bond force constant:
                 in the :code:`getBond()`, we set :code:`bond_length` to the first item of tuple, 
                 so lack of bond force constant.
-                In :code:`setBondForceConstants(8368.0)`: parameter passed is 8368.0, 
+                In :code:`setBondForceConstants()`: parameter passed is 41840.0, 
                 :code:`setBondForceConstants(param)` calls to this function. Term is self.bonds, item looks like: 
                 :code:`item: (<Atom 0 (CA) of chain 0 residue 0 (MET)>, <Atom 1 (CA) of chain 0 residue 1 (ASP)>)`
                 :code:`term[item]` (before calling this function): :code:`(Quantity(value=0.382, unit=nanometer), None)`
                 we take all values except the last (bond force constant which is currently :code:`None` = no parameters:
                 :code:`(Quantity(value=0.382, unit=nanometer),)`: a tuple
                 after calling this function:
-                :code:`term[item]: (Quantity(value=0.382, unit=nanometer), 8368.0)`
+                :code:`term[item]: (Quantity(value=0.382, unit=nanometer), 41840.0)`
                 :code:`[tuple+tuple = tuple]`
                 """
                 term[item] = term[item][:-1] + (parameters,)

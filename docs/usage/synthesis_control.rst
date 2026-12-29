@@ -86,7 +86,7 @@ Example control files
 
         ; --- analytic exit tunnel (cylinder only) ---
         tunnel_radius = 0.9 ; tunnel_length = 10.0 ; tunnel_x_lo = 0.0
-        tunnel_center = 0.0, 0.0 ; tunnel_k = 8368
+        tunnel_center = 0.0, 0.0 ; tunnel_k = 16736
 
         ejection_steps = 300000 ; resume = auto
         device = GPU ; ppn = 4 ; outdir = synth_out
@@ -210,11 +210,11 @@ per length: STRIDE / contact analysis are never re-run).
      - int (``5000``)
      - Trajectory (DCD) and log output interval, in steps.
    * - ``constraints``
-     - str (``AllBonds``)
-     - Bond treatment. Rigid ``AllBonds`` is the default and is stable because each new residue is seeded at the equilibrium peptide-bond length. Set ``None`` for flexible harmonic bonds.
+     - str (``None``)
+     - Bond treatment. Flexible harmonic bonds (``None``) are the default; set ``AllBonds`` for rigid bonds. Both are stable because each new residue is seeded at the equilibrium peptide-bond length.
    * - ``restraint_k``
-     - float [kJ/mol/nm²] (``83680``)
-     - Stiffness of the C-terminus harmonic restraint to the PTC target (= 200 kcal/mol/Å²).
+     - float [kJ/mol/nm²] (``167360``)
+     - Stiffness k of the C-terminus restraint to the PTC target, U = ½k·\|r − r₀\|². See :ref:`theory-half`.
    * - ``minimize``
      - bool (``yes``)
      - Energy-minimize each seeded structure before running that stage's MD.
@@ -315,8 +315,8 @@ replaces the explicit ribosome beads. Read only from ``cylinder.ini``.
      - ``0.0, 0.0``
      - Tunnel axis ``(y0, z0)`` (nm). The axis runs along +x.
    * - ``tunnel_k``
-     - ``8368``
-     - Wall stiffness (kJ/mol/nm² = 20 kcal/mol/Å²).
+     - ``16736``
+     - Wall stiffness k in kJ/mol/nm², U = ½k·(depth in the wall)². See :ref:`theory-half`.
    * - ``tunnel_mouth_round``
      - ``0.2``
      - Mouth-corner fillet radius ``rho`` (nm); rounds the 90° inner corner so the potential is continuous.
@@ -375,11 +375,10 @@ Kinetics and step counts (``scale_factor`` / ``time_stage_1`` / ``time_stage_2``
 Bond treatment and PTC geometry (``constraints``)
     The PTC-geometry optimization is always on: each new residue is seeded one
     equilibrium peptide bond (0.381 nm) from the previous C-terminus, clear of the
-    excluded volume, so rigid ``constraints = AllBonds`` (the CSP default) seeds and
-    minimizes cleanly without the dt-halving guard firing. The cylinder runner seeds each
+    excluded volume, so flexible bonds (``constraints = None``, the default) and rigid
+    ``constraints = AllBonds`` both seed and minimize cleanly. The cylinder runner seeds each
     new residue one equilibrium bond deeper than its restraint point, which likewise keeps
-    ``AllBonds`` stable (its example uses ``None`` historically; either works). Set
-    ``None`` for flexible harmonic bonds.
+    either treatment stable.
 
 C-terminus restraint (``trna_tether`` / ``restraint_k``)
     Each new residue is added at the PTC and translocated A→P over the three stages
@@ -389,7 +388,7 @@ C-terminus restraint (``trna_tether`` / ``restraint_k``)
 
     * ``trna_tether = no`` (default): position restraint to a fixed point. The
       C-terminal bead is pulled by a single harmonic spring (stiffness ``restraint_k``,
-      default 83680 kJ/mol/nm² = 200 kcal/mol/Å²) toward a fixed point in space: the
+      default 167360 kJ/mol/nm², in U = ½k·\|r − r₀\|²) toward a fixed point in space: the
       A-site or P-site target computed once per residue by ``optimal_ptc_targets``
       (the two points sit one equilibrium peptide bond, 0.381 nm, apart and clear of the
       ribosome). This constrains only *where* the C-terminus sits, not which way the
@@ -418,7 +417,7 @@ C-terminus restraint (``trna_tether`` / ``restraint_k``)
 
     ``restraint_k`` sets the spring stiffness of the position restraint only (the
     ``no`` mode). The tether-mode ``N–R`` bond uses a fixed internal constant of the same
-    magnitude (200 kcal/mol/Å²) and does not read ``restraint_k``, so changing that
+    magnitude and does not read ``restraint_k``, so changing that
     key has no effect under ``trna_tether = yes``. (``topo-cylinder`` has no tRNA tether:
     it always restrains the C-terminus to the on-axis PTC point.)
 

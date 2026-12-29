@@ -9,7 +9,8 @@ The TOPO force-field constants are defined in
   (+1) are charged; all others are neutral. The full table is in
   :doc:`../usage/model_theory`.
 - Bonded constants: ``bond_length_protein`` = 0.381 nm,
-  ``bond_force_constant`` = 20920 kJ mol\ :sup:`-1` nm\ :sup:`-2`, and the
+  ``bond_force_constant`` = 41840 kJ mol\ :sup:`-1` nm\ :sup:`-2` (for the
+  :math:`\tfrac12 k (r-r_0)^2` form), and the
   ``bonded_exclusions_index`` = 2 rule (pairs two or fewer bonds apart, i.e.
   1–2 bonded and 1–3 angle neighbours, are excluded from the non-bonded forces).
 - Sequence-dependent dihedral parameters: periodic-torsion phases and force

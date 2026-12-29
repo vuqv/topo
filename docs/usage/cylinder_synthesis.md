@@ -70,7 +70,7 @@ plus the closed PTC end:
 
 ```text
 S   = { x < x_exit AND d > r } ∪ { x < x_lo },   d = |(y,z) − (y0,z0)|
-U   = k·max(0, pen)²  +  k·min(0, x − x_lo)²
+U   = ½k·max(0, pen)²  +  ½k·min(0, x − x_lo)²
 pen = (rounded) min( x_exit − x , d − r )        # 0 outside S; > 0 inside S
 ```
 
@@ -81,7 +81,7 @@ never off-axis. The 90° inner corner at the mouth is rounded by a fillet of rad
 `rho = tunnel_mouth_round` so the potential stays continuous and the MD stays stable.
 
 The C-terminus is position-restrained on the tunnel axis at the PTC `(x_lo, y0, z0)`
-(stiffness `restraint_k`). Each new residue is *seeded* one equilibrium peptide bond
+(`U = ½k·|r − r₀|²` with `k = restraint_k`). Each new residue is *seeded* one equilibrium peptide bond
 (0.381 nm) deeper than that rest point (toward the closed PTC end) so the new
 `L-1↔L` bond starts at its equilibrium length instead of collapsed onto the previous
 C-terminus; the restraint and the closed-end wall then lift the new residue back onto the

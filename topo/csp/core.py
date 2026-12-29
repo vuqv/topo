@@ -84,9 +84,11 @@ CG_BOND_LENGTH_NM = 0.381
 # Tunnel / exit axis: the working ribosome is X-aligned (oriented by the
 # assets/csp/prepare_ribosome pipeline), so the chain extrudes toward +x.
 TUNNEL_AXIS = np.array([1.0, 0.0, 0.0])
-# Default C-terminus position-restraint force constant (kJ/mol/nm^2 = OpenMM units;
-# 83680 = 200 kcal/mol/A^2). Used only in the non-tether (position-restraint) mode.
-RESTRAINT_K_KJ = 83680.0
+# Every harmonic term of TOPO is E = 1/2 k x^2. O'Brien's constants are printed for E = K x^2,
+# so k = 2 K here.
+# Default C-terminus position-restraint force constant, in kJ/mol/nm^2:
+# 2 * 200 kcal/mol/A^2 * 418.4. Used only in the non-tether (position-restraint) mode.
+RESTRAINT_K_KJ = 167360.0
 
 # --- per-stage stability guard --------------------------------------------
 # The seeded structure is integrated at a 15 fs timestep with flexible (un-
@@ -113,8 +115,8 @@ STABILITY_MAX_ATTEMPTS = 6
 #   aminoacyl/peptidyl-tRNA bond lengths + the equilibrium peptide bond.
 _PTC_D_A_NM, _PTC_D_P_NM = 0.427, 0.476        # tRNA bond lengths (nm; O'Brien 4.27/4.76 A)
 _PTC_PEPTIDE_NM = 0.381                          # equilibrium peptide bond (nm; 3.81 A)
-# Orienting-angle / improper restraint force constant: O'Brien 25 kcal/mol/rad^2 in kJ/mol/rad^2.
-_PTC_ANGLE_K_KJ = 25.0 * 4.184                   # = 104.6 kJ/mol/rad^2
+# Orienting-angle / improper force constant, E = 1/2 k x^2: 2 * O'Brien's 25 kcal/mol/rad^2.
+_PTC_ANGLE_K_KJ = 2.0 * 25.0 * 4.184             # = 209.2 kJ/mol/rad^2
 # (The excluded-volume well depth is topo.csp.ribosome.RIBO_NC_EPS_KJ, kJ/mol.)
 
 
@@ -207,7 +209,7 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
     mA = np.ones(ribo.n, bool); mA[iRA] = False             # O'Brien exclusions
     mP = np.ones(ribo.n, bool); mP[iRP] = False
     ka, eps = _PTC_ANGLE_K_KJ, RIBO_NC_EPS_KJ               # kJ/mol/rad^2 , kJ/mol
-    kb = RESTRAINT_K_KJ                                      # tRNA bond k (kJ/mol/nm^2; O'Brien 200 kcal/mol/A^2)
+    kb = RESTRAINT_K_KJ                                      # tRNA bond k of 1/2 k x^2 (kJ/mol/nm^2)
 
     def _ang(p, q, r):
         """Bond angle p-q-r (rad), the angle at vertex ``q``.
@@ -301,11 +303,12 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
             Total energy (kJ/mol).
         """
         A, P = x[:3], x[3:]
-        E = kb * (np.linalg.norm(A - RA) - _PTC_D_A_NM) ** 2     # soft A-tRNA bond
-        E += kb * (np.linalg.norm(P - RP) - _PTC_D_P_NM) ** 2    # soft P-tRNA bond
-        E += ka * (_ang(A, RA, PA) - d2r(106)) ** 2 + ka * (_ang(A, RA, U2A) - d2r(127)) ** 2
-        E += ka * (_ang(P, RP, PP) - d2r(117)) ** 2 + ka * (_ang(P, RP, U2P) - d2r(130)) ** 2
-        E += ka * (_dih(A, RA, PA, U2A) - d2r(128)) ** 2 + ka * (_dih(P, RP, PP, U2P) - d2r(-161)) ** 2
+        E = 0.5 * kb * (np.linalg.norm(A - RA) - _PTC_D_A_NM) ** 2     # soft A-tRNA bond
+        E += 0.5 * kb * (np.linalg.norm(P - RP) - _PTC_D_P_NM) ** 2    # soft P-tRNA bond
+        h = 0.5 * ka
+        E += h * (_ang(A, RA, PA) - d2r(106)) ** 2 + h * (_ang(A, RA, U2A) - d2r(127)) ** 2
+        E += h * (_ang(P, RP, PP) - d2r(117)) ** 2 + h * (_ang(P, RP, U2P) - d2r(130)) ** 2
+        E += h * (_dih(A, RA, PA, U2A) - d2r(128)) ** 2 + h * (_dih(P, RP, PP, U2P) - d2r(-161)) ** 2
         return E + _ev(A, mA) + _ev(P, mP)
 
     # Deterministic full-sphere (Fibonacci) multistart over the new-residue offset
@@ -452,7 +455,7 @@ def write_subset_structure(full_pdb: str, L: int, out_pdb: str) -> None:
 # Length-L model build (dedicated build-once-subset path)
 # --------------------------------------------------------------------------
 def build_length_model(sub_pdb: str, R_L: np.ndarray, eps_L: np.ndarray,
-                       constraints="AllBonds", model: str = "topo",
+                       constraints=None, model: str = "topo",
                        nascent_rmin_2: Optional[np.ndarray] = None,
                        idr: Optional[dict] = None):
     """Build a length-``L`` TOPO model, injecting the ``L x L`` contact subset.
@@ -475,7 +478,7 @@ def build_length_model(sub_pdb: str, R_L: np.ndarray, eps_L: np.ndarray,
     R_L, eps_L : numpy.ndarray
         The ``L x L`` contact well-position (nm) and well-depth (kJ/mol) blocks.
     constraints : str or None
-        ``'AllBonds'`` (rigid, default) or ``None`` (flexible harmonic bonds) --
+        ``None`` (flexible harmonic bonds, default) or ``'AllBonds'`` (rigid) --
         same semantics as :meth:`buildCoarseGrainModel`.
     nascent_rmin_2 : numpy.ndarray or None
         Per-residue collision radius Rmin/2 (nm), length ``L``, for the nascent chain
@@ -635,11 +638,22 @@ def seed_positions(prev_final: np.ndarray, seed_point: np.ndarray) -> np.ndarray
 # --------------------------------------------------------------------------
 # C-terminus restraint
 # --------------------------------------------------------------------------
+def warn_old_force_constant(key: str, value: float, old_default: float) -> None:
+    """Warn if a control file sets a force constant to its default from before 2026-12-30.
+
+    ``restraint_k`` and ``tunnel_k`` were the k of ``k x^2`` until then and are the k of
+    ``1/2 k x^2`` now, so an old value gives half of the old stiffness.
+    """
+    if value == old_default:
+        print(f"[warning] {key} = {value:g} is the old default, for k x^2. The energy is now "
+              f"1/2 k x^2: use {2 * value:g} for the same stiffness.")
+
+
 def add_cterm_restraint(system: mm.System, particle_index: int,
                         anchor_nm: np.ndarray, k: float) -> mm.Force:
     """Add a harmonic restraint pulling one particle toward a fixed anchor.
 
-    ``U = k * ((x-x0)^2 + (y-y0)^2 + (z-z0)^2)`` via a ``CustomExternalForce``.
+    ``U = 1/2 k ((x-x0)^2 + (y-y0)^2 + (z-z0)^2)`` via a ``CustomExternalForce``.
     Only the current C-terminus (``particle_index = L-1``) is restrained -- to the
     P-anchor -- so the tether hand-off between lengths is automatic (each rebuilt
     step restrains only its own C-terminus). ``k`` is the force constant in OpenMM
@@ -661,14 +675,14 @@ def add_cterm_restraint(system: mm.System, particle_index: int,
     anchor_nm : numpy.ndarray
         The fixed anchor position ``(x0, y0, z0)`` in nm (the P-anchor target).
     k : float
-        Harmonic force constant in OpenMM units (kJ/mol/nm^2).
+        Force constant of ``U = 1/2 k |r - r0|^2``, in kJ/mol/nm^2.
 
     Returns
     -------
     openmm.Force
         The added ``CustomExternalForce`` restraint.
     """
-    restraint = mm.CustomExternalForce("k*((x-x0)^2+(y-y0)^2+(z-z0)^2)")
+    restraint = mm.CustomExternalForce("0.5*k*((x-x0)^2+(y-y0)^2+(z-z0)^2)")
     for p in ("k", "x0", "y0", "z0"):
         restraint.addPerParticleParameter(p)
     restraint.addParticle(int(particle_index),
@@ -878,18 +892,17 @@ class RunParams:
     nstout: int = 5000
     device: str = "CPU"
     ppn: int = 1
-    # Rigid ('AllBonds') bonds by default. The CSP runner always seeds each new residue
+    # Flexible harmonic bonds by default (None). The CSP runner always seeds each new residue
     # at the optimal A-site target -- one equilibrium peptide bond (0.381 nm) from the
     # previous C-terminus (:func:`optimal_ptc_targets`, the PTC-geometry optimization is
-    # always on) -- so the always-present bond starts at its equilibrium length and rigid
-    # constraints seed/minimize cleanly at 15 fs (no dt-halving needed). Set to ``None``
-    # for flexible harmonic bonds if you prefer; the equilibrium seeding keeps either
-    # stable. The PTC optimization also supplies the C-terminus restraint targets
-    # (a_target/p_target) and the tunnel-wall plane, and requires the ribosome to carry
+    # always on) -- so the always-present bond starts at its equilibrium length and the
+    # chain seeds/minimizes cleanly at 15 fs. Set to ``'AllBonds'`` for rigid bonds; the
+    # equilibrium seeding keeps either stable. The PTC optimization also supplies the
+    # C-terminus restraint targets (a_target/p_target) and the tunnel-wall plane, and requires the ribosome to carry
     # tRNA beads under the expected names (segids ``AtR``/``PtR``, resid 76, beads
     # ``R``/``P``/``BR2``); a ribosome without a well-formed PTC makes it fail.
-    constraints: object = "AllBonds"
-    restraint_k: float = RESTRAINT_K_KJ   # kJ/mol/nm^2 (= 200 kcal/mol/A^2)
+    constraints: object = None
+    restraint_k: float = RESTRAINT_K_KJ   # E = 1/2 k |r-r0|^2; kJ/mol/nm^2
     # Nascent per-residue excluded-volume radius (Rmin/2) for the NC<->ribosome 12-10-6 force:
     #   "kb"     -> per-residue Karanicolas-Brooks collision diameter from the native structure
     #               (Option A; O'Brien's actual nascent A_i radii). DEFAULT.
@@ -920,7 +933,7 @@ class RunParams:
     # structure** by the CSP runner (the lower C-terminus hold plane =
     # min(A-target.x, P-target.x)) so it can never go stale when the structure
     # changes (left None here; the runner fills it in before run_length), and
-    # tunnel_wall_k is a **fixed model constant** (O'Brien's 20 kcal/mol/A^2). Only the
+    # tunnel_wall_k is a **fixed model constant** (O'Brien's 20 kcal/mol/A^2 of K x^2, k = 2 K). Only the
     # `tunnel_wall` on/off toggle is exposed.
     tunnel_wall: bool = True
     tunnel_wall_x0_nm: Optional[float] = None

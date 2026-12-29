@@ -35,10 +35,10 @@ carbon. The Hamiltonian is
 with the terms summarised below (full details and constants:
 :doc:`../usage/model_theory`).
 
-Bonds. Rigid distance constraints at :math:`r_0 = 0.381` nm by default
-(``constraints = AllBonds``); or, with ``constraints = None``, a harmonic force
-:math:`U_\mathrm{bond} = \tfrac12 k_b (r-r_0)^2`,
-:math:`k_b = 20920\ \mathrm{kJ\,mol^{-1}\,nm^{-2}}`.
+Bonds. A harmonic force by default (``constraints = None``),
+:math:`U_\mathrm{bond} = \tfrac12 k_b (r-r_0)^2` with :math:`r_0 = 0.381` nm and
+:math:`k_b = 41840\ \mathrm{kJ\,mol^{-1}\,nm^{-2}}`; or, with
+``constraints = AllBonds``, rigid distance constraints at :math:`r_0`.
 
 Angles (bimodal Gaussian).
 

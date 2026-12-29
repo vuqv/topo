@@ -144,24 +144,68 @@ Bonds
 Adjacent Cα beads are held at the canonical virtual-bond length. TOPO offers two
 mutually exclusive treatments, selected by ``constraints`` in ``md.ini``:
 
-* Rigid (default, ``constraints = AllBonds``). Each bond is a *holonomic
-  distance constraint* at the equilibrium length: there is no harmonic bond
-  force. Removing the stiff bond-stretch vibration is what lets TOPO use a
-  large 15 fs (0.015 ps) time step.
-
-* Flexible (``constraints = None``). Each bond is instead a harmonic spring
+* Flexible (default, ``constraints = None``). Each bond is a harmonic spring
   and there are no constraints:
 
   .. math::
 
      U_\mathrm{bond}(r) = \tfrac{1}{2}\,k_b\,(r - r_0)^2
 
-  with force constant :math:`k_b = 20920\ \mathrm{kJ\,mol^{-1}\,nm^{-2}}`
-  (= 50 kcal mol\ :sup:`-1` Å\ :sup:`-2`). Flexible bonds are physically softer
-  but require a smaller time step.
+  with force constant :math:`k_b = 41840\ \mathrm{kJ\,mol^{-1}\,nm^{-2}}`.
+  This is 50 kcal mol\ :sup:`-1` Å\ :sup:`-2` in the CHARMM form
+  :math:`K_b (r - r_0)^2`, which has no factor 1/2: 50 × 4.184 × 100 = 20920,
+  times 2 for the OpenMM form above. The beads are heavy, so the bond period
+  (about 160 fs or more) is long enough for the 15 fs (0.015 ps) time step.
+
+* Rigid (``constraints = AllBonds``). Each bond is a *holonomic distance
+  constraint* at the equilibrium length and there is no harmonic bond force.
+  On a GPU this is slower: OpenMM solves up to 1,024 constraints on a single
+  workgroup of 128 threads.
 
 In both cases the equilibrium length is :math:`r_0 = 0.381\ \mathrm{nm}` for
 protein Cα–Cα bonds (0.5 nm is reserved for nucleic backbones).
+
+.. _theory-half:
+
+.. rubric:: Harmonic terms: always ½ k x²
+
+Every harmonic term of TOPO, in the code, the control files and these pages, is
+:math:`E = \tfrac12 k x^2`, the form of OpenMM's built-in forces. Papers and CHARMM files often
+print :math:`K` for :math:`E = K x^2`, without ½; the same spring then has :math:`k = 2K`
+(1 kcal/mol/Å² = 418.4 kJ/mol/nm²).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 30 30
+
+   * - Term
+     - TOPO: k of :math:`\tfrac12 k x^2`
+     - Published: K of :math:`K x^2`
+   * - Protein bond, ``bond_force_constant``
+     - 41840 kJ/mol/nm²
+     - 50 kcal/mol/Å²
+   * - RNA ``tis``, bonds P–S, S–P, S–B
+     - 19246.4, 53555.2, 8368 kJ/mol/nm²
+     - 23, 64, 10 kcal/mol/Å²
+   * - RNA ``tis``, angles
+     - 167.36, 41.84 kJ/mol/rad²
+     - 20, 5 kcal/mol/rad²
+   * - C-terminus restraint, ``restraint_k``
+     - 167360 kJ/mol/nm²
+     - 200 kcal/mol/Å²
+   * - Tunnel wall, and ``tunnel_k`` of the cylinder
+     - 16736 kJ/mol/nm²
+     - 20 kcal/mol/Å²
+   * - tRNA tether, bond
+     - 167360 kJ/mol/nm²
+     - 200 kcal/mol/Å²
+   * - tRNA tether, angles and improper
+     - 209.2 kJ/mol/rad²
+     - 25 kcal/mol/rad²
+
+``restraint_k`` and ``tunnel_k`` were the constants of :math:`k x^2` before 2026-12-30: double the
+value in an older control file. The bimodal angle potential below and the stacking term of
+``tis`` are not harmonic; their constants are used as published.
 
 Angles: a bimodal Gaussian potential
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -880,9 +924,13 @@ Tables S1–S4 (:class:`topo.parameters.rna.tis`).
 
 .. math::
 
-   U = \sum_\text{bonds} k_b (r - r_0)^2
-     + \sum_\text{angles} k_\theta (\theta - \theta_0)^2
+   U = \sum_\text{bonds} \tfrac12 k_b (r - r_0)^2
+     + \sum_\text{angles} \tfrac12 k_\theta (\theta - \theta_0)^2
      + \sum_{i} U^\mathrm{stack}_{i,i+1} + U^\mathrm{AH}_{\lambda = 0} + U^\mathrm{el}
+
+The paper writes the bonds and angles without ½, so TOPO stores twice the printed constants:
+bonds 23, 64 and 10 kcal/mol/Å² become 19246.4 (P–S), 53555.2 (S–P) and 8368 (S–B)
+kJ/mol/nm²; angles 20 and 5 kcal/mol/rad² become 167.36 and 41.84 kJ/mol/rad².
 
 Bases i and i+1 stack with
 
@@ -953,8 +1001,8 @@ effect. The values come from the authors' code (:class:`topo.parameters.rna.calv
 
 .. rubric:: ``hps_urry``: one bead per nucleotide
 
-Each nucleotide is one bead of charge −1, joined to the next by a harmonic bond of 0.50 nm with
-k = 8368 kJ/mol/nm\ :sup:`2`. There is no angle and no stacking term. Only bonded beads are
+Each nucleotide is one bead of charge −1, joined to the next by a harmonic bond of 0.50 nm,
+:math:`\tfrac12 k (r - r_0)^2` with k = 8368 kJ/mol/nm\ :sup:`2`. There is no angle and no stacking term. Only bonded beads are
 excluded. The values are those of HPS-KR (:class:`topo.parameters.rna.hps_urry`); the option has
 the name of the protein model it is used with.
 

@@ -97,7 +97,7 @@ def test_energies_match_the_parts_and_a_pair_sum(tmp_path, kind):
     assert (q > 0).any() and (q < 0).any()
 
     expected = {
-        "Harmonic Bond Energy": r["Harmonic Bond Energy"],
+        "Harmonic Bond Energy": p["Harmonic Bond Energy"] + r["Harmonic Bond Energy"],
         "Harmonic Angle Energy": r["Harmonic Angle Energy"],
         "Stacking Energy": r["Stacking Energy"],
         "Gaussian Angle Energy": p["Gaussian Angle Energy"],
@@ -145,13 +145,13 @@ def test_contact_distance_of_a_disordered_lysine(tmp_path):
     assert model.rmin_matrix[lys, model.rna_start] == pytest.approx(0.5462, abs=1e-4)
 
 
-def test_protein_bonds_stay_rigid_and_rna_bonds_flexible(tmp_path):
-    model = build(tmp_path, "mixed")
+def test_rigid_protein_bonds_leave_rna_bonds_flexible(tmp_path):
+    model = build(tmp_path, "mixed", constraints="AllBonds")
     constrained = {i for c in range(model.system.getNumConstraints())
                    for i in model.system.getConstraintParameters(c)[:2]}
     assert model.system.getNumConstraints() == N_RES - 1 and max(constrained) < model.rna_start
     assert model.harmonicBondForce.getNumBonds() == 3 * len(SEQ)
-    flexible = build(tmp_path, "mixed", constraints=None)
+    flexible = build(tmp_path, "mixed")          # the default
     assert flexible.system.getNumConstraints() == 0
     assert flexible.harmonicBondForce.getNumBonds() == N_RES - 1 + 3 * len(SEQ)
 

@@ -114,10 +114,10 @@ contact build.
 
 ### Requirement: Bond treatment is rigid or flexible, never both
 
-Bond treatment SHALL be selected by `constraints`: `AllBonds` (default) makes
-every bond a rigid distance constraint at its equilibrium length and adds no
-harmonic bond force; `None` (or `'None'`/`'none'`/empty) makes bonds flexible
-via a harmonic bond force and adds no constraints. The two modes are mutually
+Bond treatment SHALL be selected by `constraints`: `None` (default; also
+`'None'`/`'none'`/empty) makes bonds flexible via a harmonic bond force and adds
+no constraints; `AllBonds` makes every bond a rigid distance constraint at its
+equilibrium length and adds no harmonic bond force. The two modes are mutually
 exclusive. Any other value SHALL raise an error.
 
 #### Scenario: Rigid bonds

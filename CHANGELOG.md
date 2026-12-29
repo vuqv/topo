@@ -48,6 +48,19 @@ All notable changes to TOPO are documented here. The format is loosely based on
   remain TOPO's, so this is not the published CALVADOS 2 force field.
 
 ### Changed
+- **BREAKING: bonds are flexible (harmonic) by default** (`constraints = None`; was
+  `AllBonds`), in `topo-mdrun`, `topo-csp`, `topo-cylinder` and the Python builders. The
+  parameters were designed for flexible bonds, and rigid bonds are slow on a GPU because
+  OpenMM solves up to 1,024 constraints on one workgroup. A control file that sets
+  `constraints` is unaffected. To continue or reproduce a run that relied on the old
+  default, set `constraints = AllBonds`.
+- **BREAKING: every harmonic term is now 1/2 k x^2**, in the code, the control files and the
+  docs. `restraint_k` and `tunnel_k` were the k of k x^2: their defaults are doubled
+  (83680 -> 167360 and 8368 -> 16736 kJ/mol/nm^2), as are the constants of the tunnel wall and
+  the tRNA tether. The energies are the same. **Double the value in a control file that sets
+  either key**; one that still has the old default prints a warning.
+- **Docs: the protein bond constant is 41840 kJ/mol/nm^2**, the value of the code since
+  2026-06-30. The docs still had 20920, which is 50 kcal/mol/A^2 for K x^2, without the 1/2.
 - **BREAKING: a CSP run with `L0` > 1 now requires a cold-start template and aborts
   without one.** It previously laid the first `L0` residues along the tunnel axis.
   That layout put beads about 0.12 nm from the ribosome wall and the run died with

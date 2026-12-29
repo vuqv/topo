@@ -62,7 +62,7 @@ All parameters live in [`cylinder.ini`](https://github.com/vuqv/topo/blob/main/t
 nascent chain is the 106-residue P0CX28, with `domain.yaml` + the precomputed STRIDE
 for the contact map, and `P0CX28_mrna.txt` for the codon kinetics. Tunnel defaults:
 bore radius 0.9 nm, length 10.0 nm (`x_lo=0`, `x_exit=10`), axis on X, mouth
-fillet 0.2 nm, wall stiffness 8368 kJ/mol/nm². The kinetics keys (`mrna`,
+fillet 0.2 nm, wall stiffness 16736 kJ/mol/nm² (½k·x²). The kinetics keys (`mrna`,
 `scale_factor`, `time_stage_1/2`, `max_steps_per_stage`) are the same as the CSP
 tutorials; the demo caps each residue at 2000 steps (delete the clamps for production).
 

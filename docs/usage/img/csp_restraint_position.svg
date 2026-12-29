@@ -42,7 +42,7 @@
   <text class="sub" x="450" y="188" text-anchor="middle">C-terminus (res L)</text>
   <polyline points="450,146 450,140 440,135 460,127 440,119 460,111 450,104 450,98"
             fill="none" style="stroke:var(--bond)" stroke-width="2.4" stroke-linejoin="round"/>
-  <text class="bondlbl" x="470" y="130" text-anchor="start">U = k·|r−r₀|²</text>
+  <text class="bondlbl" x="470" y="130" text-anchor="start">U = ½k·|r−r₀|²</text>
 
   <path d="M436,124 C390,118 350,120 316,120" fill="none" style="stroke:var(--muted)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrM)"/>
   <text class="sub" x="378" y="112" text-anchor="middle">switch r₀ · A→P</text>

@@ -35,7 +35,9 @@ def build(case, folder):
     if CASES[case]:
         domain = Path(folder) / f"{case}.yaml"
         domain.write_text(f"n_residues: {N_RES}\ndisordered:\n  residues: [1-{CASES[case]}]\n")
+    # The reference was written when protein bonds were rigid by default.
     return topo.models.buildProteinRNAModel(str(PDB), MIXED, T, seed=1, check_forces=False,
+                                            constraints="AllBonds",
                                             domain_def=domain and str(domain))
 
 

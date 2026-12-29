@@ -30,7 +30,7 @@ class models:
                      domain_def: str = None,
                      stride_output_file: str = None,
                      box_dimension: Any = None,
-                     constraints: Any = 'AllBonds',
+                     constraints: Any = None,
                      check_forces: bool = True,
                      rna: rna_system = None,
                      rna_temperature: float = None,
@@ -56,7 +56,7 @@ class models:
             Path to STRIDE output file for secondary structure.
         box_dimension : float or array, optional
             If set, use PBC (cubic if float, rectangular if [x,y,z]).
-        constraints : str or None, optional (default: 'AllBonds')
+        constraints : str or None, optional (default: None)
             Controls the treatment of covalent bonds. These two modes are mutually
             exclusive (a bond is never both constrained and harmonic):
 
@@ -93,8 +93,8 @@ class models:
         topo_model.getBonds()
         topo_model.getAngles()
 
-        # Resolve the bond-constraint mode. Accepted values: 'AllBonds' (rigid,
-        # default) or None / 'None' / 'none' (flexible). Rigid and flexible are
+        # Resolve the bond-constraint mode. Accepted values: None / 'None' / 'none'
+        # (flexible, default) or 'AllBonds' (rigid). Rigid and flexible are
         # mutually exclusive, so a bond is never both constrained and harmonic.
         if constraints is None or str(constraints).strip().lower() == 'none':
             use_constraints = False

@@ -36,7 +36,7 @@ Example ``md.ini``:
         ; --- integration & bonds ---
         md_steps = 500_000   ; number of steps (underscores allowed)
         dt = 0.015           ; time step in ps
-        constraints = AllBonds  ; AllBonds (rigid) or None (flexible bonds)
+        constraints = None   ; None (flexible bonds) or AllBonds (rigid)
 
         ; --- thermostat (temperature coupling) ---
         tcoupl = yes
@@ -162,9 +162,9 @@ description).
      - no
      - Integration time step.
    * - ``constraints``
-     - str (``AllBonds``)
+     - str (``None``)
      - no
-     - Bond treatment: ``AllBonds`` (rigid bonds via constraints) or ``None`` (flexible harmonic bonds). Mutually exclusive.
+     - Bond treatment: ``None`` (flexible harmonic bonds) or ``AllBonds`` (rigid bonds via constraints). Mutually exclusive.
    * - ``constraint_tolerance``
      - float (``1e-5``)
      - no
@@ -334,11 +334,11 @@ Notes on individual options
     be on ``PATH``); supply a path to reuse a precomputed file.
 
 Bond treatment (``constraints``)
-    ``AllBonds`` (default) makes every bond a rigid distance constraint and adds
-    no harmonic bond force: appropriate for the standard CA model and required
-    for the usual 15 fs / 0.015 ps time step. ``None`` (also ``none`` / empty)
-    instead adds a harmonic bond force and no constraints (flexible bonds). The
-    two modes are mutually exclusive.
+    ``None`` (default; also ``none`` / empty) adds a harmonic bond force and no
+    constraints (flexible bonds), and runs at the usual 15 fs / 0.015 ps time step.
+    ``AllBonds`` instead makes every bond a rigid distance constraint and adds no
+    harmonic bond force. The two modes are mutually exclusive. To continue a run
+    made before this default changed, set ``constraints = AllBonds``.
 
 Temperature / pressure coupling
     Every run uses the Langevin thermostat with ``ref_t`` and ``tau_t``; ``ref_p``

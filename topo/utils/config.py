@@ -67,8 +67,8 @@ class SimulationConfig:
     log_width: Optional[int] = 14
     model: str = 'topo'
 
-    # bond treatment: 'AllBonds' (rigid, default) or None (flexible harmonic bonds)
-    constraints: Any = 'AllBonds'
+    # bond treatment: None (flexible harmonic bonds, default) or 'AllBonds' (rigid)
+    constraints: Any = None
     # integrator constraint tolerance (relative). Tighter than OpenMM's 1e-5
     # default is unnecessary; only meaningful when constraints = AllBonds.
     constraint_tolerance: float = 1e-5
@@ -453,7 +453,7 @@ def read_simulation_config(config_file: str, verbose: bool = True) -> Simulation
     cfg.model = params.get('model', cfg.model)
     log(f'Setting model: {cfg.model}')
 
-    # Bond treatment: 'AllBonds' (rigid, default) or None/'None'/'' (flexible bonds).
+    # Bond treatment: None/'None'/'' (flexible bonds, default) or 'AllBonds' (rigid).
     cfg.constraints = params.get('constraints', cfg.constraints)
     if str(cfg.constraints).strip().lower() in ('none', ''):
         cfg.constraints = None

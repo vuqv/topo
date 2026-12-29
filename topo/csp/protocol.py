@@ -59,7 +59,8 @@ import openmm as mm
 
 from topo.csp.core import (COLD_START_ANGLE_DEG, RunParams,
                                        precompute_contacts,
-                                       run_length, optimal_ptc_targets)
+                                       run_length, optimal_ptc_targets,
+                                       warn_old_force_constant)
 from topo.csp.ribosome import (load_ribosome, anchor_coord)
 from topo.utils.config import read_ini, strtobool
 from topo.csp import kinetics
@@ -561,7 +562,7 @@ def read_csp_config(config_file: str, verbose: bool = True) -> CSPConfig:
       nothing. ``no`` re-runs the whole ejection fresh (0 -> ``ejection_steps``).
 
     MD / ribosome keys: ``dt``, ``ref_t``, ``tau_t``, ``nstout``, ``device``, ``ppn``,
-    ``constraints`` (default ``AllBonds``), ``restraint_k``, ``minimize``,
+    ``constraints`` (default ``None``, flexible bonds), ``restraint_k``, ``minimize``,
     ``tunnel_wall``. (The supplied ribosome is always rigid scenery -- there is no
     ``rigid_ribosome`` key -- and output is always nascent-only, so there is no
     ``nascent_only_output`` key either. The wall plane ``tunnel_wall_x0`` and stiffness
@@ -716,10 +717,11 @@ def read_csp_config(config_file: str, verbose: bool = True) -> CSPConfig:
     if opt("ppn") is not None:
         p.ppn = int(opt("ppn"))
     cons = opt("constraints")
-    if cons is not None:   # absent -> keep the RunParams default ("AllBonds")
+    if cons is not None:   # absent -> keep the RunParams default (None, flexible)
         p.constraints = None if cons.lower() == "none" else cons
     if opt("restraint_k") is not None:
         p.restraint_k = float(opt("restraint_k"))
+        warn_old_force_constant("restraint_k", p.restraint_k, 83680.0)
     # Nascent excluded-volume radii for the NC<->ribosome force: "kb" (per-residue
     # Karanicolas-Brooks, Option A, DEFAULT) or "per_aa" (per-AA SA..SY, Option B).
     if opt("nascent_ev_radii") is not None:
@@ -769,7 +771,7 @@ def read_csp_config(config_file: str, verbose: bool = True) -> CSPConfig:
         log(f"  flexible ribosome loop: {seg}:{lo}-{hi} (native contacts from {free_pdb})")
     # Neither tunnel_wall_x0 nor tunnel_wall_k is read from the INI: the wall plane is
     # auto-derived from the ribosome structure (see run_continuous_synthesis), and the
-    # stiffness is a fixed model constant (O'Brien's 20 kcal/mol/A^2 = 8368 kJ/mol/nm^2,
+    # stiffness is a fixed model constant (O'Brien's 20 kcal/mol/A^2 of K x^2; k = 2 K = 16736 kJ/mol/nm^2,
     # RunParams.tunnel_wall_k). Only the `tunnel_wall` on/off toggle is exposed.
     # nascent_only_output is not a key: with a ribosome present (always, for CSP) the
     # output is always nascent-only -- it is the default CSP behavior, not a toggle.

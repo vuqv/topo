@@ -43,23 +43,18 @@ from topo.parameters.model_parameters import parameters as MODEL_PARAMS
 # Ribosome-NC excluded-volume well depth: 0.000132 kcal/mol -> kJ/mol.
 RIBO_NC_EPS_KJ = 0.000132 * 4.184
 
-# All force constants below are in OpenMM units (kJ/mol/nm^2); the kcal/mol/A^2 ->
-# kJ/mol/nm^2 factor is 4.184 * 100 = 418.4, shown for provenance. They are the
-# O'Brien NOMINAL stiffnesses in the E = k (x-x0)^2 convention (no implicit 1/2).
-# The CustomForce terms (improper, tunnel wall, C-terminus position restraint) use
-# them as-is; the two built-in Harmonic{Bond,Angle}Force tether terms (add_trna_tether)
-# evaluate E = 1/2 k (x-x0)^2, so they are passed 2*k there to realize the same
-# nominal strength -- keep all four terms consistent if you change these.
-# O'Brien peptidyl-tRNA tether (P-site resting geometry), from
-# Continuous_synthesis_protocol/continuous_synthesis_v6.py:
-#   bond   C-term(CA) -- PtR:76 R      d = 4.76 A,  k = 200 kcal/mol/A^2 = 83680 kJ/mol/nm^2
+# All force constants below are the k of E = 1/2 k (x-x0)^2, in kJ/mol/nm^2 or kJ/mol/rad^2,
+# as everywhere in TOPO. O'Brien's constants (Continuous_synthesis_protocol/
+# continuous_synthesis_v6.py) are printed for E = K (x-x0)^2, so k = 2 K; 1 kcal/mol/A^2 is
+# 4.184 * 100 = 418.4 kJ/mol/nm^2.
+# Peptidyl-tRNA tether (P-site resting geometry):
+#   bond   C-term(CA) -- PtR:76 R      d = 4.76 A,  K = 200 kcal/mol/A^2
 #   angle  CA(L-1) -- CA(L) -- R       double-Gaussian Ep (TOPO backbone-angle form)
 TRNA_TETHER_BOND_NM = 0.476
-TRNA_TETHER_BOND_K = 83680.0   # kJ/mol/nm^2 (= 200 kcal/mol/A^2)
-# O'Brien orienting-restraint force constants (continuous_synthesis_v6.py):
-#   harmonic angle   k = 25 kcal/mol/rad^2,  improper k = 25 kcal/mol/rad^2.
-TRNA_TETHER_ANGLE_K = 25.0 * 4.184      # kJ/mol/rad^2 (= 104.6)
-TRNA_TETHER_IMPROPER_K = 25.0 * 4.184   # kJ/mol/rad^2
+TRNA_TETHER_BOND_K = 167360.0                 # 2 * 200 * 418.4
+# Orienting restraints: harmonic angle and improper, both K = 25 kcal/mol/rad^2.
+TRNA_TETHER_ANGLE_K = 2.0 * 25.0 * 4.184      # = 209.2
+TRNA_TETHER_IMPROPER_K = 2.0 * 25.0 * 4.184   # = 209.2
 # Per-site resting geometry of the peptidyl-/aminoacyl-tRNA tether (O'Brien), tuple
 #   (bond N--R nm, angle N-R-P deg, angle N-R-PU2 deg, improper N-R-P-PU2 deg).
 # topo bead names: R == tRNA:76 R, P == O'Brien's P (R-1), BR2 == O'Brien's PU2 (R+2).
@@ -68,7 +63,7 @@ _TRNA_SITE_GEOM = {
     "PtR": (0.476, 117.0, 130.0, -161.0),   # P-site (peptidyl-tRNA):  stage 3 / prev-AA
 }
 # O'Brien improper-dihedral energy form (parse_cg_prm.py): periodic harmonic on |theta-theta0|.
-_IMPROPER_ENERGY = ("k*min(dtheta, 2*pi-dtheta)^2; dtheta = abs(theta-theta0); "
+_IMPROPER_ENERGY = ("0.5*k*min(dtheta, 2*pi-dtheta)^2; dtheta = abs(theta-theta0); "
                     "pi = 3.1415926535")
 
 # O'Brien per-amino-acid sidechain-bead Rmin/2 (nm), the S<aa1> NONBONDED types from his
@@ -93,7 +88,7 @@ _NC_126_ENERGY = ("eps*(13*(R/r)^12 - 18*(R/r)^10 + 4*(R/r)^6); R = rm1 + rm2")
 # underside. The plane x0 is always derived per structure by the CSP runner from the
 # PTC-optimized A/P target points (the lower of their x) and passed in explicitly, so
 # there is no module-level default for it -- only the wall stiffness k has one.
-TUNNEL_WALL_K = 8368.0         # kJ/mol/nm^2 (= 20 kcal/mol/A^2)
+TUNNEL_WALL_K = 16736.0        # E = 1/2 k (x-x0)^2, kJ/mol/nm^2; 2 * 20 kcal/mol/A^2 * 418.4
 
 
 @dataclass
@@ -490,23 +485,17 @@ def add_trna_tether(nascent_model, cterm_index: int, prev_index,
     bond_nm, ang_P_deg, ang_U2_deg, imp_deg = _TRNA_SITE_GEOM[segid]
     d2r = math.radians
 
-    # OpenMM's built-in HarmonicBondForce/HarmonicAngleForce evaluate E = 1/2 k (x-x0)^2,
-    # so we pass 2*k to realize the O'Brien nominal stiffness (E = k (x-x0)^2, the
-    # CHARMM/no-1/2 convention in which TRNA_TETHER_*_K are defined). This keeps the
-    # tether bond/angle at the SAME full strength as the improper, tunnel wall and
-    # C-terminus position restraint, which use CustomForces (no implicit 1/2).
-
     # 1. bond N -- R (holds the residue at the PTC at its site's resting length).
     bond = mm.HarmonicBondForce()
-    bond.addBond(int(cterm_index), R_idx, bond_nm, 2.0 * TRNA_TETHER_BOND_K)
+    bond.addBond(int(cterm_index), R_idx, bond_nm, TRNA_TETHER_BOND_K)
     system.addForce(bond)
 
     # 2. orienting harmonic angles N -- R -- P and N -- R -- PU2 (tRNA frame).
     haf = mm.HarmonicAngleForce()
     if P_idx is not None:
-        haf.addAngle(int(cterm_index), R_idx, P_idx, d2r(ang_P_deg), 2.0 * TRNA_TETHER_ANGLE_K)
+        haf.addAngle(int(cterm_index), R_idx, P_idx, d2r(ang_P_deg), TRNA_TETHER_ANGLE_K)
     if U2_idx is not None:
-        haf.addAngle(int(cterm_index), R_idx, U2_idx, d2r(ang_U2_deg), 2.0 * TRNA_TETHER_ANGLE_K)
+        haf.addAngle(int(cterm_index), R_idx, U2_idx, d2r(ang_U2_deg), TRNA_TETHER_ANGLE_K)
     if haf.getNumAngles() > 0:
         system.addForce(haf)
 
@@ -528,7 +517,7 @@ def add_tunnel_wall(system, nascent_indices, x0_nm: float,
                     k: float = TUNNEL_WALL_K) -> mm.Force:
     """Add O'Brien's one-sided planar tunnel wall on the nascent chain.
 
-    ``U = k * min(x - x0, 0)^2`` per nascent bead -- penalizes ``x < x0`` only, so the
+    ``U = 1/2 k min(x - x0, 0)^2`` per nascent bead -- penalizes ``x < x0`` only, so the
     chain is kept at ``x >= x0`` and can only extrude forward (+x). ``x0_nm`` is the
     plane position (nm; the C-terminal-AA addition plane / PTC) and ``k`` is the force
     constant in OpenMM units (kJ/mol/nm^2).
@@ -552,7 +541,7 @@ def add_tunnel_wall(system, nascent_indices, x0_nm: float,
     openmm.Force
         The created ``CustomExternalForce`` (already added to ``system``).
     """
-    force = mm.CustomExternalForce("k*r^2; r=min(x-x0, 0)")
+    force = mm.CustomExternalForce("0.5*k*r^2; r=min(x-x0, 0)")
     force.addGlobalParameter("k", k)
     force.addGlobalParameter("x0", x0_nm)
     for i in nascent_indices:

@@ -81,9 +81,8 @@ them as three MD sub-stages per residue.
   residue at the Cα position. Native contacts (residue pairs close in the folded crystal
   structure) get attractive wells; everything else is repulsive, so the native
   structure is the energy minimum and the growing chain folds *toward* its native fold.
-  Bonds default to rigid `AllBonds` constraints (stable because each residue is seeded
-  at its equilibrium bond length; see §6). Set `constraints = None` for flexible harmonic
-  bonds instead.
+  Bonds are flexible (harmonic) by default; each residue is seeded at its equilibrium
+  bond length (see §6). Set `constraints = AllBonds` for rigid bonds instead.
 - Ribosome: rigid scenery. The truncated CG 50S + tRNAs (~4,600 mass-0 beads) is
   fixed in space, but its excluded-volume and electrostatic interactions with the
   nascent chain are on, so the chain feels the tunnel walls and ribosome surface. The
@@ -96,8 +95,7 @@ them as three MD sub-stages per residue.
   P-site, and switching that hold A→P is how translocation is reproduced. There are
   two mechanisms, selected by `trna_tether` (see §3a for the full details):
   - *Position restraint* (`trna_tether = no`, default): a single harmonic spring to
-    the A/P target point, `U = k·|r − r₀|²`, `k = restraint_k = 83680 kJ/mol/nm²`
-    (= 200 kcal/mol/Å²).
+    the A/P target point, `U = ½k·|r − r₀|²`, `k = restraint_k = 167360 kJ/mol/nm²`.
   - *O'Brien tRNA tether* (`trna_tether = yes`): the full covalent attachment to the
     tRNA, a bond + two orienting angles + an improper + a backbone angle to the
     actual A-/P-site tRNA beads, which fixes the chain's orientation in the
@@ -108,8 +106,8 @@ them as three MD sub-stages per residue.
   side is occupied by the small subunit, the mRNA and the A-/P-site tRNAs, so the
   nascent chain can never move there. Truncation leaves a void that the flexible
   nascent chain could drift *backward* (−x) into and tangle. A single one-sided
-  half-harmonic restraint on every nascent bead, `U = k·min(x − x₀, 0)²`
-  (`k = 8368 kJ/mol/nm²` = 20 kcal/mol/Å², a fixed model constant), supplies the
+  half-harmonic restraint on every nascent bead, `U = ½k·min(x − x₀, 0)²`
+  (`k = 16736 kJ/mol/nm²`, a fixed model constant), supplies the
   missing barrier. It pushes any bead at `x < x₀` back to `x ≥ x₀`, so the chain can
   only extrude forward (+x, toward the cytosolic exit) and cannot slip below the
   synthesis point into the truncated region.
@@ -167,7 +165,7 @@ chain's orientation.
 
 Position restraint (`trna_tether = no`, default). A single harmonic spring pins the
 C-terminal bead to the A/P target *point* (the equilibrium-optimized A- or P-site location),
-`U = k·|r − r₀|²`. Stages 1–2 target the A-point, stage 3 targets the P-point; the A→P
+`U = ½k·|r − r₀|²`. Stages 1–2 target the A-point, stage 3 targets the P-point; the A→P
 switch only changes `r₀`. This is the validated default. It is the simplest option
 and needs no particular tRNA beads.
 
@@ -207,7 +205,8 @@ For the current C-terminus `N` (the newest residue) it adds:
 | improper | periodic (`CustomTorsion`) | `N–R–P–BR2` | 128° | −161° |
 | backbone | double-Gaussian angle | `prev–N–R` | the backbone-angle potential (bistable, θ ≈ 92°/130°) applied across the peptide–tRNA junction |
 
-(bond/angle stiffness = 200 kcal/mol/Å²; angle/improper = 25 kcal/mol/rad².) The two
+(Bond k = 167360 kJ/mol/nm²; angles and improper k = 209.2 kJ/mol/rad²; all for
+`U = ½k·(x − x₀)²`.) The two
 orienting angles + the improper fix the residue's bearing in the A76 frame, which
 the plain point restraint cannot do.
 
@@ -447,34 +446,35 @@ post-translation `topo-mdrun`.
 
 ### 6. Numerical integration, equilibrium seeding, and the stability guard
 
-The default is rigid `AllBonds` at `dt = 0.015 ps`, and it is stable by construction.
+The default is flexible harmonic bonds (`constraints = None`) at `dt = 0.015 ps`; rigid
+`AllBonds` is the alternative. Both start from an unstretched chain.
 This works because the always-on PTC-geometry optimization never pre-stretches a bond.
 `optimal_ptc_targets` places the A- and P-site target points exactly one equilibrium
 peptide bond apart (`0.381 nm`, which is the `AllBonds` constraint length)
 and each new residue is seeded *at* the A-target, one equilibrium bond from the previous
 C-terminus (which rests at the P-target). So the always-present peptide bond starts at
-its rest length, and a rigid `AllBonds` build seeds and minimizes cleanly at 15 fs.
+its rest length, and either build seeds and minimizes cleanly at 15 fs.
 (The reference protocol stays stable the same way, by removing the fast bond-stretch
 mode.)
 
 ```{note}
 This is a change from an earlier design in which the new residue was seeded far (~1 nm)
 from its bond partner and *flexible* bonds were required to absorb the stretch. That is no
-longer the case: the equilibrium-PTC seeding means the bond is never stretched, so rigid
-`AllBonds` is the stable default. Flexible bonds (`constraints = None`) remain an
-option, since the equilibrium seeding keeps either treatment stable.
+longer the case: the equilibrium-PTC seeding means the bond is never stretched, which
+keeps either treatment stable. Flexible bonds are the default because the parameters were
+designed for them and because they run faster on a GPU.
 ```
 
-The stability guard mainly matters if
-you switch to flexible bonds (`constraints = None`), where a newly-formed stiff native
+The stability guard mainly matters
+with flexible bonds (`constraints = None`, the default), where a newly-formed stiff native
 (Gō) contact can drive a 15 fs step past stability and the dynamics diverge (potential
 energy → ~10¹³ kJ/mol), corrupting that stage's frames. The guard
 (`topo.csp.core.run_length`) runs each stage in chunks while tracking the maximum
 |PotE|; if a stage diverges (max |PotE| > 10⁹ kJ/mol) it is transparently re-run with
 the timestep halved and the step count doubled, and because the dwell time is
 `n_steps · dt`, halving `dt` and doubling `n_steps` leaves the dwell time
-unchanged (up to 6 halvings). Watch for `[stability] …` lines in the log. With the
-default `AllBonds` seeding the guard essentially never fires: Tutorial B.2's full-length run
+unchanged (up to 6 halvings). Watch for `[stability] …` lines in the log. With
+rigid `AllBonds` the guard essentially never fires: Tutorial B.2's full-length run
 (`csp_val.ini`, L = 1 → 306, `AllBonds`) completes all 919 stages with zero blow-ups.
 
 ### 7. Starting above `L0 = 1`: the cold-start template
@@ -550,7 +550,8 @@ Two CSP-specific behaviors explain the physics behind the keys:
   target, one equilibrium peptide bond (0.381 nm) from the previous C-terminus, clear of
   the ribosome excluded volume (`optimal_ptc_targets`), and those A-/P-site points are
   the restraint targets and the tunnel-wall plane. Because the peptide bond starts at
-  equilibrium, rigid `constraints = AllBonds` (the default) seeds and minimizes cleanly.
+  equilibrium, the chain seeds and minimizes cleanly with flexible bonds (the default) and
+  with rigid `constraints = AllBonds`.
 - The ribosome is always rigid scenery: supplying the `ribosome` PDB *is* the signal
   (no `rigid_ribosome` key), and `trna_tether` defaults off (CSP needs the switchable
   A↔P position restraint).

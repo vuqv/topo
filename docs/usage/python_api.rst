@@ -41,7 +41,7 @@ torsions, Yukawa electrostatics, and the structure-based contacts). It returns a
        "P0CX28_clean.pdb",
        domain_def="domain.yaml",       # optional: per-domain contact scaling
        stride_output_file=None,        # None -> run STRIDE automatically, cache it
-       constraints="AllBonds",         # rigid bonds (default); None -> flexible
+       constraints=None,               # flexible bonds (default); "AllBonds" -> rigid
        box_dimension=None,             # None -> no PBC; float or [x,y,z] -> PBC
        minimize=False,                 # native PDB is already the minimum
    )
@@ -68,8 +68,8 @@ Key arguments (full reference in :class:`topo.core.models.models`):
      - ``None``
      - Precomputed STRIDE file; ``None`` runs STRIDE and caches ``<prefix>_stride.dat``.
    * - ``constraints``
-     - ``'AllBonds'``
-     - ``'AllBonds'`` = rigid (constraints, 15 fs step); ``None`` = flexible harmonic bonds.
+     - ``None``
+     - ``None`` = flexible harmonic bonds; ``'AllBonds'`` = rigid (constraints).
    * - ``box_dimension``
      - ``None``
      - ``None`` = no PBC; a float = cubic box (nm); ``[x,y,z]`` = rectangular box.

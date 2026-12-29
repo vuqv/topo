@@ -121,6 +121,7 @@ def _build_all(workdir):
         for b in BUILDS:
             dd = _domain_def(workdir, b)
             model = topo.models.buildCoarseGrainModel(str(PDB), domain_def=dd,
+                                                      constraints="AllBonds",  # as in the snapshot
                                                       check_forces=False)
             rmin, eps, r2, idr = build_nonbonded_interaction(
                 str(PDB), dd, return_rmin_2=True, return_idr=True)
@@ -163,7 +164,8 @@ def _build_csp(workdir, mixed):
             write_subset_structure(str(PDB), L, sub_pdb)
             model = build_length_model(
                 sub_pdb, np.ascontiguousarray(mixed["rmin"][:L, :L]),
-                np.ascontiguousarray(mixed["eps"][:L, :L]), idr=idr_L)
+                np.ascontiguousarray(mixed["eps"][:L, :L]), idr=idr_L,
+                constraints="AllBonds")     # the snapshot has rigid bonds
             nascent = np.asarray(model.positions.value_in_unit(unit.nanometer))[:L]
             ribo = _toy_ribosome(nascent)
             append_ribosome(model, ribo, nascent_rmin_2=mixed["r2"][:L])

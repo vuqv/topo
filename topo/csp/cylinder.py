@@ -52,6 +52,7 @@ from topo.csp.core import (
     build_length_model,
     cold_start_positions,
     precompute_contacts,
+    warn_old_force_constant,
     write_subset_structure,
     _make_cfg,
     _write_pdb,
@@ -61,9 +62,10 @@ from topo.csp import kinetics
 from topo.csp import resume as resume_mod
 from topo.csp import synth_mrna
 
-# Default tunnel wall stiffness (kJ/mol/nm^2 = 20 kcal/mol/A^2): the radial +
+# Default tunnel wall stiffness: the k of E = 1/2 k depth^2, in kJ/mol/nm^2
+# (2 * 20 kcal/mol/A^2 * 418.4). The radial +
 # exit-face + PTC-end "infinite wall" is a stiff finite harmonic.
-TUNNEL_CYL_K = 8368.0
+TUNNEL_CYL_K = 16736.0
 
 
 # --------------------------------------------------------------------------
@@ -88,7 +90,7 @@ def add_tunnel_cylinder(system, nascent_indices, r_nm: float,
     off-axis). The 90 deg inner corner at the mouth ``(x_exit, r)`` is rounded by a fillet
     of radius ``rho`` so the potential is continuous (-> stable MD)::
 
-        U   = k * max(0, pen)^2 + k * min(0, x - x_lo)^2
+        U   = 1/2 k max(0, pen)^2 + 1/2 k min(0, x - x_lo)^2
         pen = (rounded) min( x_exit - x , d - r )      # 0 outside S; > 0 inside S
 
     Returns the added ``CustomExternalForce`` (already in ``system``).
@@ -97,7 +99,7 @@ def add_tunnel_cylinder(system, nascent_indices, r_nm: float,
     # the C-terminus position restraint's own global `k` -- OpenMM shares global
     # parameters by name across all forces and rejects conflicting default values.
     energy = (
-        "ktun*max(0, pen)^2 + ktun*min(0, x - xlo)^2;"
+        "0.5*ktun*max(0, pen)^2 + 0.5*ktun*min(0, x - xlo)^2;"
         "pen = select(corner, pround, psharp);"
         "corner = step(rho - qx)*step(rho - qd);"
         "pround = rho - sqrt((rho - qx)^2 + (rho - qd)^2);"
@@ -135,7 +137,7 @@ class CylinderParams(RunParams):
     tunnel_length_nm: float = 10.0         # bore length; x_exit = x_lo + length
     tunnel_x_lo_nm: float = 0.0            # PTC / closed end
     tunnel_center_nm: Tuple[float, float] = (0.0, 0.0)   # (y0, z0): tunnel axis
-    tunnel_k: float = TUNNEL_CYL_K         # wall stiffness (kJ/mol/nm^2)
+    tunnel_k: float = TUNNEL_CYL_K         # wall stiffness, E = 1/2 k depth^2 (kJ/mol/nm^2)
     tunnel_mouth_round_nm: float = 0.2     # mouth-corner fillet radius rho
 
 
@@ -690,6 +692,7 @@ def read_cylinder_config(config_file: str, verbose: bool = True) -> CylinderConf
         p.constraints = None if cons.strip().lower() == "none" else cons
     if opt("restraint_k") is not None:
         p.restraint_k = float(opt("restraint_k"))
+        warn_old_force_constant("restraint_k", p.restraint_k, 83680.0)
     if opt("minimize") is not None:
         p.minimize = bool(strtobool(opt("minimize")))
     # --- O'Brien kinetics ---
@@ -732,6 +735,7 @@ def read_cylinder_config(config_file: str, verbose: bool = True) -> CylinderConf
         p.tunnel_center_nm = (float(parts[0]), float(parts[1]))
     if opt("tunnel_k") is not None:
         p.tunnel_k = float(opt("tunnel_k"))
+        warn_old_force_constant("tunnel_k", p.tunnel_k, 8368.0)
     if opt("tunnel_mouth_round") is not None:
         p.tunnel_mouth_round_nm = float(opt("tunnel_mouth_round"))
     # --- post-synthesis phases (same keys as CSP) ---
