@@ -579,13 +579,21 @@ def build_length_model(sub_pdb: str, R_L: np.ndarray, eps_L: np.ndarray,
 # --------------------------------------------------------------------------
 # Coordinate seeding
 # --------------------------------------------------------------------------
-# Small transverse zig-zag amplitude (nm) applied to the cold-start layout. A
+# Cold-start chains are laid out as a planar zig-zag about the tunnel axis. A
 # perfectly collinear chain makes every bond angle exactly 180 degrees, where the
-# angle-force gradient is singular (-> NaN on the first minimization step), so the
-# beads are offset by +/- this amount perpendicular to the tunnel axis to break
-# collinearity. Tiny relative to the 0.381 nm bond, so the chain stays "extended
-# along the axis"; the bond-length constraints absorb the negligible change.
-COLD_START_ZIGZAG_NM = 0.03
+# angle-force gradient is singular (-> NaN on the first minimization step). The
+# zig-zag is built at theta_beta, the extended basin of the double-Gaussian angle
+# potential, rather than at an arbitrarily small amplitude: successive beads advance
+# COLD_START_ADVANCE_NM along the axis and alternate COLD_START_OFFSET_NM across it.
+# The two components are the legs of one bond, so every bond is exactly
+# CG_BOND_LENGTH_NM -- the layout satisfies a bond constraint as it stands, with
+# nothing for the constraint solver to displace before the first step -- and every
+# bond angle starts at a minimum of the angle term. The principal axis stays on +x,
+# so the chain cannot curve back onto itself or onto the ribosome (Quyen, 2026-12-29).
+COLD_START_ANGLE_DEG = 130.0
+_HALF_ANGLE_RAD = math.radians(COLD_START_ANGLE_DEG) / 2.0
+COLD_START_ADVANCE_NM = CG_BOND_LENGTH_NM * math.sin(_HALF_ANGLE_RAD)
+COLD_START_OFFSET_NM = CG_BOND_LENGTH_NM * math.cos(_HALF_ANGLE_RAD)
 
 
 def cold_start_positions(L0: int, p_anchor: np.ndarray) -> np.ndarray:
@@ -593,18 +601,19 @@ def cold_start_positions(L0: int, p_anchor: np.ndarray) -> np.ndarray:
 
     Residues ``1..L0`` are laid along the tunnel axis (+x) from the P-anchor:
     the C-terminus (residue ``L0``) sits *at* the P-anchor and the N-terminus
-    (residue 1) points toward the exit (+x), one CG bond length apart. A small
-    alternating transverse zig-zag (``COLD_START_ZIGZAG_NM``) breaks the exact
-    collinearity that would make the angle force singular. Returns an ``(L0, 3)``
-    array in nm (row ``i`` = residue ``i+1``).
+    (residue 1) points toward the exit (+x). Successive residues advance
+    ``COLD_START_ADVANCE_NM`` along the axis and alternate ``COLD_START_OFFSET_NM``
+    across it, which holds every bond at ``CG_BOND_LENGTH_NM`` and every bond angle
+    at ``COLD_START_ANGLE_DEG``, clear of the singular force at 180 degrees. Returns
+    an ``(L0, 3)`` array in nm (row ``i`` = residue ``i+1``).
     """
     positions = np.empty((L0, 3))
     for i in range(L0):  # i = 0..L0-1  -> native residue i+1
         # residue L0 (i = L0-1) at offset 0 (the P-anchor); residue 1 furthest +x.
-        offset = (L0 - 1 - i) * CG_BOND_LENGTH_NM
+        offset = (L0 - 1 - i) * COLD_START_ADVANCE_NM
         pos = p_anchor + offset * TUNNEL_AXIS
-        # Alternate a small displacement along +y / -y to avoid a straight chain.
-        pos = pos + ((-1) ** i) * COLD_START_ZIGZAG_NM * np.array([0.0, 1.0, 0.0])
+        # Alternate across the axis so every angle sits at theta_beta, not at 180 degrees.
+        pos = pos + (i % 2) * COLD_START_OFFSET_NM * np.array([0.0, 1.0, 0.0])
         positions[i] = pos
     return positions
 
@@ -949,6 +958,9 @@ class RunParams:
     # Resume policy (see topo.csp.resume): "auto" (resume iff a progress.log exists,
     # else fresh), "yes" (resume; error if no progress.log), "no" (always fresh).
     resume: str = "auto"
+    # --- cold start (see topo.csp.coldstart); only used when L0 > 1 ---
+    cold_start_pdb: Optional[str] = None   # template; default: beside the ribosome.
+    #: Naming one also makes its ribosome checksum advisory rather than fatal.
     # --- test clamps (production: leave both at their defaults / None) ---
     max_steps_per_stage: Optional[int] = None  # cap each stage (tutorial: small)
     min_steps_per_stage: int = 1               # floor each stage
@@ -1032,6 +1044,7 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
                out_subdir: Optional[str] = None,
                n_steps_override: Optional[int] = None,
                seed_point: Optional[np.ndarray] = None,
+               cold_start_coords: Optional[np.ndarray] = None,
                tether_segid: str = "PtR",
                tether_prev_segid: Optional[str] = None,
                nascent_rmin_2: Optional[np.ndarray] = None,
@@ -1136,7 +1149,15 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
                 f"seed_override has {seed_override.shape[0]} residues but L = {L}.")
         nascent_pos = seed_override
     elif prev_final is None:        # cold start (L == L0)
-        nascent_pos = cold_start_positions(L, p_anchor)
+        if cold_start_coords is not None:
+            # An equilibrated template (topo.csp.coldstart). The straight layout below does
+            # not fit a real exit tunnel, so it is only reached at L0 = 1.
+            if cold_start_coords.shape[0] != L:
+                raise ValueError(f"cold_start_coords has {cold_start_coords.shape[0]} "
+                                 f"residues but L = {L}.")
+            nascent_pos = np.asarray(cold_start_coords, float)
+        else:
+            nascent_pos = cold_start_positions(L, p_anchor)
     else:                           # continue from previous length + new residue
         if prev_final.shape[0] != L - 1:
             raise ValueError(

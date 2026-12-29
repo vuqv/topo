@@ -1,0 +1,70 @@
+REMARK   1 TOPO CSP COLD-START TEMPLATE
+REMARK   2 RIBOSOME 8g61_60S_model_cg_trunc.pdb
+REMARK   3 RIBOSOME-SHA256 656f69396849db5e5e23c40fc8e1d1412901cc1efa3a1cb4c9284ac9674ca238
+REMARK   4 SOURCE-RUN /storage/group/epo2/default/qzv5006/src/topo-main/sandbox/2026-12-29_coldstart_templates/human/synth_out
+REMARK   5 SOURCE-LENGTH 60
+REMARK   6 RESIDUES 60  ORDER N-TO-C  UNITS ANGSTROM
+REMARK   7 SOURCE-PROTEIN 4c5c
+REMARK   8 MIN-CLEARANCE-NM 0.426
+REMARK   9 BUILT 2026-12-28 BY topo.csp.coldstart
+ATOM      1  CA  MET A   1     114.089 -12.817 -24.422  1.00  0.00           C
+ATOM      2  CA  THR A   2     110.525 -13.207 -25.713  1.00  0.00           C
+ATOM      3  CA  ASP A   3     108.350 -10.338 -26.959  1.00  0.00           C
+ATOM      4  CA  LYS A   4     107.718  -9.141 -30.520  1.00  0.00           C
+ATOM      5  CA  ILE A   5     106.000  -5.895 -29.506  1.00  0.00           C
+ATOM      6  CA  ALA A   6     108.219  -2.958 -28.525  1.00  0.00           C
+ATOM      7  CA  VAL A   7     107.162  -1.696 -25.089  1.00  0.00           C
+ATOM      8  CA  LEU A   8     104.954   1.351 -24.491  1.00  0.00           C
+ATOM      9  CA  LEU A   9     102.136   0.898 -27.014  1.00  0.00           C
+ATOM     10  CA  GLY A  10      99.275   2.864 -25.442  1.00  0.00           C
+ATOM     11  CA  GLY A  11      98.868   5.019 -22.327  1.00  0.00           C
+ATOM     12  CA  THR A  12      95.960   7.362 -21.570  1.00  0.00           C
+ATOM     13  CA  SER A  13      94.545   5.252 -18.730  1.00  0.00           C
+ATOM     14  CA  ALA A  14      97.152   3.020 -17.077  1.00  0.00           C
+ATOM     15  CA  GLU A  15      95.195  -0.241 -16.846  1.00  0.00           C
+ATOM     16  CA  ARG A  16      93.862  -3.031 -19.072  1.00  0.00           C
+ATOM     17  CA  GLU A  17      97.282  -4.190 -20.287  1.00  0.00           C
+ATOM     18  CA  VAL A  18      96.780  -6.629 -23.171  1.00  0.00           C
+ATOM     19  CA  SER A  19      94.106  -4.523 -24.882  1.00  0.00           C
+ATOM     20  CA  LEU A  20      93.430  -5.581 -28.479  1.00  0.00           C
+ATOM     21  CA  ASN A  21      91.481  -8.809 -27.932  1.00  0.00           C
+ATOM     22  CA  SER A  22      90.164  -7.809 -24.499  1.00  0.00           C
+ATOM     23  CA  GLY A  23      87.057  -8.592 -22.438  1.00  0.00           C
+ATOM     24  CA  ALA A  24      87.012  -4.969 -21.262  1.00  0.00           C
+ATOM     25  CA  ALA A  25      85.840  -3.446 -17.972  1.00  0.00           C
+ATOM     26  CA  VAL A  26      87.626  -3.783 -14.623  1.00  0.00           C
+ATOM     27  CA  LEU A  27      86.088  -6.454 -12.383  1.00  0.00           C
+ATOM     28  CA  ALA A  28      85.451  -4.493  -9.180  1.00  0.00           C
+ATOM     29  CA  GLY A  29      84.127  -7.011  -6.645  1.00  0.00           C
+ATOM     30  CA  LEU A  30      81.308  -4.773  -5.396  1.00  0.00           C
+ATOM     31  CA  ARG A  31      78.087  -6.090  -6.947  1.00  0.00           C
+ATOM     32  CA  GLU A  32      76.949  -4.630 -10.277  1.00  0.00           C
+ATOM     33  CA  GLY A  33      73.281  -4.531  -9.253  1.00  0.00           C
+ATOM     34  CA  GLY A  34      71.475  -2.644  -6.479  1.00  0.00           C
+ATOM     35  CA  ILE A  35      70.149  -0.077  -8.962  1.00  0.00           C
+ATOM     36  CA  ASP A  36      67.057   2.147  -9.045  1.00  0.00           C
+ATOM     37  CA  ALA A  37      64.706   3.477 -11.731  1.00  0.00           C
+ATOM     38  CA  TYR A  38      62.242   0.573 -11.839  1.00  0.00           C
+ATOM     39  CA  PRO A  39      58.858   2.322 -11.767  1.00  0.00           C
+ATOM     40  CA  VAL A  40      55.954   0.260 -10.413  1.00  0.00           C
+ATOM     41  CA  ASP A  41      52.973   2.213 -11.758  1.00  0.00           C
+ATOM     42  CA  PRO A  42      51.212   3.382  -8.588  1.00  0.00           C
+ATOM     43  CA  LYS A  43      48.045   1.787  -7.196  1.00  0.00           C
+ATOM     44  CA  GLU A  44      44.710   3.579  -6.772  1.00  0.00           C
+ATOM     45  CA  VAL A  45      41.581   2.793  -4.743  1.00  0.00           C
+ATOM     46  CA  ASP A  46      38.250   4.629  -4.956  1.00  0.00           C
+ATOM     47  CA  VAL A  47      35.863   5.850  -2.249  1.00  0.00           C
+ATOM     48  CA  THR A  48      35.881   9.608  -1.622  1.00  0.00           C
+ATOM     49  CA  GLN A  49      35.101  10.522  -5.238  1.00  0.00           C
+ATOM     50  CA  LEU A  50      32.759   7.792  -6.495  1.00  0.00           C
+ATOM     51  CA  LYS A  51      29.398   6.619  -5.139  1.00  0.00           C
+ATOM     52  CA  SER A  52      27.260   3.513  -5.684  1.00  0.00           C
+ATOM     53  CA  MET A  53      23.958   2.238  -4.274  1.00  0.00           C
+ATOM     54  CA  GLY A  54      22.569  -0.449  -6.592  1.00  0.00           C
+ATOM     55  CA  PHE A  55      18.822  -0.169  -5.961  1.00  0.00           C
+ATOM     56  CA  GLN A  56      15.638  -0.511  -8.026  1.00  0.00           C
+ATOM     57  CA  LYS A  57      12.087  -0.513  -6.646  1.00  0.00           C
+ATOM     58  CA  VAL A  58      10.887   2.296  -4.368  1.00  0.00           C
+ATOM     59  CA  PHE A  59       8.343   2.602  -1.548  1.00  0.00           C
+ATOM     60  CA  ILE A  60       6.834   0.274   1.063  1.00  0.00           C
+END

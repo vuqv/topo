@@ -6,6 +6,15 @@ All notable changes to TOPO are documented here. The format is loosely based on
 ## [Unreleased]
 
 ### Added
+- **Cold-start templates for a synthesis that begins above `L0 = 1`.** The first
+  `L0` residues are read from an equilibrated template -- the last residues of a
+  run that grew from `L0 = 1` with the same ribosome -- instead of being generated.
+  Looked for as `<ribosome stem>_coldstart.pdb` beside the ribosome structure, and
+  each of the four shipped ribosomes now carries one, so late starts need no new
+  key; `cold_start_pdb` points elsewhere. A template records the ribosome's name
+  and SHA-256, and a mismatch is fatal for the automatic pairing and advisory for
+  one named by `cold_start_pdb`. Build them with `python -m topo.csp.coldstart`
+  (also installed as `topo-csp-coldstart`).
 - **Tutorial C.1: temperature replica-exchange MD (T-REMD)**, the first of a new
   Part C, "Advanced tutorials". Runs T-REMD on 1JO8 with a hand-written driver or
   openmmtools, then uses MBAR for the heat capacity, melting temperature and
@@ -18,6 +27,20 @@ All notable changes to TOPO are documented here. The format is loosely based on
   remain TOPO's, so this is not the published CALVADOS 2 force field.
 
 ### Changed
+- **BREAKING: a CSP run with `L0` > 1 now requires a cold-start template and aborts
+  without one.** It previously laid the first `L0` residues along the tunnel axis.
+  That layout put beads about 0.12 nm from the ribosome wall and the run died with
+  an infinite or NaN energy before the first minimization step, so it was not
+  usable above a short length; the abort names the path it looked for and the
+  command that builds one. A run with `L0 = 1` is unchanged.
+- **The cold-start layout is built at the angle potential's extended basin.**
+  `cold_start_positions`, and the residues placed past a template's N-terminal end,
+  advance `0.381 * sin(65 deg)` along the tunnel axis and alternate
+  `0.381 * cos(65 deg)` across it. These are the two legs of one bond, so every
+  bond is exactly the 0.381 nm `AllBonds` constraint length and every bond angle is
+  130 degrees. The previous layout offset beads by a fixed 0.03 nm on top of a
+  full-bond advance, which left bonds 1.2% long -- so a run with constrained bonds
+  began by having the constraint solver displace them -- and angles at 162 degrees.
 - **BREAKING: the per-amino-acid `Rmin_2` table is now `rvdw * 2^(1/6)` from the
   full-precision transferable residue vdW radii.** The previous values were
   O'Brien's rounded radii; the new ones differ by at most 1.4%. This shifts the

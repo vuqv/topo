@@ -69,6 +69,17 @@ python truncate_ribosome.py \
     --r-cyl 35 --x-lo -8 --x-exit 70 --keep-segids PtR,AtR
 ```
 
+A crop of your own has no cold-start template, and templates are matched to a ribosome
+file by checksum, so a synthesis that starts above `L0 = 1` against it will abort. Grow one
+run from `L0 = 1` with the new file and cut a template from it:
+
+```bash
+python -m topo.csp.coldstart -o <synth_out> -L 60 --ribosome my_human_trunc.pdb
+```
+
+That writes `my_human_trunc_coldstart.pdb` beside it, where the lookup will find it. Runs
+that start at `L0 = 1` need none of this.
+
 ## Build a new organism
 
 The pipeline is five stages (acquire → gen → orient → coarse-grain → truncate)
