@@ -62,7 +62,6 @@ from topo.csp.core import (COLD_START_ANGLE_DEG, RunParams,
                                        run_length, optimal_ptc_targets)
 from topo.csp.ribosome import (load_ribosome, anchor_coord)
 from topo.utils.config import read_ini, strtobool
-from topo.csp import coldstart
 from topo.csp import kinetics
 from topo.csp import resume as resume_mod
 from topo.csp import synth_mrna
@@ -276,6 +275,10 @@ def run_continuous_synthesis(full_pdb: str, ribosome_pdb: str, *,
     # reached only at L0 = 1, where the one residue sits at the P-site. See topo.csp.coldstart.
     cold_start_coords = None
     if L0 > 1:
+        # Imported here, not at module scope: topo.csp's __init__ imports this module,
+        # so a top-level import would pull the template builder into every `import topo.csp`
+        # and make `python -m topo.csp.coldstart` warn that it was already in sys.modules.
+        from topo.csp import coldstart
         tmpl = coldstart.template_path(ribosome_pdb, ep.cold_start_pdb)
         if not tmpl.is_file():
             raise SystemExit(
