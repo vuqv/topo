@@ -164,7 +164,7 @@ def contacts(folder, name):
     m = topo.models.buildProteinRNAModel(cfg.pdb_file, **kwargs)
     os.chdir(here)
     first, box = record["first_bead"], 10 * cfg.box_dimension[0]
-    limit = 1.2 * 10 * m.rmin_matrix[:first, first:]
+    limit = 1.2 * 10 * m.contactDistances()[:first, first:]
     x = positions(folder / cfg.output_dir, multi=True)
     hit = np.empty(x.shape[:2] + (first,), bool)
     for f in range(len(x)):

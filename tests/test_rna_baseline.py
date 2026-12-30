@@ -83,8 +83,11 @@ def test_energies_and_forces_are_unchanged(case, tmp_path, monkeypatch):
         assert np.allclose(start(model), ref[f"{case}/start"], rtol=0, atol=1e-12)
         energy, forces = evaluate(model, ref[f"{case}/x"])
         names = list(ref[f"{case}/names"])
-        assert list(energy) == names
         for i, name in enumerate(names):
+            if "Non-Bonded" in name or "Excluded Volume" in name:
+                if CASES[case] is not None:
+                    continue            # soft core of folded pairs: test_unified_nonbonded.py
+                name = "Ashbaugh-Hatch Energy"
             assert energy[name] == pytest.approx(ref[f"{case}/energy"][i], rel=1e-9, abs=1e-9), name
             expected = ref[f"{case}/forces"][i]
             assert np.allclose(forces[name], expected, rtol=0,

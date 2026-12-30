@@ -5,7 +5,29 @@ All notable changes to TOPO are documented here. The format is loosely based on
 
 ## [Unreleased]
 
+### Changed
+- **One short-range force.** The Ashbaugh-Hatch form now evaluates every pair except native
+  contacts, which are 12-10-6 bonds. It replaces the 12-10-6 for folded pairs without a contact
+  and for the ribosome. These pairs have `lambda = 0` and `epsilon = 0.00387` kJ/mol, which gives
+  the same excluded volume at the same radii; their energies are therefore close to the previous
+  ones but not equal. All other energies are unchanged. Log columns: `Native Contact Energy` and
+  `Ashbaugh-Hatch Energy` replace `Custom Non-Bonded Energy`, `IDR Non-Bonded Energy` and the RNA
+  columns. **Do not continue a checkpoint of an
+  earlier version**: the energy function is another one.
+- A native contact scaled to zero (`nscale: 0`) keeps its excluded volume. Before, the pair had
+  no interaction at all.
+- **Several chains in a periodic box:** chains with native contacts between them are one molecule
+  for OpenMM and are wrapped into the box together. Coordinates in the `.dcd` can lie outside the
+  box after the chains dissociate; energies are not affected.
+- `nascent_ev_radii = per_aa` is removed; a nascent bead has one radius.
+- The ribosome beads `P`, `R` and `BR` are called `RIBO_P`, `RIBO_R` and `RIBO_BR` in
+  `model_parameters`. Ribosome PDB files do not change.
+
 ### Added
+- **Bead files** (`bead_files`): new bead types and parameters for pairs of beads, without code.
+  `extra_beads` of `buildCoarseGrainModel` places free single beads. `<outname>_pairs.csv` lists
+  the parameters of every pair of bead types in a run. See "Adding a bead" in
+  `docs/usage/model_theory.rst`.
 - **Cold-start templates for a synthesis that begins above `L0 = 1`.** The first
   `L0` residues are read from an equilibrated template -- the last residues of a
   run that grew from `L0 = 1` with the same ribosome -- instead of being generated.

@@ -153,7 +153,7 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
                restrain: bool = True, out_subdir: Optional[str] = None,
                n_steps_override: Optional[int] = None,
                restart: bool = False, append: bool = False,
-               idr_full: Optional[dict] = None,
+               rmin_2_full: np.ndarray, idr_full: Optional[dict] = None,
                label: Optional[str] = None) -> np.ndarray:
     """Build, seed, (restrain,) minimize and run one length-``L`` nascent System.
 
@@ -181,8 +181,8 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
       kinetic driver passes the per-residue codon-dwell step count here).
     - ``label`` : console-banner text.
     - ``idr_full`` : the disorder handle from :func:`precompute_contacts`, for the
-      **full** chain; sliced here to the emerged chain (``idx[idx < L]``). An empty
-      slice takes the single-force path.
+      **full** chain; sliced here to the emerged chain (``idx[idx < L]``).
+    - ``rmin_2_full`` : Rmin/2 (nm) of every residue of the full chain.
 
     Returns the final nascent ``(L, 3)`` nm coordinate array (seeds length L+1).
     """
@@ -209,9 +209,10 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
         idx = np.asarray(idr_full['idx'], dtype=int)
         idx = idx[idx < L]
         if idx.size:
-            idr_L = {'idx': idx, 'epsilon_kj': idr_full['epsilon_kj']}
+            idr_L = {'idx': idx, 'model': idr_full['model']}
     cgModel = build_length_model(sub_pdb, R_L, eps_L, constraints=params.constraints,
-                                 idr=idr_L)
+                                 nascent_rmin_2=np.asarray(rmin_2_full)[:L], idr=idr_L,
+                                 bead_files=params.bead_files)
 
     # 3. seed coordinates. Post-elongation (seed_override): use the finished structure
     #    as-is. Cold start (L == L0): lay residues 1..L0 extended along +x from the PTC
@@ -367,7 +368,7 @@ def run_cylinder_synthesis(full_pdb: str, *, L0: int = 1, L_max: Optional[int] =
           f"(k = {params.restraint_k} kJ/mol/nm^2; no tRNA tether).")
 
     # Build-once-subset contacts on the full native structure (STRIDE at most once).
-    R_full, eps_full, _rmin_2_full, idr_full = precompute_contacts(
+    R_full, eps_full, rmin_2_full, idr_full = precompute_contacts(
         full_pdb, domain_def, stride_output_file)
     N_full = R_full.shape[0]
     if L_max is None:
@@ -465,7 +466,7 @@ def run_cylinder_synthesis(full_pdb: str, *, L0: int = 1, L_max: Optional[int] =
 
         resume_mod.append_progress(out_path, f"L_{L:03d}", "RUNNING")
         prev_final = run_length(
-            L, full_pdb=full_pdb, R_full=R_full, eps_full=eps_full,
+            L, full_pdb=full_pdb, R_full=R_full, eps_full=eps_full, rmin_2_full=rmin_2_full,
             prev_final=prev_final, out_root=out_path, params=params,
             cterm_seed=cterm_seed, x_lo=x_lo, x_exit=x_exit, seed_point=seed_point,
             n_steps_override=n_steps, idr_full=idr_full,
@@ -492,7 +493,7 @@ def run_cylinder_synthesis(full_pdb: str, *, L0: int = 1, L_max: Optional[int] =
                   f"restraint ON -> held at PTC) -> {out_path / 'stall'}/ ===")
             resume_mod.append_progress(out_path, "stall", "RUNNING")
             prev_final = run_length(
-                L_max, full_pdb=full_pdb, R_full=R_full, eps_full=eps_full,
+                L_max, full_pdb=full_pdb, R_full=R_full, eps_full=eps_full, rmin_2_full=rmin_2_full,
                 prev_final=None, out_root=out_path, params=params,
                 cterm_seed=cterm_seed, x_lo=x_lo, x_exit=x_exit,
                 seed_override=prev_final, restrain=True, out_subdir="stall",
@@ -541,7 +542,7 @@ def run_cylinder_synthesis(full_pdb: str, *, L0: int = 1, L_max: Optional[int] =
                       f"restraint OFF -> free diffusion) -> {out_path / 'ejection'}/ ===")
             resume_mod.append_progress(out_path, "ejection", "RUNNING")
             prev_final = run_length(
-                L_max, full_pdb=full_pdb, R_full=R_full, eps_full=eps_full,
+                L_max, full_pdb=full_pdb, R_full=R_full, eps_full=eps_full, rmin_2_full=rmin_2_full,
                 prev_final=None, out_root=out_path, params=params,
                 cterm_seed=cterm_seed, x_lo=x_lo, x_exit=x_exit,
                 seed_override=prev_final, restrain=False, out_subdir="ejection",
@@ -693,6 +694,7 @@ def read_cylinder_config(config_file: str, verbose: bool = True) -> CylinderConf
     if opt("restraint_k") is not None:
         p.restraint_k = float(opt("restraint_k"))
         warn_old_force_constant("restraint_k", p.restraint_k, 83680.0)
+    p.bead_files = (opt("bead_files") or "").replace(",", " ").split() or None
     if opt("minimize") is not None:
         p.minimize = bool(strtobool(opt("minimize")))
     # --- O'Brien kinetics ---

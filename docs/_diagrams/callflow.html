@@ -424,7 +424,7 @@ const DETAIL = {
   "csp-post": { t:"ejection", m:"post-synthesis", b:"After L_max, one free run with the restraint <b>OFF</b>: ejection, continuing from the last stage's final structure. The finished protein diffuses out the exit." },
 
   "ff-build": { t:"build model", m:"topo.core — the force field", b:"<code>buildCoarseGrainModel()</code> (mdrun) or <code>build_length_model()</code> (CSP, injecting the L×L contact block). Same Cα build both ways: <code>getCAlphaOnly → getAtoms → getBonds → getAngles</code>, per-AA mass/charge, bonds/angles/torsions, Yukawa electrostatics, structure-based contacts, then <code>createSystemObject()</code>." },
-  "scenery":  { t:"scenery (CSP only)", m:"topo.csp.core / ribosome", b:"What synthesis adds to a stock system before running: <code>add_cterm_restraint()</code> (harmonic spring to the A- or P-target), <code>append_ribosome()</code> (mass-0 beads + the O'Brien 12-10-6 NC↔ribosome excluded volume), and the one-sided tunnel wall. mdrun skips this entirely." },
+  "scenery":  { t:"scenery (CSP only)", m:"topo.csp.core / ribosome", b:"What synthesis adds to a stock system before running: <code>add_cterm_restraint()</code> (harmonic spring to the A- or P-target), <code>append_ribosome()</code> (mass-0 beads + the ribosome beads join the Ashbaugh–Hatch and Yukawa forces), and the one-sided tunnel wall. mdrun skips this entirely." },
   "eng-setup":{ t:"setup_simulation()", m:"topo.engine — shared", b:"Creates the OpenMM <code>Simulation</code>: platform selection, the Langevin integrator, restart/checkpoint loading (or fresh Boltzmann velocities), and the run-provenance header. Both runners call this exact function." },
   "eng-min":  { t:"minimizeEnergy() (CSP only)", m:"per segment", b:"CSP minimizes each seeded structure to relax the new residue placement / new peptide bond before stepping. mdrun runs from an already-equilibrated input, so it does not minimize here." },
   "eng-attach":{ t:"attach_reporters()", m:"topo.engine — shared", b:"(Re)attaches the checkpoint / DCD / <code>topoReporter</code> log for this phase or segment. mdrun swaps file sets between the quench and production phases; CSP writes a fresh set per stage folder." },
@@ -480,7 +480,7 @@ const FLOWS = {
       "<code>setCAMass/ChargePerResidueType</code> · <code>setBondForceConstants</code>",
       "<code>addHarmonicBond</code> (flexible) · <code>addGaussianAngle</code> · <code>getTorsions → addPeriodicTorsion</code>",
       "<code>addYukawaForces</code> · <code>build_nonbonded_interaction</code> (STRIDE + Karanicolas–Brooks contacts)",
-      "<code>addCustomNonBondedForce → createSystemObject</code>. CSP's <code>build_length_model</code> injects the precomputed L×L block instead of recomputing."
+      "<code>addNativeContactForce → addAshbaughHatchForce → createSystemObject</code>. CSP's <code>build_length_model</code> injects the precomputed L×L block instead of recomputing."
     ]
   },
   engine: {

@@ -87,6 +87,7 @@ def build_system(cfg) -> BuiltSystem:
     # Write the topology as PSF. The single-chain topology is always <outname>.psf;
     # a multi-copy run additionally writes <outname>_multi.psf for the combined DCD.
     cgModel.dumpTopology(cfg.output_path('.psf'))               # single-chain
+    cgModel.dumpPairTable(cfg.output_path('_pairs.csv'))        # R, epsilon, lambda
 
     if cfg.pdb_file is not None:
         # Also write the native structure in CG (CA-only) resolution: the alpha carbons of

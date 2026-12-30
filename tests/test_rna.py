@@ -113,7 +113,7 @@ def reference_energies(sequence, x_nm, temperature, charge=-1.0):
                 t = max(0.0, (r - 18.0) / 2.0)
                 yukawa += u * (1 - 10 * t ** 3 + 15 * t ** 4 - 6 * t ** 5)
     return {"Harmonic Bond Energy": bond * KCAL, "Harmonic Angle Energy": angle * KCAL,
-            "Stacking Energy": stack * KCAL, "RNA Excluded Volume Energy": volume,
+            "Stacking Energy": stack * KCAL, "Ashbaugh-Hatch Energy": volume,
             "Yukawa Energy": yukawa}
 
 
@@ -137,9 +137,9 @@ def test_masses():
 
 def test_ribosome_beads_unchanged():
     values = {k: (parameters["topo"][k]["mass"], parameters["topo"][k]["Rmin_2"],
-                  parameters["topo"][k]["charge"]) for k in ("P", "R", "BR")}
-    assert values == {"P": (95.0, 0.644766, -1.0), "R": (92.0, 0.523140, 0.0),
-                      "BR": (64.0, 0.534244, 0.0)}
+                  parameters["topo"][k]["charge"]) for k in ("RIBO_P", "RIBO_R", "RIBO_BR")}
+    assert values == {"RIBO_P": (95.0, 0.644766, -1.0), "RIBO_R": (92.0, 0.523140, 0.0),
+                      "RIBO_BR": (64.0, 0.534244, 0.0)}
 
 
 def test_sequence_input(tmp_path, capsys):
@@ -177,7 +177,7 @@ def test_start_has_no_overlap_and_sits_at_the_bonded_minimum(sequence):
     e = model_energies(model, x)
     assert e["Harmonic Bond Energy"] == pytest.approx(0, abs=1e-6)
     assert e["Harmonic Angle Energy"] == pytest.approx(0, abs=1e-6)
-    assert e["RNA Excluded Volume Energy"] == pytest.approx(0, abs=1e-6)
+    assert e["Ashbaugh-Hatch Energy"] == pytest.approx(0, abs=1e-6)
 
 
 # --------------------------------------------------------------------- bonded terms
@@ -268,7 +268,7 @@ def _two_beads(i, j, r, sequence="U" * 6):
     x = np.array([[100.0 * (k + 1), 0, 0] for k in range(model.n_atoms)])
     x[i], x[j] = [0, 0, 0], [0, r, 0]
     e = model_energies(model, x)
-    return e["RNA Excluded Volume Energy"], e["Yukawa Energy"]
+    return e["Ashbaugh-Hatch Energy"], e["Yukawa Energy"]
 
 
 def test_excluded_volume_shape():
@@ -287,7 +287,7 @@ def test_yukawa():
 def test_only_bonded_pairs_are_excluded():
     model = build()
     bonds = {tuple(sorted(b)) for b in model.bonds_indexes}
-    for force in (model.yukawaForce, model.idr_non_bonded_force):
+    for force in (model.yukawaForce, model.ah_force):
         excluded = {tuple(sorted(force.getExclusionParticles(i)))
                     for i in range(force.getNumExclusions())}
         assert excluded == bonds
@@ -304,7 +304,7 @@ def test_every_term_matches_the_reference(seed, charge):
     got = model_energies(model, x)
     expected = reference_energies(SEQ, x, 310.0, charge)
     assert set(got) == set(expected)
-    assert expected["RNA Excluded Volume Energy"] > 0       # the test covers the core
+    assert expected["Ashbaugh-Hatch Energy"] > 0       # the test covers the core
     for name, value in expected.items():
         # Table S4 is printed to 0.001 A, which limits the stacking comparison.
         tolerance = 5e-3 if name == "Stacking Energy" else 1e-6

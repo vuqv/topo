@@ -3,9 +3,43 @@
 
 from typing import Any
 
-from .rna import append_rna, check_idr_model, has_rna, make_rna, mixed_matrices, rna_system
+import numpy as np
+import openmm as mm
+from openmm import unit
+
+from .rna import append_rna, check_idr_model, has_rna, make_rna, rna_system
 from .system import system
-from ..utils.nonbonded import build_nonbonded_interaction
+from ..parameters.beads import make_registry
+from ..utils.nonbonded import build_nonbonded_interaction, pair_lambdas
+
+
+def append_beads(model: system, names, positions, registry) -> list:
+    """Append free single beads of types from ``registry`` (coordinates in nm) to a model.
+
+    Each bead is a residue of its own in one new chain. Returns the bead names. The nonbonded
+    forces must be added afterwards.
+    """
+    names, positions = list(names), np.asarray(positions, dtype=float).reshape(-1, 3)
+    if len(names) != len(positions):
+        raise ValueError(f"{len(names)} bead names but {len(positions)} positions.")
+    unknown = sorted({n for n in names if n not in registry.beads})
+    if unknown:
+        raise ValueError(f"extra_beads: bead(s) {', '.join(unknown)} are not defined.")
+    used = {chain.id for chain in model.topology.chains()}
+    chain = model.topology.addChain(id=next(c for c in "XYZWVUTSRQPONMLKJIHGFEDCBA"
+                                            if c not in used))
+    for k, name in enumerate(names):
+        residue = model.topology.addResidue(name[:3], chain, id=str(k + 1))
+        model.atoms.append(model.topology.addAtom(name[:4], mm.app.element.carbon, residue))
+    model.n_atoms += len(names)
+    model.chains.append(chain)
+    model.n_chains += 1
+    x = np.array([list(p) for p in model.positions.value_in_unit(unit.nanometer)])
+    model.positions = np.vstack([x, positions]) * unit.nanometer
+    beads = [registry.beads[name] for name in names]
+    model.particles_mass = list(model.particles_mass) + [b.mass for b in beads]
+    model.particles_charge = list(model.particles_charge) + [b.charge for b in beads]
+    return names
 
 def describe_rna(rna: rna_system, temperature: float = None) -> str:
     """One line for the log: model, size, temperature and the model's own settings."""
@@ -34,7 +68,9 @@ class models:
                      check_forces: bool = True,
                      rna: rna_system = None,
                      rna_temperature: float = None,
-                     rna_distance: float = 1.0):
+                     rna_distance: float = 1.0,
+                     bead_files: Any = None,
+                     extra_beads: Any = None):
         """
         Build a topology-based coarse-grained model for a folded protein system.
 
@@ -71,6 +107,12 @@ class models:
             PDB geometry, is what gets simulated).
         rna, rna_temperature, rna_distance
             RNA chain to add; use :meth:`buildProteinRNAModel` instead of setting these.
+        bead_files : str or list of str, optional
+            Files with new bead types and parameters for pairs of beads, see
+            :mod:`topo.parameters.beads`.
+        extra_beads : tuple of (names, positions), optional
+            Free single beads to add, such as ions: their type names and an (n x 3) array of
+            coordinates in nm, in the frame of the structure file.
 
         Returns
         -------
@@ -168,8 +210,8 @@ class models:
             box = None if not box_dimension else (
                 box_dimension if isinstance(box_dimension, list) else [box_dimension] * 3)
             append_rna(topo_model, rna, rna_temperature, rna_distance, box)
-
-        topo_model.addYukawaForces(use_pbc)
+        registry = make_registry(rna, bead_files)
+        extra = append_beads(topo_model, *extra_beads, registry) if extra_beads else []
 
         # non-bonded interaction
         # The structure-based (contact) non-bonded term is a core part of the TOPO
@@ -190,48 +232,38 @@ class models:
                 f"(domain_def={domain_def!r}, stride_output_file={stride_output_file!r}): {e}"
             ) from e
 
-        n_protein = len(rmin_2)
-        if rna is not None:
-            residue_names = [a.residue.name for a in topo_model.atoms[:n_protein]]
-            rmin_matrix, energy_matrix = mixed_matrices(rmin_matrix, energy_matrix, rmin_2,
-                                                        residue_names, rna)
-            rmin_2 = list(rmin_2) + list(rna.particle_rmin_2)
+        n_protein = topo_model.n_protein = len(rmin_2)
         print(f'  contact matrices: {rmin_matrix.shape}')
 
-        # Store the matrices on the model for later use
+        # Store the protein's matrices on the model for later use
         topo_model.rmin_matrix = rmin_matrix
         topo_model.energy_matrix = energy_matrix
 
-        # Excluded-volume radius = per-residue K-B Rmin/2 (structure-derived), matching the
-        # non-native contacts. particle_rmin_2 feeds only dumpForceFieldData; this keeps that dump
-        # consistent with the actual per-residue radii rather than a fixed per-AA lookup.
-        topo_model.setParticlesRadii(list(rmin_2))
+        # Rmin/2 of every bead. For the protein these are the values of the contact build:
+        # structure-derived (Karanicolas-Brooks) for folded residues, from the table for
+        # disordered ones.
+        rmin_2 = [float(r) for r in rmin_2]
+        names = [a.residue.name for a in topo_model.atoms[:n_protein]]
+        disordered = set() if idr is None else {int(i) for i in idr['idx']}
+        kinds = ['idr' if i in disordered else 'folded' for i in range(n_protein)]
+        if rna is not None:
+            rmin_2 += list(rna.particle_rmin_2)
+            names += rna.types
+            kinds += ['rna'] * len(rna.types)
+        rmin_2 += [registry.beads[name].rmin_2 for name in extra]
+        names += extra
+        kinds += [registry.beads[name].kind or 'other' for name in extra]
+        topo_model.setParticlesRadii(rmin_2)
+        print('  beads: ' + ', '.join(f'{kinds.count(k)} {k}' for k in dict.fromkeys(kinds)))
 
-        # Add the contact non-bonded force(s). With no disordered residues this is the
-        # single unrestricted 12-10-6 -- the pre-IDR path, untouched. With disorder the
-        # pairs are partitioned across two forces with disjoint domains: the 12-10-6
-        # keeps {folded} x {folded} (a native contact, desolvation barrier and all),
-        # while every pair touching an IDR bead goes to the Ashbaugh-Hatch 12-6. The
-        # partition is computed once, here, and neither force's groups are widened later.
-        # RNA beads join the disordered ones: their pairs are Ashbaugh-Hatch, with lambda from
-        # the RNA model.
-        if idr is None and rna is None:
-            topo_model.addCustomNonBondedForce(rmin_matrix, energy_matrix, use_pbc)
-        else:
-            idr_idx = [] if idr is None else [int(i) for i in idr['idx']]
-            epsilon_kj = rna.lambda_table.epsilon_kj if idr is None else idr['epsilon_kj']
-            if rna is not None and epsilon_kj != rna.lambda_table.epsilon_kj:
-                raise ValueError(f"The IDR model uses epsilon = {epsilon_kj} kJ/mol and the RNA "
-                                 f"{rna.lambda_table.epsilon_kj}; one force cannot hold both.")
-            folded_idx = sorted(set(range(n_protein)) - set(idr_idx))
-            rna_idx = list(range(n_protein, topo_model.n_atoms))
-            print(f'  disorder: {len(idr_idx)} IDR bead(s), {len(folded_idx)} folded '
-                  f'(epsilon = {epsilon_kj} kJ/mol)' + (f', {len(rna_idx)} RNA' if rna_idx else ''))
-            topo_model.addCustomNonBondedForce(rmin_matrix, energy_matrix, use_pbc,
-                                               interaction_group=(folded_idx, folded_idx))
-            topo_model.addIDRNonBondedForce(rmin_matrix,
-                                            energy_matrix / epsilon_kj, use_pbc,
-                                            idr_idx + rna_idx, folded_idx, epsilon_kj)
+        # Native contacts first: the two nonbonded forces exclude them. Every other pair belongs
+        # to the one Ashbaugh-Hatch force.
+        folded = [i for i, kind in enumerate(kinds[:n_protein]) if kind == 'folded']
+        topo_model.addNativeContactForce(rmin_matrix, energy_matrix, folded, use_pbc)
+        topo_model.addYukawaForces(use_pbc)
+        lambdas = pair_lambdas(None if idr is None else idr['model'],
+                               None if rna is None else rna.lambda_table)
+        topo_model.addAshbaughHatchForce(names, kinds, registry, lambdas, use_pbc)
 
         # Generate the system object and add previously generated forces. The
         # bond-distance check always runs (it validates the built geometry; with RNA
@@ -252,7 +284,8 @@ class models:
                        terminal_charge: float = None,
                        box_dimension: Any = None,
                        check_forces: bool = True,
-                       rna_model: str = 'tis'):
+                       rna_model: str = 'tis',
+                       bead_files: Any = None):
         """
         Build an isolated, unstructured RNA chain.
 
@@ -281,6 +314,8 @@ class models:
             If True, report the energies and largest force of the starting coordinates.
         rna_model : str, optional (default: 'tis')
             One of :data:`topo.core.rna.RNA_MODELS`.
+        bead_files : str or list of str, optional
+            See :meth:`buildCoarseGrainModel`.
 
         Returns
         -------
@@ -300,7 +335,7 @@ class models:
         model.addHarmonicBondForces()
         model.harmonicBondForce.setUsesPeriodicBoundaryConditions(use_pbc)
         model.addYukawaForces(use_pbc)
-        model.addShortRangeForce(use_pbc)
+        model.addShortRangeForce(use_pbc, bead_files)
         model.addBondedForces(temperature, use_pbc)
         # The bond lengths are the model's own r0, so the check of long bonds has no use here.
         model.createSystemObject(minimize=minimize, check_bond_distances=False,

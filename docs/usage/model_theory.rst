@@ -19,10 +19,10 @@ What kind of model is this?
 
 TOPO is a unified structure-based (Gō-like) coarse-grained model for globular
 and disordered proteins. *Unified* is the operative word: one Cα force field
-covers the whole spectrum below, with all contact energetics (folded and
-disordered alike) tabulated into the same matrices and evaluated by a single
-``CustomNonbondedForce``. No term switches on or off between regimes; a residue's
-regime is decided entirely by the *parameter values* it receives:
+covers the whole spectrum below. Native contacts are a list of 12-10-6 bonds, and
+one Ashbaugh–Hatch force evaluates every other pair, folded and disordered alike
+(:ref:`bead-registry`). A residue's regime is decided by the native contacts it
+has and by the *parameter values* of its other pairs:
 
 * Folded proteins and folded domains: the classical Gō regime described in
   the rest of this page: native contacts from the input structure, per-domain
@@ -36,7 +36,7 @@ regime is decided entirely by the *parameter values* it receives:
   ``model:`` (``bt``, the default, is a scaled Betancourt–Thirumalai term;
   ``hps_urry`` uses the HPS-Urry hydropathy scale; ``calvados2`` uses the
   CALVADOS 2 stickiness scale).
-  The folded domains keep their structure-based 12-10-6 energetics untouched.
+  The folded domains keep their structure-based native contacts.
   Folded–IDR pairs take the same sequence-dependent well as IDR–IDR pairs (the
   depth is a property of the two residue types, not of the regions they sit in) so
   an IDR can transiently associate with a domain surface, but never through a
@@ -118,9 +118,12 @@ the run log (see :doc:`outputs`), so you can monitor them separately:
    * - Electrostatics (Yukawa)
      - ``CustomNonbondedForce``
      - ``Yukawa Energy``
-   * - Structure-based contacts
+   * - Native contacts
+     - ``CustomBondForce``
+     - ``Native Contact Energy``
+   * - Every other pair (excluded volume, IDR and RNA attraction)
      - ``CustomNonbondedForce``
-     - ``Custom Non-Bonded Energy``
+     - ``Ashbaugh-Hatch Energy``
 
 .. note::
 
@@ -335,8 +338,8 @@ weak and short-ranged at physiological salt because of the 1 nm screening length
 Structure-based contacts
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-Every residue pair :math:`(i,j)` that is not excluded gets a pairwise
-contact potential with a 12-10-6 (Gō-type) functional form:
+Two folded residues in contact in the input structure interact through a 12-10-6 (Gō-type)
+potential:
 
 .. math::
 
@@ -350,7 +353,21 @@ contact potential with a 12-10-6 (Gō-type) functional form:
 This well has its minimum exactly at :math:`r = R_{ij}`, where
 :math:`U^\mathrm{nb}_{ij} = -\varepsilon_{ij}`, so :math:`R_{ij}` is the
 preferred distance and :math:`\varepsilon_{ij}` is the well depth. The same
-cutoff (2.0 nm) and switching (1.8 nm) as the electrostatics apply.
+cutoff (2.0 nm) and switching (1.8 nm) as the electrostatics apply. Each native contact is one
+bond of a ``CustomBondForce``.
+
+Every other pair interacts through one Ashbaugh–Hatch (AH) force. With
+:math:`L(r) = (R_{ij}/r)^{12} - 2(R_{ij}/r)^6`:
+
+.. math::
+
+   U_{ij}(r) = \begin{cases}
+      \varepsilon\,[L(r) + 1 - \lambda_{ij}], & r \le R_{ij} \\
+      \lambda_{ij}\,\varepsilon\, L(r), & r > R_{ij}
+   \end{cases}
+
+With :math:`\lambda_{ij} = 0` this is excluded volume only: a repulsion below :math:`R_{ij}` and
+zero beyond it. See :ref:`bead-registry` for the values of each pair.
 
 The well position :math:`R_{ij}` and the well depth :math:`\varepsilon_{ij}` are
 assigned per pair class. Pairs of ordered residues split into two classes
@@ -361,12 +378,8 @@ disordered residue forms a third and fourth class, imposed afterwards by
 
 .. note::
 
-   The 12-10-6 above applies to folded–folded pairs only. When a
-   ``disordered:`` section is present the IDR-involving classes are moved to a
-   *second* ``CustomNonbondedForce`` with an Ashbaugh–Hatch 12-6 (no desolvation
-   barrier, and the repulsive core decoupled from the well depth) on interaction
-   groups disjoint from this force's. See
-   :ref:`idr-ashbaugh-hatch` for the form and the reasoning.
+   The 12-10-6 applies to native contacts only. See :ref:`idr-ashbaugh-hatch` for the reasons
+   to use another form for the other pairs.
 
 .. important::
 
@@ -392,7 +405,8 @@ disordered residue forms a third and fourth class, imposed afterwards by
         - real energy, :math:`E_\mathrm{HB}+E_\mathrm{BS}+n_\mathrm{scale}E_\mathrm{SS}`
       * - Non-native (ordered–ordered, not in contact)
         - :math:`(R_\mathrm{min}/2)_i+(R_\mathrm{min}/2)_j`, both Karanicolas–Brooks
-        - :math:`1.32\times10^{-4}` kcal/mol (excluded volume only)
+        - 0.00387 kJ/mol (:math:`9.2\times10^{-4}` kcal/mol) with
+          :math:`\lambda = 0` (excluded volume only)
       * - IDR–ordered
         - :math:`(R_\mathrm{min}/2)_\mathrm{ordered} + (R_\mathrm{min}/2)_\mathrm{IDR}`:
           the ordered bead keeps its K–B radius, the IDR bead brings the
@@ -437,16 +451,9 @@ disordered residue forms a third and fourth class, imposed afterwards by
 
    .. note::
 
-      The last two classes are evaluated by a second force with a different
-      functional form (an Ashbaugh–Hatch 12-6, no desolvation barrier, repulsive core
-      decoupled from well depth), on interaction groups disjoint from the 12-10-6's.
-      See :ref:`idr-ashbaugh-hatch`.
-
-   All four classes are stored in the same ``rmin_matrix`` / ``energy_matrix``
-   and evaluated by a single ``CustomNonbondedForce``: every distinction
-   lives entirely in the *tabulated parameter values*, not in the functional form.
-   Merging them into one matrix is an exact computational convenience, not an
-   approximation.
+      The Ashbaugh–Hatch form evaluates every class except native contacts. For folded pairs
+      without a contact, :math:`\lambda = 0` and the soft :math:`\varepsilon` apply
+      (:ref:`bead-registry`).
 
 1. Native contacts: pairs that are genuinely in contact in your input
 structure. A pair counts as a native contact if it has at least one of:
@@ -541,9 +548,9 @@ kept). For a native contact:
   All energies are converted to kJ/mol internally (1 kcal/mol = 4.184 kJ/mol).
 
 2. Non-native pairs: every other (non-excluded) pair. These get a soft
-excluded-volume repulsion: a negligible well depth
-:math:`\varepsilon_{ij} = 1.32\times10^{-4}` kcal/mol placed at a collision
-distance built from a per-residue collision radius :math:`(R_\mathrm{min}/2)_i`
+excluded-volume repulsion: the Ashbaugh–Hatch form with :math:`\lambda = 0` and
+:math:`\varepsilon = 0.00387` kJ/mol (:math:`9.2\times10^{-4}` kcal/mol), which is
+zero beyond a collision distance built from a per-residue collision radius :math:`(R_\mathrm{min}/2)_i`
 combined by the sum rule
 
 .. math::
@@ -613,7 +620,8 @@ is counted once, and pairs with two or more H-bonds are capped so
 Exclusion rule
 ~~~~~~~~~~~~~~~
 
-Both non-bonded forces (electrostatics and contacts) skip pairs that are two
+Both non-bonded forces (electrostatics and Ashbaugh–Hatch) skip native contacts, which have
+their own terms, and pairs that are two
 or fewer bonds apart, i.e. 1–2 (bonded) and 1–3 (angle) neighbours are
 excluded, because their geometry is already governed by the bond and angle
 terms. This is the ``bonded_exclusions_index = 2`` rule applied via OpenMM's
@@ -737,7 +745,8 @@ Only the 20 standard amino acids are parameterized; structures containing
 non-standard or modified residues (e.g. phosphorylated residues) are not
 supported and raise an error at build time. The RNA sites P, R and BR are the
 beads of the coarse-grained ribosome. The mobile RNA chain has its own bead types and
-parameters: see :ref:`rna-model`.
+parameters: see :ref:`rna-model`. In :mod:`topo.parameters.model_parameters` the ribosome beads
+are called ``RIBO_P``, ``RIBO_R`` and ``RIBO_BR``.
 
 .. _theory-rmin2-transferable:
 
@@ -757,9 +766,7 @@ different, and the distinction is the single most common source of confusion:
   - disordered (IDR) beads: a residue in a ``disordered:`` region gets its
     ``Rmin_2`` table entry directly as its :math:`R_\mathrm{min}/2`, instead of
     a structure-derived one, so both bead classes carry the same quantity (see
-    :doc:`disordered_regions`);
-  - as the fallback per-bead radius for a nascent chain when no
-    structure-derived array is supplied ("Option B" in :mod:`topo.csp.ribosome`).
+    :doc:`disordered_regions`).
 
 * For a folded domain or folded protein: the table values are not used.
   Every radius and every contact distance :math:`R_{ij}` is derived from your
@@ -785,32 +792,139 @@ different, and the distinction is the single most common source of confusion:
   an IDR gets a slightly larger radius than it would in a folded-only build of the
   same chain.
 
-The transferable values are also used by the inter-chain
-ribosome–nascent-chain excluded-volume term in protein synthesis
-(:mod:`topo.csp.ribosome`), which reproduces O'Brien's 12-10-6 form (the
-*same* functional form as the intra-chain contacts, not a pure
-:math:`(\sigma/r)^{12}` repulsion):
+The ribosome beads use the transferable values in protein synthesis
+(:mod:`topo.csp.ribosome`). Their pairs with the nascent chain have excluded volume and charge
+only, see the next section.
 
-.. math::
 
-   U_{ij}(r) = \varepsilon\left[\,
-       13\left(\frac{R_{ij}}{r}\right)^{12}
-     - 18\left(\frac{R_{ij}}{r}\right)^{10}
-     +  4\left(\frac{R_{ij}}{r}\right)^{6}
-   \,\right],
-   \qquad
-   R_{ij} = \left(\frac{R_\mathrm{min}}{2}\right)_i
-          + \left(\frac{R_\mathrm{min}}{2}\right)_j ,
+.. _bead-registry:
 
-with the sum combination rule (each bead's collision radius
-:math:`R_\mathrm{min}/2` follows the split above: nascent beads use the
-per-residue Karanicolas–Brooks radii from the native structure by default, or the
-per-amino-acid table values as a fallback; ribosome beads always use the
-transferable per-type/per-residue values) and a
-very weak well depth :math:`\varepsilon = 1.32\times10^{-4}` kcal/mol, so in
-practice the term acts as a soft excluded volume. An earlier pure
-:math:`(\sigma/r)^{12}` repulsion with the arithmetic-mean combining rule was
-~1000× too soft and has been replaced by this O'Brien-consistent form.
+Bead types and pair parameters
+------------------------------
+
+Every bead has a name and a kind.
+
+* The **name** gives mass, charge and :math:`R_\mathrm{min}/2`. An amino acid has one name in
+  every role. The ribosome's RNA beads are ``RIBO_P``, ``RIBO_R`` and ``RIBO_BR``. The beads of
+  the one RNA model in the system keep the short names of that model.
+* The **kind** is the role: ``folded``, ``idr``, ``rna``, ``ribosome`` or ``other``.
+
+The kinds of two beads give :math:`\varepsilon` and :math:`\lambda` of the Ashbaugh–Hatch force:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Pair
+     - :math:`\varepsilon` (kJ/mol)
+     - :math:`\lambda`
+   * - ``idr``–``idr``, ``idr``–``folded``
+     - 0.8368
+     - table of the IDR model
+   * - ``rna``–``rna``, ``rna``–``idr``, ``rna``–``folded``
+     - 0.8368
+     - table of the RNA model
+   * - ``folded``–``folded``, no native contact
+     - 0.00387
+     - 0
+   * - ``ribosome``–any mobile bead
+     - 0.00387
+     - 0
+   * - every other pair (default)
+     - 0.8368
+     - 0
+
+:math:`R_{ij}` is the sum of the two :math:`R_\mathrm{min}/2`; bases of the ``tis`` RNA are the
+exception (0.32 nm).
+
+.. note::
+
+   Why two values of ε. The radii of folded residues (Karanicolas–Brooks) and of the ribosome
+   (O'Brien) were made for a soft excluded volume, the 12-10-6 with
+   :math:`\varepsilon = 1.32\times10^{-4}` kcal/mol, which TOPO used for these pairs before.
+   0.00387 kJ/mol (:math:`9.2\times10^{-4}` kcal/mol) gives the Ashbaugh–Hatch form the same second
+   virial coefficient at the same :math:`R_{ij}`. The distances at 0.1, 1 and 10 kT agree within
+   about 2%. With 0.8368 kJ/mol the same radii would give 2.8 times the excluded volume.
+
+.. _adding-a-bead:
+
+Adding a bead
+~~~~~~~~~~~~~
+
+A new bead needs a YAML file and no code:
+
+.. code-block:: yaml
+
+   beads:
+     X: {mass: 95.0, charge: -1.0, Rmin_2: 0.35, kind: other}   # Da, e, nm
+   pairs:                                                       # optional
+     X-LYS: {lambda: 0.30}
+     X-ASP: {Rmin: 0.75, epsilon_kj: 0.8368}                    # nm, kJ/mol
+
+Name the file with ``bead_files`` in ``md.ini``, ``csp.ini`` or ``cylinder.ini``; several files are
+separated by spaces.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
+
+   * - Value
+     - Meaning
+   * - ``mass``, ``charge``, ``Rmin_2``
+     - Required. ``Rmin_2`` is half of the distance of the energy minimum, not σ:
+       :math:`R_\mathrm{min}/2 = 2^{1/6}\sigma/2`.
+   * - ``kind``
+     - Optional, ``other`` by default. Together with the kind of the partner it sets ε, by the
+       table above. ε is therefore not a property of one bead.
+   * - ``pairs``
+     - Optional. λ, :math:`R_{ij}` (``Rmin``) or ε (``epsilon_kj``) for two bead names.
+
+* **λ is looked up by the names of the two beads.** The kind only selects the table. The tables of
+  the IDR and RNA models do not contain a new bead, so its λ is 0 with every partner, also with
+  ``kind: idr``. Give the pairs that attract each other in ``pairs``.
+* Without a pair entry, X meets every other bead with excluded volume and its charge.
+* A pair entry replaces only the values it gives. It applies to the two names in every kind, for
+  example to folded, disordered and ribosomal lysines.
+* A file may hold only ``pairs``, to change the interaction of beads that exist already.
+* **A pair entry does not change native contacts.** Two residues in native contact keep the
+  12-10-6 with the distance and energy from the structure, whatever the file says about their
+  names. ``<outname>_pairs.csv`` lists the Ashbaugh–Hatch parameters only.
+* **λ alone has almost no effect on folded–folded and ribosome pairs**, because their ε is only
+  0.00387 kJ/mol. Give ``epsilon_kj`` as well to make such a pair attractive.
+* The build stops if a name exists already, a key is given twice, a value is missing or not a
+  number, a pair entry is empty, or :math:`R_{ij}` exceeds the 2 nm cutoff. It warns if λ is above
+  2 or below −2.
+* A bead name that YAML reads as something else (``Y``, ``N``, ``ON``) needs quotes.
+
+A bead file defines X but does not place it. Free single beads, such as ions, are placed from
+Python. This example adds two of them to the protein of tutorial A.1 and prints the parameters that
+TOPO uses for X:
+
+.. code-block:: python
+
+   import topo
+
+   cg = topo.models.buildCoarseGrainModel(
+       "P0CX28_clean.pdb", bead_files="beads.yaml",
+       extra_beads=(["X", "X"], [[6.0, 6.0, 6.0], [7.0, 6.0, 6.0]]))     # names, positions in nm
+   for row in cg.pairTableRows():
+       if "X" in (row["bead_1"], row["bead_2"]):
+           print(row["bead_1"], row["bead_2"], round(row["R_min_nm"], 3), row["epsilon_kj"],
+                 row["lambda"], row["lambda_source"])
+
+``topo-mdrun`` writes the same table to ``<outname>_pairs.csv``. Check it: a value that comes from
+no table and no file is marked ``default``.
+
+.. admonition:: Not supported
+   :class: note
+
+   * A new bead as a residue of a protein chain, for example a phosphorylated serine. The chain also
+     needs angle and torsion parameters for it.
+   * A new molecule with bonds, other than through a Python class
+     (:class:`topo.core.rna.rna_system` is the example).
+   * Placing free beads from a control file.
+
+A λ from one model is not meant to be mixed with those of another. TOPO does not check the
+physics of a new pair; that validation is up to you.
 
 
 .. _rna-model:
@@ -1084,8 +1198,10 @@ Every pair is evaluated by one short-range force:
 
    * - Pair
      - Short-range force
-   * - folded–folded
+   * - folded–folded, native contact
      - 12-10-6
+   * - folded–folded, no contact
+     - Ashbaugh–Hatch, λ = 0, soft core
    * - IDR–IDR, IDR–folded
      - Ashbaugh–Hatch, λ from the IDR model
    * - RNA–RNA, RNA–IDR, RNA–folded
@@ -1175,7 +1291,7 @@ diffusive (as for a protein in water) rather than ballistic.
 
 Because the native structure is the energy minimum, raising ``ref_t`` toward the
 protein's melting temperature breaks native contacts (rising
-``Custom Non-Bonded Energy``, falling fraction of native contacts *Q*; see
+``Native Contact Energy``, falling fraction of native contacts *Q*; see
 :doc:`native_contacts`), which is the basis for studying thermal stability.
 
 

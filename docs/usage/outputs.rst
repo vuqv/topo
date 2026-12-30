@@ -26,6 +26,9 @@ After ``topo-mdrun -f md.ini`` finishes, the run folder contains:
    * - ``<outname>.psf``
      - text
      - Topology of the CA model (atoms, masses, charges, bonds). Needed to load the ``.dcd`` in analysis tools.
+   * - ``<outname>_pairs.csv``
+     - text
+     - :math:`R`, ε and λ of the Ashbaugh–Hatch force for each pair of bead types in the system, and the source of each value (:ref:`bead-registry`).
    * - ``<outname>.chk``
      - binary
      - Checkpoint: full dynamical state (positions and velocities), every ``nstchk`` steps. Used to restart (:doc:`../tutorials/A3_restart`).
@@ -73,6 +76,14 @@ Conditional files:
 * ``<pdb_prefix>_stride.dat``: cached STRIDE hydrogen-bond output, written next
   to the input PDB (not in the run folder) the first time the model is built.
   Reused automatically on later runs; delete to force regeneration.
+
+.. note::
+
+   *Several protein chains in a periodic box.* Native contacts are bonds, so OpenMM counts chains
+   with native contacts between them as one molecule, and wraps them into the box together. A
+   complex is therefore written whole. After the chains dissociate, one of them can be written
+   outside the box; use the minimum image for distances between chains. Energies and forces are
+   not affected.
 
 .. tip::
 

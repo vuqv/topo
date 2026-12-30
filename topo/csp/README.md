@@ -93,7 +93,7 @@ the protein + table (see the `mrna` key below).
 
 **MD / ribosome keys** (configure the shared `RunParams`; `n_steps` is **not** used — step
 counts come from the kinetics): `dt`, `ref_t`, `tau_t`, `nstout`, `device`, `ppn`,
-`constraints`, `restraint_k`, `minimize`, `tunnel_wall`, `nascent_ev_radii`,
+`constraints`, `restraint_k`, `minimize`, `tunnel_wall`, `bead_files`,
 `ribo_free_mask`, `ribo_free_pdb`. (Output is always nascent-only; `tunnel_wall_x0` and `tunnel_wall_k` are not keys -- the plane is auto-derived from the structure and the stiffness is a fixed model constant.)
 
 **Flexible exit-tunnel loop.** `ribo_free_mask = SEG : lo - hi` frees a portion of one

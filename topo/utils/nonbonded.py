@@ -164,6 +164,50 @@ def load_rna_model(model: str, beads) -> RNALambda:
     return RNALambda(data["pairs_with"], float(data["epsilon_kj"]), data["source"], *tables)
 
 
+def pair_lambdas(idr_model: str = None, rna: RNALambda = None) -> dict:
+    """``{(name, name): lambda}`` in both orders, from the tables of the chosen models.
+
+    Raises ``ValueError`` if a table was made for another epsilon than the force uses.
+    """
+    from topo.parameters.beads import EPSILON_KJ
+    out = {}
+
+    def add(table, epsilon, name):
+        if epsilon != EPSILON_KJ:
+            raise ValueError(f"{name}: the lambda table is for epsilon = {epsilon} kJ/mol, but the "
+                             f"force uses {EPSILON_KJ}.")
+        for a, row in table.to_dict("index").items():
+            for b, lam in row.items():
+                out[a, b] = out[b, a] = float(lam)
+
+    if idr_model is not None:
+        add(*load_idr_model(idr_model), idr_model)
+    if rna is not None:
+        add(rna.protein, rna.epsilon_kj, rna.source)
+        add(rna.rna, rna.epsilon_kj, rna.source)
+    return out
+
+
+def native_pairs(energy_matrix: np.ndarray, folded_idx):
+    """Native contacts in the matrix of :func:`build_nonbonded_interaction`.
+
+    Returns
+    -------
+    pairs : list of (int, int)
+        Pairs i < j of folded residues with a contact energy.
+    n_zero : int
+        Number of contacts whose energy was scaled to zero (``nscale = 0``). They are no
+        longer contacts, and the pair keeps its excluded volume.
+    """
+    folded = np.zeros(len(energy_matrix), dtype=bool)
+    folded[np.asarray(list(folded_idx), dtype=int)] = True
+    i, j = np.triu_indices(len(energy_matrix), 1)
+    keep = folded[i] & folded[j] & (energy_matrix[i, j] != NON_NATIVE_KJ)
+    i, j = i[keep], j[keep]
+    contact = energy_matrix[i, j] > 0
+    return list(zip(i[contact].tolist(), j[contact].tolist())), int((~contact).sum())
+
+
 # -----------------------------------------------------------------------------
 # Chain-ID handling (multi-chain support)
 # -----------------------------------------------------------------------------
@@ -1068,13 +1112,12 @@ def apply_disorder(rmin_matrix: np.ndarray, eps_ij: np.ndarray, rmin_2_nm: np.nd
     an Rmin/2, so the sum rule is coherent for IDR-IDR and IDR-folded cross pairs alike.
 
     No sigma conversion is applied, here or in the IDR force
-    (:meth:`topo.core.system.system.addIDRNonBondedForce`), whose expression is written
+    (:meth:`topo.core.system.system.addAshbaughHatchForce`), whose expression is written
     in R_ij. ``sigma = 2^(-1/6) R_ij`` gives the van der Waals sum.
 
-    This transform sets the *matrices* only. Which force evaluates which pair is decided
-    by the caller from the disorder index returned by
-    :func:`build_nonbonded_interaction` (``return_idr=True``): folded-folded pairs go to
-    the Karanicolas-Brooks 12-10-6, every IDR-involving pair to the Ashbaugh-Hatch 12-6.
+    This transform sets the *matrices* only. The caller reads the native contacts of the
+    folded residues from them (:func:`native_pairs`); every other pair takes its parameters
+    from :mod:`topo.parameters.beads`.
 
     Overriding the per-residue ``rmin_2_nm`` array (not merely the pair matrix) is a
     requirement: the same array feeds the NC<->ribosome excluded volume in CSP
@@ -1200,13 +1243,8 @@ def build_nonbonded_interaction(
         section, otherwise ``{'idx': np.ndarray, 'epsilon_kj': float, 'model': str}``
         -- the 0-based indices of the disordered residues, the model's energy scale and
         its name. An IDR-involving entry of the energy matrix is ``lambda_ij *
-        epsilon_kj``, so the caller recovers ``lambda`` by dividing by ``epsilon_kj``.
-        The caller uses it to partition the pairs across the two contact forces
-        (:meth:`topo.core.system.system.addCustomNonBondedForce` on
-        ``{folded} x {folded}``, :meth:`~topo.core.system.system.addIDRNonBondedForce`
-        on everything touching an IDR bead). Ignoring it -- building only the 12-10-6 --
-        evaluates IDR pairs with the wrong functional form, so any caller that passes a
-        ``domain_def`` with a ``disordered:`` section must consume it.
+        epsilon_kj``. The caller must use the indices to keep these pairs out of the
+        native contacts (:func:`native_pairs`).
 
     Raises
     ------

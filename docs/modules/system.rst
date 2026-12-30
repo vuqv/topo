@@ -25,9 +25,9 @@ A class containing methods and parameters for generating TOPO coarse-grained sys
    .. automethod:: addGaussianAngleForces
    .. automethod:: addPeriodicTorsionForce
    .. automethod:: addYukawaForces
-   .. automethod:: addCustomNonBondedForce
+   .. automethod:: addNativeContactForce
 
-   .. automethod:: addIDRNonBondedForce
+   .. automethod:: addAshbaughHatchForce
    .. automethod:: createSystemObject
    .. automethod:: checkBondDistances
    .. automethod:: checkLargeForces

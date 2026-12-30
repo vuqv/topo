@@ -278,7 +278,10 @@ per residue the whole codon dwell is one segment, not a three-way split.)
      - Apply the one-sided half-harmonic tunnel wall (a floor below the synthesis point). The plane ``x₀`` is auto-derived from the ribosome structure and the stiffness is a fixed constant: neither is a key; only this on/off toggle is exposed.
    * - ``nascent_ev_radii``
      - str (``kb``)
-     - Nascent per-residue excluded-volume radius (Rmin/2) for the nascent ↔ ribosome force: ``kb`` = per-residue Karanicolas–Brooks radii from the native structure; ``per_aa`` = per-amino-acid sidechain radii (fallback).
+     - Only ``kb`` is left: a nascent bead has one radius, for the chain and for the ribosome. ``per_aa`` stops the run; remove the line.
+   * - ``bead_files``
+     - path(s) (*none*)
+     - Files with new bead types and pair parameters. See :ref:`bead-registry`.
    * - ``trna_tether``
      - bool (``no``)
      - How the growing C-terminus is held at the PTC. ``no`` (default) pins the C-terminal bead to a fixed point in space (the A-/P-site target, harmonic, stiffness ``restraint_k``): position only, no orientation. ``yes`` instead couples it to the actual tRNA beads with O'Brien's full peptidyl-tRNA linkage (bond + 2 orienting angles + improper + a backbone angle), which controls position *and* orientation so the chain threads out N-first instead of balling up at the PTC. See the note below.
