@@ -7,7 +7,7 @@ date: 2026-12-31
 
 # Tasks
 
-> **Status: approved by Quyen on 2026-12-31 and implemented the same day; the validation has passed; the merge is open.** Branch `feat/unified-nonbonded`, from `dev` (`6173292`), worktree `src/topo-unified` on Roar.
+> **Status: approved by Quyen and implemented on 2026-12-31; validation passed; merged into `dev` on 2026-12-31 (`68280e3`), not into `main`.** The last version before it has the tag `pre-unified-nonbonded` (`6173292`).
 
 > **Canonical copy** in the TOPO repo, `openspec/changes/unified-nonbonded/`. The copy in the chaperna vault has the same text. The scripts and output behind the numbers are in `evidence/` of the TOPO copy.
 
@@ -60,8 +60,9 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 - [x] 6.3 V7 quench of 1AKE, V8 mixed protein, V10 RNA alone.
 - [x] 6.3b V9 full-length synthesis, 10 runs for each version, and V10 repeats of `tis` with protein: no difference found.
 - [x] 6.3c Review (R1–R8 in `design.md`): all comments answered.
-- [ ] 6.4 Report, then **decision by Quyen**.
+- [x] 6.4 Report, then **decision by Quyen**: merge into `dev`, 2026-12-31.
 
 ## 7. Merge
 
-- [ ] 7.1 Only when Quyen says so. Tag the present version first, so that chaperna can stay on it.
+- [x] 7.1 Tag the version before (`pre-unified-nonbonded`) and merge into `dev` (Quyen, 2026-12-31).
+- [ ] 7.2 Merge into `main`, which `topo-prod` and the chaperna runs use: only when Quyen says so.

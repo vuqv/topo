@@ -7,7 +7,7 @@ date: 2026-12-31
 
 # Proposal
 
-> **Status: approved by Quyen on 2026-12-31 and implemented the same day; validation is running.** Branch `feat/unified-nonbonded`, from `dev` (`6173292`), worktree `src/topo-unified` on Roar.
+> **Status: approved by Quyen and implemented on 2026-12-31; validation passed; merged into `dev` on 2026-12-31 (`68280e3`), not into `main`.** The last version before it has the tag `pre-unified-nonbonded` (`6173292`).
 
 > **Canonical copy** in the TOPO repo, `openspec/changes/unified-nonbonded/`. The copy in the chaperna vault has the same text. The scripts and output behind the numbers are in `evidence/` of the TOPO copy.
 
