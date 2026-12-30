@@ -59,6 +59,17 @@ This is the AH form already in TOPO.
 | transferable, from the table | 0.2 | 108.7 (111 pairs) | 34.4 |
 
 - **One ε = 0.2 with the present radii:** strains the native state. It also brings the ribosome phosphates about 2.6 Å further into the tunnel (contact with an average IDR residue 5.7 → 8.2 Å), because these radii belong to a soft core.
+- **The same option in simulation (Quyen asked for the test, 2026-12-31):** 1AKE and P28566 with ε = 0.2 for folded pairs, present radii and the `nscale` of the present model. Scratch copy of the code, not on the branch. It changes the protein:
+
+| 1AKE, 20 copies × 0.5 µs | Present | Choice 1 | ε = 0.2 | ε = 0.2 minus present |
+|---|---|---|---|---|
+| Q of domain A, 300 K | 0.915 | 0.916 | 0.915 | −0.001 [−0.002, 0.000] |
+| Q of domain B, 300 K | 0.479 | 0.478 | 0.339 | −0.139 [−0.145, −0.134] |
+| Q of domain B, 320 K | 0.391 | 0.390 | 0.289 | −0.103 [−0.105, −0.100] |
+| Copies in which domain A unfolds, 340 K | 7 of 20 | 6 of 20 | 13 of 20 | |
+| Copies in which domain A refolds after the quench | 20 of 20 | 20 of 20 | 2 of 20 | |
+
+  Domain B is outside the limit of 0.02 at every temperature, so `nscale` would have to be calibrated again. The loss of refolding within 0.5 µs is the larger problem, and a new `nscale` may not repair it. The reason was not studied; larger cores that slow the rearrangement of a compact chain are a possible one. P28566, simulated from the native state only, changes little (Q of the whole protein 0.958 → 0.961).
 - **One ε = 0.2 with radii × 0.709:** no strain, but not wanted (Quyen, 2026-12-31).
 - **Transferable radii for folded residues:** the native structure is not a minimum.
 
