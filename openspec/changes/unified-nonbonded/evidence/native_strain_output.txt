@@ -1,0 +1,15 @@
+
+/storage/home/qzv5006/group/Research_data/chaperna/simulation/a002_jmjd3/inputs/FD_quench: 554 residues, 485 folded; 1320 native pairs, native energy -1377.8; charged native pairs 46
+mean Rmin/2 of folded residues (nm): K-B 0.401 (sd 0.063, 0.230-0.526), table 0.327
+ radii K-B: 467 pairs closer than R, max R/r 1.122
+   12-10-6, 1.32e-4 (now)   total     0.14  largest pair   0.000  pairs > kT 0
+   AH soft, 9.2e-4          total     0.19  largest pair   0.001  pairs > kT 0
+   AH hard, 0.2             total    40.51  largest pair   0.200  pairs > kT 0
+ radii table: 111 pairs closer than R, max R/r 1.555
+   12-10-6, 1.32e-4 (now)   total     0.51  largest pair   0.153  pairs > kT 0
+   AH soft, 9.2e-4          total     0.50  largest pair   0.159  pairs > kT 0
+   AH hard, 0.2             total   108.68  largest pair  34.390  pairs > kT 20
+ radii K-B x 0.709: 0 pairs closer than R, max R/r 0.796
+   12-10-6, 1.32e-4 (now)   total     0.08  largest pair   0.000  pairs > kT 0
+   AH soft, 9.2e-4          total     0.00  largest pair   0.000  pairs > kT 0
+   AH hard, 0.2             total     0.00  largest pair   0.000  pairs > kT 0
