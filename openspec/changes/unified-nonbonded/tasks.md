@@ -56,8 +56,9 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 ## 6. Validation simulations
 
 - [x] 6.1 V4 speed.
-- [ ] 6.2 V5 on 1AKE (running); V6 only if needed.
-- [ ] 6.3 V7 quench of 1AKE (running), V8 mixed protein, V9 a full-length synthesis (short tests passed).
+- [x] 6.2 V5 on 1AKE: no difference found, so V6 is not needed.
+- [x] 6.3 V7 quench of 1AKE, V8 mixed protein, V10 RNA alone.
+- [ ] 6.3b V9 full-length synthesis, 10 runs for each version, and V10 repeats of `tis` with protein (running).
 - [ ] 6.4 Report, then **decision by Quyen**.
 
 ## 7. Merge

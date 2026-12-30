@@ -136,7 +136,8 @@ Simulations run on Roar from the branch worktree, never in `topo-prod`.
 | V6 | Only if V5 fails: find the cause; `topo-optimize` if the model itself is the cause | cause recorded |
 | V7 | Quench of 1AKE from 600 to 300 K, 20 copies × 0.5 µs: refolding, present against new | reported |
 | V8 | Mixed protein (tutorial A7): IDR–folded contacts, present against new | reported |
-| V9 | Short synthesis on the ribosome, folded and disordered chain | chain passes the tunnel; no instability at 15 fs |
+| V9 | Synthesis on the ribosome: short runs of a folded and a disordered chain, then P0CX28 at full length, present against new | chain passes the tunnel; no instability at 15 fs |
+| V10 | RNA (Quyen, 2026-12-31): each of the three models alone (35 nt, 50 copies × 0.3 µs) and with P0CX28, residues 1–20 disordered (20 copies × 0.3 µs, 15 nm box), present against new | differences within the noise |
 
 IDR benchmark: no new simulation is needed, because V1 shows that the energies are identical.
 
@@ -149,9 +150,26 @@ IDR benchmark: no new simulation is needed, because V1 shows that the energies a
 | V3 | Passed: copies, periodic box, restart, and the Reference, CPU and GPU platforms |
 | V4 | Tesla T4, ns/day, old → new: 1AKE 40,500 → 41,100; 20 copies of 1AKE 20,000 → 19,800; mixed protein, 10 copies, 16,000 → 18,600; protein with 60 nt RNA, 10 copies, 17,700 → 22,300. With ribosome beads and 60 residues, steps/s: folded chain 17,500 → 22,000; mixed chain 16,600 → 22,100 |
 | V9 | P0CX28 with ribosome beads: residues 1–40 folded, 1–12 with the flexible L24 loop, and 1–12 fully disordered; with the cylinder: residues 1–12. All finished at 15 fs without a restart at a smaller time step. These are short tests; a full-length synthesis is still to do |
-| V5, V7 | Running on Roar since 2026-12-31 |
+| V5 | 1AKE: no difference found, see the table below |
+| V7 | Quench of 1AKE: all 20 copies refold in both versions; mean time 40.9 ns (old) and 41.6 ns (new), difference 0.7 ns [−13, +15] |
+| V8 | P28566, 10 copies × 0.3 µs: Q 0.958 in both; IDR residues touching the fold 5.73 and 5.70, difference −0.04 [−0.19, +0.11] |
+| V9, full length | One synthesis of P0CX28 for each version finished without a smaller time step. One run cannot be compared; 10 for each version are running |
+| V10 | RNA alone: Rg and end-to-end distance agree for all three models (differences below 0.3%). With protein: agreement for `calvados2` and `hps_urry`. With `tis`, one of six quantities differs: 19.1 (old) and 19.6 (new) residues in contact, difference 0.50 [0.18, 0.83], p = 0.003 among 24 comparisons. Repeats with three new seeds are running |
 
 Test suite: 428 passed.
+
+**1AKE, mean Q over the last 80% of each run (20 copies × 0.5 µs).** Differences are new − old, with 95% bootstrap intervals over copies.
+
+| Temperature | Q of domain A, old → new | Difference | Q of domain B, old → new | Difference | Q of the interface, difference |
+|---|---|---|---|---|---|
+| 300 K | 0.915 → 0.916 | +0.000 [−0.001, +0.001] | 0.479 → 0.478 | −0.001 [−0.007, +0.005] | −0.002 [−0.006, +0.001] |
+| 320 K | 0.862 → 0.862 | 0.000 [−0.003, +0.003] | 0.391 → 0.390 | −0.001 [−0.004, +0.002] | −0.001 [−0.004, +0.002] |
+| 340 K | 0.638 → 0.647 | +0.009 [−0.12, +0.14] | 0.293 → 0.295 | +0.002 [−0.02, +0.03] | +0.003 [−0.03, +0.03] |
+| 360 K | 0.160 → 0.160 | +0.001 [0.000, +0.001] | 0.167 → 0.166 | −0.001 [−0.003, +0.001] | −0.001 [−0.003, 0.000] |
+
+- At 340 K domain A unfolds during the run in 7 of 20 copies (old) and 6 of 20 (new), so the interval is wide. This temperature does not test a difference of 0.02.
+- Domain B has a low Q in both versions with the `nscale` of the tutorial. This is not an effect of the redesign.
+- All runs used flexible bonds. Scripts and output: `/scratch/qzv5006/topo_unified/` on Roar.
 
 ## Changes made during implementation
 
