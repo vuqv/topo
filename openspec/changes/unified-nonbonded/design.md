@@ -190,3 +190,22 @@ Test suite: 428 passed.
 - One AH force with parameters by kind of bead, not one force for each group.
 - One name for each amino acid; folded, disordered and ribosomal are kinds.
 - One RNA model in a system. RNA beads keep their short names; only the ribosome beads get their own.
+
+## Discussion
+
+### Reviewer comments (2026-12-31)
+
+By a separate agent in the reviewer role (`agents/reviewer.md` of the chaperna vault), on `c7fc127` against `6173292`. No comment is acted on until Quyen has decided.
+
+**Verdict:** no major error. In every setup tested, each pair is counted once, and the energies differ from the old code only by the intended change of the soft core.
+
+- **R1 (minor, verified): contacts between chains change periodic wrapping.** Native contacts are bonds, so OpenMM treats two chains with contacts as one molecule and wraps them together when it writes coordinates. Energies are correct. An analysis that expects each chain inside the box would change. Document it and add a two-chain test.
+- **R2 (minor, verified): leftovers in the docs.** `model_theory.rst` (lines 408 and 551, and the opening section), `modules/models.rst`, `_diagrams/callflow.html` and `ref_energy.txt` of tutorial A1 still describe the old forces.
+- **R3 (minor, verified): a pair entry does not act on native contacts.** Neither the docs nor `<outname>_pairs.csv` say so. A λ alone has almost no effect on folded–folded and ribosome pairs, because their ε is small.
+- **R4 (minor, verified): some wrong bead files are accepted.** A key given twice, `.nan`, a λ of 30, and an empty pair entry.
+- **R5 (minor, verified): two `ribosome` beads are missing from the report and the cutoff check,** although the flexible L24 loop evaluates such pairs. No effect on present runs.
+- **R6 (minor, verified): records in this note.** The RNA in V10 has 30 nt, not 35. The saved log of the cylinder test shows the failed first try (a wrong path), not the later run that finished.
+- **R7 (minor, verified): cases without a test.** A nascent chain that is still fully disordered; `calvados2` and `hps_urry` on the ribosome; forces, not only energies, of the short-range terms; a protein with two chains; `bead_files` in `topo-csp` and the cylinder. The reviewer checked the first four by hand and found them correct.
+- **R8 (question for Quyen): is V5 enough to keep `nscale`?** It passes the proposed limit of 0.02 at 300, 320 and 360 K. At 340 K the interval is too wide to test it.
+
+**Not checked:** GPU and mixed precision, contacts in V8, full-length synthesis, pressure coupling with several chains.
