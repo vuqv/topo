@@ -18,7 +18,7 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 - [x] 0.1 Create the branch and worktree.
 - [x] 0.2 Compare the two cores; compute the strain of the native JMJD3 folded domain.
 - [x] 0.3 Write the specs.
-- [ ] 0.4 **Review by Quyen**, with answers to the five questions in `design.md`. No code before this.
+- [ ] 0.4 **Review by Quyen**, with answers to the three questions in `design.md`. No code before this.
 
 ## 1. Reference energies
 
@@ -28,8 +28,8 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 
 - [ ] 2.1 Reader and checks for bead and pair files; `bead_files` in the control file.
 - [ ] 2.2 Move the present beads into the registry under the names of D6.
-- [ ] 2.3 Pair rule of D5 and the report.
-- **Verify:** every present mass, charge and λ is unchanged.
+- [ ] 2.3 Pair rule of D5, with the two groups of the soft core, and the report.
+- **Verify:** every present mass, charge, radius and λ is unchanged.
 
 ## 3. Forces off the ribosome
 

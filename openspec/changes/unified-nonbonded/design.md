@@ -32,45 +32,51 @@ This is the AH form already in TOPO.
 - The native term therefore adds the Yukawa energy of its pair. The folded domain of JMJD3 has 46 native pairs in which both residues are charged.
 - It uses the same switch (1.8 to 2.0 nm) as the nonbonded forces, so that the native energy equals the present one.
 
-**D3. One ε = 0.2 kcal/mol, with rescaled radii (proposed).** The present soft core (12-10-6, ε = 0.000132) and the AH core differ in size at the same R:
+**D3. Radii are not rescaled (Quyen, 2026-12-31); two ε values (proposed).** The present soft core (12-10-6, ε = 0.000132) and AH with ε = 0.2 differ in size at the same R, so ε has to carry the difference:
 
 | Core | U = 0.1 kT | U = 1 kT | U = 10 kT |
 |---|---|---|---|
 | 12-10-6, ε = 0.000132 (now) | 0.687 R | 0.584 R | 0.491 R |
+| **AH, λ = 0, ε = 0.00092** | 0.693 R | 0.580 R | 0.481 R |
 | AH, λ = 0, ε = 0.2 | 0.930 R | 0.846 R | 0.733 R |
-| AH, λ = 0, ε = 0.2, R × 0.709 | 0.660 R | 0.600 R | 0.520 R |
 
-- The factor 0.709 gives the same second virial coefficient, that is, the same excluded volume of a pair.
-- The repulsive energy of all folded non-native pairs in the native structure of the JMJD3 folded domain (485 folded residues, native energy −1378 kcal/mol):
+- ε = 0.00092 kcal/mol (0.00387 kJ/mol) gives the same second virial coefficient, that is, the same excluded volume of a pair.
+- The number 0.000132 cannot be used in AH: the r⁻¹² term has a prefactor of 13 in the 12-10-6 and 1 in AH, so the bead would be too small (0.50 R).
 
-| Radii of folded residues | ε = 0.2: total (kcal/mol) | Largest pair |
+| Pair | ε (kcal/mol) | λ |
 |---|---|---|
-| structure-derived, as now | 40.5 (467 pairs) | 0.20 |
-| transferable, from the table | 108.7 (111 pairs) | 34.4 |
-| **structure-derived × 0.709** | **0** | **0** |
+| IDR–IDR, IDR–folded | 0.2 | IDR model |
+| RNA–RNA, RNA–IDR, RNA–folded | 0.2 | RNA model |
+| folded–folded, non-native | 0.00092 | 0 |
+| ribosome–any mobile bead | 0.00092 | 0 |
 
-- *Alternative A:* ε = 0.2 with the present radii. Strains the native state and makes folded beads larger than IDR beads.
-- *Alternative B:* transferable radii for folded residues. One pair alone costs 34 kcal/mol, so the native structure is not a minimum.
-- *Alternative C:* soft ε = 0.00092 for folded–folded and ribosome pairs. Closest to the present model, but it needs an exception list. It is kept as the **reference set** (D7).
+**D4. Alternatives not taken.** Repulsive energy of all folded non-native pairs in the native structure of the JMJD3 folded domain (485 folded residues, native energy −1378 kcal/mol):
 
-**D4. What the rescaled radii change.** Mean Rmin/2: folded 4.01 → 2.84 Å, IDR 3.27 Å (unchanged; average over the folded sequence).
-
-| Pair | Measure | Now (Å) | New (Å) |
+| Radii of folded residues | ε | Total (kcal/mol) | Largest pair |
 |---|---|---|---|
-| folded–folded, non-native | U = kT | 4.7 | 4.8 |
-| IDR–folded | position of the well, R | 7.3 | 6.1 |
-| folded–ribosome P | U = kT | 6.1 | 6.3 |
-| IDR–ribosome P | U = kT | 5.7 | 6.6 |
-| IDR–ribosomal protein | U = kT | 3.8 | 4.7 |
+| **structure-derived, as now** | **0.00092** | **0.19** (0.14 with the present 12-10-6) | 0.001 |
+| structure-derived, as now | 0.2 | 40.5 (467 pairs) | 0.20 |
+| transferable, from the table | 0.2 | 108.7 (111 pairs) | 34.4 |
 
-- IDR–folded contacts become closer. The present 7.3 Å comes from the large structure-derived radii.
-- **The tunnel is about 1 Å narrower on each side for an IDR**, and almost unchanged for a folded residue. If this blocks the chain, explicit R values for these pairs (D5) can restore the present distances.
+- **One ε = 0.2 with the present radii:** strains the native state. It also brings the ribosome phosphates about 2.6 Å further into the tunnel (contact with an average IDR residue 5.7 → 8.2 Å), because these radii belong to a soft core.
+- **One ε = 0.2 with radii × 0.709:** no strain, but not wanted (Quyen, 2026-12-31).
+- **Transferable radii for folded residues:** the native structure is not a minimum.
 
 **D5. Parameters of a pair.** TOPO takes R, ε and λ separately, each from the first source that has it:
 
 1. an explicit entry for the pair of types (for example 3.2 Å for `tis` base–base);
 2. for λ, the table of the chosen IDR or RNA model;
-3. the default: R = R_i + R_j, ε = 0.2 kcal/mol, λ = 0.
+3. the default: R = R_i + R_j, λ = 0, and ε = 0.2 kcal/mol, or 0.00092 for the two groups of D3.
+
+The two groups are written once, by kind of bead, so that a new bead needs no entry of its own:
+
+```yaml
+epsilon_default: 0.2         # kcal/mol
+soft_core:
+  epsilon: 0.00092
+  pairs: [[folded, folded], [ribosome, any]]
+```
+
 
 The build log prints the values for every pair of types present and marks the defaults.
 
@@ -79,17 +85,17 @@ The build log prints the values for every pair of types present and marks the de
 | Beads | Names | Rmin/2 |
 |---|---|---|
 | disordered residue | `ALA` ... | transferable table |
-| folded residue | `ALA_F` ... | each residue its own, from the structure, × 0.709 |
+| folded residue | `ALA_F` ... | each residue its own, from the structure, as now |
 | `tis` RNA | `P`, `S`, `A`, `C`, `G`, `U`, `PT` | as now |
 | `calvados2`, `hps_urry` RNA | `CAL_P`, `CAL_B`; `HPS_A` ... | as now |
-| ribosome RNA | `RIBO_P`, `RIBO_R`, `RIBO_BR` | 4.57, 3.71, 3.79 Å (now 6.45, 5.23, 5.34) |
-| ribosomal protein | `RIBO_ALA` ... | transferable table × 0.709 |
+| ribosome RNA | `RIBO_P`, `RIBO_R`, `RIBO_BR` | 6.45, 5.23, 5.34 Å, as now |
+| ribosomal protein | `RIBO_ALA` ... | transferable table, as now |
 
 - Folded and disordered residues need different names: λ between two folded residues is 0, but λ between a folded and a disordered residue comes from the IDR model.
 - The names are internal. PDB and ribosome files keep their atom names and are mapped when read.
-- Mass, charge and Rmin/2 belong to the type. A particle may override Rmin/2, as folded residues do. Fixed or mobile belongs to the molecule.
+- Mass, charge, Rmin/2 and kind (`idr`, `folded`, `rna`, `ribosome` or `other`) belong to the type. A particle may override Rmin/2, as folded residues do. Fixed or mobile belongs to the molecule.
 
-**D7. A reference set to test the code.** The same code with the present radii and ε = 0.00092 for folded–folded and ribosome pairs. It must agree with the present TOPO, so a difference points to an error and not to the new parameters. It is for tests only.
+**D7. The present TOPO is the reference.** Because the radii and core sizes are kept, the new code must agree with the present one. A difference points to an error in the code.
 
 **D8. Three levels of extension.**
 
@@ -99,7 +105,7 @@ The build log prints the values for every pair of types present and marks the de
 
 ```yaml
 beads:
-  X: {mass: 95.0, charge: -1.0, Rmin_2: 0.35}   # Da, e, nm
+  X: {mass: 95.0, charge: -1.0, Rmin_2: 0.35, kind: other}   # Da, e, nm
 pairs:
   X-LYS: {lambda: 0.30}
   X-Y:   {Rmin: 0.32}                           # nm
@@ -110,6 +116,7 @@ pairs:
 ## Risks
 
 - **`nscale` was calibrated with the present model.** The folded core is matched, but not identical. Checked in validation.
+- **RNA with the ribosome is new:** there is no present value to match. With the soft core, a `tis` phosphate meets a ribosome phosphate at about 4.8 Å (U = kT).
 - **λ values of different models are not meant to be mixed.** The registry allows it; it is the user's task to validate such a pair. The present pairing rule of IDR and RNA models stays.
 - **Speed is not known.** One force instead of two or three may be faster; a list of about 1,300 native bonds per copy is new. Measured, not assumed.
 - **Large beads:** if R exceeds the 2 nm cutoff the build stops.
@@ -121,11 +128,11 @@ Simulations run on Roar from the branch worktree, never in `topo-prod`.
 | Stage | Test | Passes when |
 |---|---|---|
 | V1 | Energies and forces against the present code, same coordinates: IDR alone, each RNA model, IDR + RNA, native term, charges | equal within numerical precision |
-| V2 | Reference set against the present code: folded protein, mixed protein, ribosome | native, IDR and charge terms equal; soft pairs within the difference between the two curves (evidence) |
+| V2 | Energies against the present code: folded protein, mixed protein, ribosome | native, IDR and charge terms equal; soft pairs differ only by the difference between the two curves (evidence) |
 | V3 | One and several copies, periodic box, restart, CPU and GPU | same energies |
 | V4 | Speed: folded, mixed, RNA and ribosome systems | reported |
-| V5 | Folded proteins P0CX28, 1AKE, P0A6E6 and the JMJD3 folded domain: Q at the working temperature, present model, reference set and new model, at the present `nscale` | to be set by Quyen |
-| V6 | If V5 differs: `topo-optimize` with the new model | new `nscale` recorded |
+| V5 | Folded proteins P0CX28, 1AKE, P0A6E6 and the JMJD3 folded domain: Q at the working temperature, present and new model, at the present `nscale` | to be set by Quyen |
+| V6 | Only if V5 fails: find the cause; `topo-optimize` if the model itself is the cause | cause recorded |
 | V7 | Temperature quench of one small protein: folding and entanglement, present against new | reported |
 | V8 | Mixed protein (tutorial A7): IDR–folded contacts, present against new | reported |
 | V9 | Short synthesis on the ribosome, folded and disordered chain | chain passes the tunnel; no instability at 15 fs |
@@ -134,8 +141,10 @@ IDR benchmark: no new simulation is needed, because V1 shows that the energies a
 
 ## Questions for Quyen
 
-1. **D3:** one ε with radii × 0.709?
-2. **D4:** accept the shorter IDR–folded distance (6.1 Å instead of 7.3 Å)?
-3. **D4:** ribosome radii × 0.709, or smaller ones that keep the present tunnel for IDRs?
-4. **D6:** the bead names?
-5. **V5:** how much may Q differ? Proposed: mean Q within 0.02 of the present model for each domain.
+1. **D3:** two ε values, with the soft one for folded–folded and ribosome pairs?
+2. **D6:** the bead names?
+3. **V5:** how much may Q differ? Proposed: mean Q within 0.02 of the present model for each domain.
+
+## Answered
+
+- Radii are not rescaled (Quyen, 2026-12-31).

@@ -18,15 +18,15 @@ Each bead type SHALL have a unique name and its own mass, charge and Rmin/2. Typ
 
 #### Scenario: Two phosphates in one system
 - **WHEN** a `tis` RNA is present together with a ribosome
-- **THEN** the RNA phosphate (`P`, 1.89 Å) and the ribosome phosphate (`RIBO_P`, 4.57 Å) keep their own radii
-- **AND** they interact through AH with R = 6.46 Å and λ = 0
+- **THEN** the RNA phosphate (`P`, 1.89 Å) and the ribosome phosphate (`RIBO_P`, 6.45 Å) keep their own radii
+- **AND** they interact through AH with R = 8.34 Å, λ = 0 and the soft ε
 
 #### Scenario: Duplicate name
 - **WHEN** a bead file defines a name that exists already
 - **THEN** the build stops with an error that names the bead and both files
 
 ### Requirement: Adding a bead without code
-A bead type SHALL be added with a YAML file named in the control file (`bead_files`), giving mass (Da), charge (e) and Rmin/2 (nm).
+A bead type SHALL be added with a YAML file named in the control file (`bead_files`), giving mass (Da), charge (e), Rmin/2 (nm) and, optionally, its kind (default `other`).
 
 #### Scenario: Minimal bead
 - **WHEN** a new bead X is defined without any pair entry
@@ -41,11 +41,15 @@ A bead type SHALL be added with a YAML file named in the control file (`bead_fil
 - **THEN** the build stops with an error that names the bead and the value
 
 ### Requirement: Pair parameters
-R, ε and λ of a pair SHALL each be taken from the first source that gives it: an explicit pair entry, the λ table of the chosen model, the default (R = sum of the two Rmin/2, ε = 0.8368 kJ/mol, λ = 0).
+R, ε and λ of a pair SHALL each be taken from the first source that gives it: an explicit pair entry, the λ table of the chosen model, the default (R = sum of the two Rmin/2, λ = 0, and ε by the kinds of the two beads).
 
 #### Scenario: Partial entry
 - **WHEN** a pair entry gives only λ
 - **THEN** R and ε of that pair are the defaults
+
+#### Scenario: New bead near the ribosome
+- **WHEN** a new bead without pair entries meets a ribosome bead
+- **THEN** the pair uses the soft ε, as every ribosome pair does
 
 #### Scenario: Unknown bead in a pair entry
 - **WHEN** a pair entry names a bead that does not exist

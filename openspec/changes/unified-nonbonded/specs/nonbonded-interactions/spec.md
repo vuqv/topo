@@ -48,19 +48,23 @@ The screened electrostatic energy of a native pair SHALL be the same as for any 
 - **WHEN** a lysine and a glutamate form a native contact
 - **THEN** their energy is the 12-10-6 plus the Yukawa energy, each counted once
 
-### Requirement: One energy scale
-Every AH pair SHALL use ε = 0.8368 kJ/mol (0.2 kcal/mol) unless an explicit pair entry gives another value.
+### Requirement: Energy scale of AH pairs
+An AH pair SHALL use ε = 0.8368 kJ/mol (0.2 kcal/mol), except folded–folded pairs and pairs of a ribosome bead with any mobile bead, which SHALL use ε = 0.00387 kJ/mol (0.00092 kcal/mol). An explicit pair entry overrides both.
 
-#### Scenario: Native structure without strain
-- **WHEN** the AH energy of folded non-native pairs is computed for the native structure
-- **THEN** it is zero
+#### Scenario: Folded and disordered residue
+- **WHEN** a folded and a disordered residue interact
+- **THEN** ε is 0.8368 kJ/mol and λ comes from the IDR model
 
-### Requirement: Radii of folded and ribosome beads
-The Rmin/2 of a folded residue SHALL be its structure-derived value times 0.709. The Rmin/2 of a ribosome bead SHALL be its previous value times 0.709. Radii of disordered residues and of RNA beads SHALL NOT change.
+#### Scenario: Core size kept
+- **WHEN** a folded non-native pair or a ribosome pair is compared with the previous version at the same R
+- **THEN** the distances at which the energy is 0.1, 1 and 10 kT agree within 3%
+
+### Requirement: Radii are kept
+The Rmin/2 of every bead SHALL equal its value in the previous version: structure-derived for folded residues, from the table for all others.
 
 #### Scenario: Ribosome phosphate
 - **WHEN** a ribosome is loaded
-- **THEN** each phosphate has Rmin/2 = 4.57 Å
+- **THEN** each phosphate has Rmin/2 = 6.45 Å
 
 ### Requirement: Unchanged energies without folded residues
 For a system with no folded residue and no ribosome, all energies SHALL equal those of the previous version.

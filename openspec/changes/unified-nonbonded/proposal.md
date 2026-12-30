@@ -32,17 +32,19 @@ TOPO evaluates short-range pairs with three forces and two functional forms:
 - **AH handles every pair that is not a native contact.** λ = 0 gives excluded volume only.
 - **12-10-6 is kept for native contacts only**, as a list, with R and ε from the structure as now.
 - **Yukawa** is unchanged.
-- **One ε = 0.2 kcal/mol** for all AH pairs. Radii of folded and ribosome beads are multiplied by 0.709, so that their effective size stays close to the present one.
+- **All radii stay as they are** (Quyen, 2026-12-31).
+- **ε = 0.2 kcal/mol by default, and 0.00092 for two groups of pairs:** folded–folded, and ribosome with any bead. In AH, 0.00092 gives the same core as the present 12-10-6 with 0.000132.
 - **Bead registry:** each bead has a unique name and its own mass, charge and Rmin/2. A new bead is added with a file, without code.
 
 ## What does not change
 
 - Bonds, angles, torsions, stacking, electrostatics, native contacts, the IDR and RNA λ tables.
 - Energies of a fully disordered protein, of RNA alone, and of the two together.
+- All radii, and the interactions of IDRs and RNA with folded residues.
 
 ## Impact
 
-- **Physics changes** for folded domains (non-native pairs, contacts with IDRs and RNA) and for the ribosome. `nscale` must be checked again.
+- **The physics should stay practically the same.** Only the shape of the soft core changes, by about 2% in distance between 0.1 and 10 kT. `nscale` should stay valid; validation checks this.
 - **Chaperna does not use this** (Quyen, 2026-12-30). `topo-prod` follows `main`, so this branch is not merged into `main` or `dev` while chaperna runs depend on them, and only when Quyen says so.
 - **Code:** `core/system.py`, `core/models.py`, `core/rna.py`, `utils/nonbonded.py`, `utils/multichain.py`, `csp/ribosome.py`, `parameters/`.
 
