@@ -844,33 +844,77 @@ exception (0.32 nm).
    virial coefficient at the same :math:`R_{ij}`. The distances at 0.1, 1 and 10 kT agree within
    about 2%. With 0.8368 kJ/mol the same radii would give 2.8 times the excluded volume.
 
-.. rubric:: Adding a bead
+.. _adding-a-bead:
 
-A new bead needs a YAML file and no code. Name the file in ``md.ini`` or ``csp.ini`` with
-``bead_files`` (several files are separated by spaces):
+Adding a bead
+~~~~~~~~~~~~~
+
+A new bead needs a YAML file and no code:
 
 .. code-block:: yaml
 
    beads:
-     X: {mass: 95.0, charge: -1.0, Rmin_2: 0.35}    # Da, e, nm; optional kind (default other)
-   pairs:                                           # optional
+     X: {mass: 95.0, charge: -1.0, Rmin_2: 0.35, kind: other}   # Da, e, nm
+   pairs:                                                       # optional
      X-LYS: {lambda: 0.30}
-     X-ASP: {Rmin: 0.60, epsilon_kj: 0.8368}        # nm, kJ/mol
+     X-ASP: {Rmin: 0.75, epsilon_kj: 0.8368}                    # nm, kJ/mol
 
+Name the file with ``bead_files`` in ``md.ini``, ``csp.ini`` or ``cylinder.ini``; several files are
+separated by spaces.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
+
+   * - Value
+     - Meaning
+   * - ``mass``, ``charge``, ``Rmin_2``
+     - Required. ``Rmin_2`` is half of the distance of the energy minimum, not σ:
+       :math:`R_\mathrm{min}/2 = 2^{1/6}\sigma/2`.
+   * - ``kind``
+     - Optional, ``other`` by default. Together with the kind of the partner it sets ε, by the
+       table above. ε is therefore not a property of one bead.
+   * - ``pairs``
+     - Optional. λ, :math:`R_{ij}` (``Rmin``) or ε (``epsilon_kj``) for two bead names.
+
+* **λ is looked up by the names of the two beads.** The kind only selects the table. The tables of
+  the IDR and RNA models do not contain a new bead, so its λ is 0 with every partner, also with
+  ``kind: idr``. Give the pairs that attract each other in ``pairs``.
 * Without a pair entry, X meets every other bead with excluded volume and its charge.
-* A pair entry replaces only the values it gives. It applies to the two names in every kind.
+* A pair entry replaces only the values it gives. It applies to the two names in every kind, for
+  example to folded, disordered and ribosomal lysines.
 * A file may hold only ``pairs``, to change the interaction of beads that exist already.
 * The build stops if a name exists already, a value is missing, or :math:`R_{ij}` exceeds the
   2 nm cutoff.
 * A bead name that YAML reads as something else (``Y``, ``N``, ``ON``) needs quotes.
 
-Free single beads, such as ions, are placed from Python:
+A bead file defines X but does not place it. Free single beads, such as ions, are placed from
+Python. This example adds two of them to the protein of tutorial A.1 and prints the parameters that
+TOPO uses for X:
 
 .. code-block:: python
 
+   import topo
+
    cg = topo.models.buildCoarseGrainModel(
-       "protein.pdb", bead_files="beads.yaml",
-       extra_beads=(["X", "X"], [[1.0, 2.0, 3.0], [4.0, 2.0, 3.0]]))      # nm
+       "P0CX28_clean.pdb", bead_files="beads.yaml",
+       extra_beads=(["X", "X"], [[6.0, 6.0, 6.0], [7.0, 6.0, 6.0]]))     # names, positions in nm
+   for row in cg.pairTableRows():
+       if "X" in (row["bead_1"], row["bead_2"]):
+           print(row["bead_1"], row["bead_2"], round(row["R_min_nm"], 3), row["epsilon_kj"],
+                 row["lambda"], row["lambda_source"])
+
+``topo-mdrun`` writes the same table to ``<outname>_pairs.csv``. Check it: a value that comes from
+no table and no file is marked ``default``.
+
+.. admonition:: Not supported
+   :class: note
+
+   * A new bead as a residue of a protein chain, for example a phosphorylated serine. The chain also
+     needs angle and torsion parameters for it.
+   * A new molecule with bonds, other than through a Python class
+     (:class:`topo.core.rna.rna_system` is the example).
+   * Placing free beads from a control file.
 
 A λ from one model is not meant to be mixed with those of another. TOPO does not check the
 physics of a new pair; that validation is up to you.

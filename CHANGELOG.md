@@ -23,7 +23,8 @@ All notable changes to TOPO are documented here. The format is loosely based on
 ### Added
 - **Bead files** (`bead_files`): new bead types and parameters for pairs of beads, without code.
   `extra_beads` of `buildCoarseGrainModel` places free single beads. `<outname>_pairs.csv` lists
-  the parameters of every pair of bead types in a run.
+  the parameters of every pair of bead types in a run. See "Adding a bead" in
+  `docs/usage/model_theory.rst`.
 - **Cold-start templates for a synthesis that begins above `L0 = 1`.** The first
   `L0` residues are read from an equilibrated template -- the last residues of a
   run that grew from `L0 = 1` with the same ribosome -- instead of being generated.
