@@ -78,8 +78,8 @@ def test_beads():
     assert model.particles_mass == [MASS[b] for b in "GACU"]
     assert model.particle_rmin_2 == pytest.approx([2 ** (1 / 6) * SIGMA[b] / 2 for b in "GACU"])
     assert list(model.forceGroups) == ["Harmonic Bond Energy", "Yukawa Energy",
-                                       "RNA Non-Bonded Energy"]
-    for force in (model.yukawaForce, model.idr_non_bonded_force):
+                                       "Ashbaugh-Hatch Energy"]
+    for force in (model.yukawaForce, model.ah_force):
         assert excluded(force) == {(0, 1), (1, 2), (2, 3)}
 
 
@@ -98,14 +98,14 @@ def test_bond_convention():
     model = build("GA")
     energy = evaluate(model.system, [[0, 0, 0], [0.51, 0, 0]], model.forceGroups)[0]
     assert energy == pytest.approx({"Harmonic Bond Energy": 0.4184, "Yukawa Energy": 0,
-                                    "RNA Non-Bonded Energy": 0}, abs=1e-9)
+                                    "Ashbaugh-Hatch Energy": 0}, abs=1e-9)
 
 
 def test_rna_pairs_repel():
     model = build("GUA")
     for r in np.linspace(0.6, 2.1, 40):
         x = [[0, 0, 0], [0, 5, 0], [r, 0, 0]]
-        assert evaluate(model.system, x, model.forceGroups)[0]["RNA Non-Bonded Energy"] >= 0
+        assert evaluate(model.system, x, model.forceGroups)[0]["Ashbaugh-Hatch Energy"] >= 0
 
 
 @pytest.mark.parametrize("n, seed", [(30, 1), (30, 2), (200, 1), (1274, 1)])
@@ -138,7 +138,7 @@ def test_every_term_matches_the_equations():
                     yukawa += 138.935458 / 78.5 / r * np.exp(-r) * switch(r)
         energy = evaluate(model.system, x, model.forceGroups)[0]
         assert energy["Harmonic Bond Energy"] == pytest.approx(bond, rel=1e-9)
-        assert energy["RNA Non-Bonded Energy"] == pytest.approx(short, rel=1e-9)
+        assert energy["Ashbaugh-Hatch Energy"] == pytest.approx(short, rel=1e-9)
         assert energy["Yukawa Energy"] == pytest.approx(yukawa, rel=1e-9)
 
 
@@ -151,11 +151,12 @@ def test_energies_and_forces_match_cosmo():
     yukawa.setGlobalParameterDefaultValue(names.index("epsilon_r"), 80.0)
     yukawa.setGlobalParameterDefaultValue(names.index("lD"), 1.0)
     yukawa.setCutoffDistance(3.5)
-    for name in ("Yukawa Energy", "RNA Non-Bonded Energy"):
+    for name in ("Yukawa Energy", "Ashbaugh-Hatch Energy"):
         forces[name].setUseSwitchingFunction(False)
     for k, x in enumerate(ref["x"]):
         energy, force = evaluate(model.system, x, model.forceGroups)
         for g, name in enumerate(ref["names"]):
+            name = name.replace("RNA Non-Bonded Energy", "Ashbaugh-Hatch Energy")
             rel = 1e-6
             assert energy[name] == pytest.approx(ref["energy"][k, g], rel=rel), name
             size = np.abs(ref["forces"][k, g]).max()
@@ -212,8 +213,8 @@ def test_protein_rna_pairs(last):
     mixed = evaluate(model.system, x, model.forceGroups)[0]
     protein = evaluate(alone.system, x[:n], alone.forceGroups)[0]
     rna_only = evaluate(chain.system, x[n:], chain.forceGroups)[0]
-    assert mixed.pop("IDR and RNA Non-Bonded Energy") == pytest.approx(
-        protein.pop("IDR Non-Bonded Energy", 0) + rna_only.pop("RNA Non-Bonded Energy") + short,
+    assert mixed.pop("Ashbaugh-Hatch Energy") == pytest.approx(
+        protein.pop("Ashbaugh-Hatch Energy", 0) + rna_only.pop("Ashbaugh-Hatch Energy") + short,
         rel=1e-4)
     assert mixed.pop("Yukawa Energy") == pytest.approx(
         protein.pop("Yukawa Energy") + rna_only.pop("Yukawa Energy") + yukawa, rel=1e-6)
@@ -221,7 +222,7 @@ def test_protein_rna_pairs(last):
         assert energy == pytest.approx(protein.get(name, 0) + rna_only.get(name, 0), rel=1e-8,
                                        abs=1e-8), name
     expected = excluded(alone.yukawaForce) | {(a + n, a + n + 1) for a in range(7)}
-    for force in (model.yukawaForce, model.idr_non_bonded_force, model.custom_non_bonded_force):
+    for force in (model.yukawaForce, model.ah_force):
         assert excluded(force) == expected
 
 

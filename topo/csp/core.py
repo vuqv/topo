@@ -58,8 +58,9 @@ from topo.csp.ribosome import (Ribosome, load_ribosome, append_ribosome,
                                        append_flexible_l24_loop,
                                        add_trna_tether, add_tunnel_wall,
                                        TRNA_TETHER_BOND_NM,
-                                       TUNNEL_WALL_K, RIBO_NC_EPS_KJ)
-from topo.utils.nonbonded import build_nonbonded_interaction
+                                       TUNNEL_WALL_K)
+from topo.parameters.beads import make_registry
+from topo.utils.nonbonded import build_nonbonded_interaction, pair_lambdas
 
 # --- console verbosity -----------------------------------------------------
 # Continuous synthesis runs ~3 short MD stages per residue, so the per-stage
@@ -117,7 +118,9 @@ _PTC_D_A_NM, _PTC_D_P_NM = 0.427, 0.476        # tRNA bond lengths (nm; O'Brien 
 _PTC_PEPTIDE_NM = 0.381                          # equilibrium peptide bond (nm; 3.81 A)
 # Orienting-angle / improper force constant, E = 1/2 k x^2: 2 * O'Brien's 25 kcal/mol/rad^2.
 _PTC_ANGLE_K_KJ = 2.0 * 25.0 * 4.184             # = 209.2 kJ/mol/rad^2
-# (The excluded-volume well depth is topo.csp.ribosome.RIBO_NC_EPS_KJ, kJ/mol.)
+# Excluded volume of this placement only: O'Brien's 12-10-6 with 0.000132 kcal/mol. The dynamics use
+# the Ashbaugh-Hatch form; the 12-10-6 is kept here so that the target points stay the same.
+_PTC_EPS_KJ = 0.000132 * 4.184
 
 
 def _ptc_bead_index(ribo, segid: str, resid: int, name: str) -> int:
@@ -146,7 +149,7 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
     O'Brien restraint energy -- the **A/P tRNA bonds** (``_PTC_D_A_NM`` / ``_PTC_D_P_NM``,
     harmonic ``kb = RESTRAINT_K_KJ``) and orienting **angles/improper**
     (``_PTC_ANGLE_K_KJ``; ``continuous_synthesis_v6.py``) -- plus the ribosome
-    ``eps*(Rmin/r)^12`` excluded volume (``eps = RIBO_NC_EPS_KJ``,
+    ``eps*(Rmin/r)^12`` excluded volume (``eps = _PTC_EPS_KJ``,
     ``Rmin_ij = (Rmin/2)_AA + (Rmin/2)_bead`` sum rule), subject to:
 
     - the **peptide bond** as the only **hard** distance constraint
@@ -198,8 +201,8 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
     U2P = RB[_ptc_bead_index(ribo, "PtR", 76, "BR2")]
 
     # Pair contact distance for the seed EV: O'Brien's SUM rule R_ij = Rmin/2_nascent +
-    # Rmin/2_ribo (NOT the average 0.5*(sig_i+sig_j)) -- the same combining rule as the
-    # simulation's NC<->ribosome force (topo.csp.ribosome.append_ribosome). The nascent
+    # Rmin/2_ribo (NOT the average 0.5*(sig_i+sig_j)) -- the same combining rule as in the
+    # simulation (topo.csp.ribosome.append_ribosome). The nascent
     # Rmin/2 here is a conservative CONSTANT (aa_rmin_2_nm = 0.5 nm), NOT the simulation's
     # per-residue value: that value is the Karanicolas-Brooks Rmin/2 derived from the native
     # structure (structure-dependent -- no universal per-residue-type number to use at seed
@@ -208,7 +211,7 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
     R_pair = aa_rmin_2_nm + RBr                              # pair contact dist (nm), sum rule
     mA = np.ones(ribo.n, bool); mA[iRA] = False             # O'Brien exclusions
     mP = np.ones(ribo.n, bool); mP[iRP] = False
-    ka, eps = _PTC_ANGLE_K_KJ, RIBO_NC_EPS_KJ               # kJ/mol/rad^2 , kJ/mol
+    ka, eps = _PTC_ANGLE_K_KJ, _PTC_EPS_KJ               # kJ/mol/rad^2 , kJ/mol
     kb = RESTRAINT_K_KJ                                      # tRNA bond k of 1/2 k x^2 (kJ/mol/nm^2)
 
     def _ang(p, q, r):
@@ -262,7 +265,7 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
             Summed excluded-volume energy (kJ/mol); minimizing it places the seed
             at the least-buried point of the actual wall.
         """
-        # O'Brien 12-10-6 (same form as the simulation NC<->ribosome force), summed over
+        # O'Brien 12-10-6, summed over
         # ribosome beads. Minimizing it places the seed at the least-buried point of the
         # actual wall (the -18/+4 terms give a negligible eps-deep attractive tail).
         d = np.linalg.norm(RB[mask] - pt, axis=1)
@@ -383,7 +386,7 @@ def precompute_contacts(full_pdb: str,
     well-position (nm) and well-depth (kJ/mol) matrices, the per-residue
     Karanicolas-Brooks collision radius ``Rmin/2`` (nm, shape ``(N_full,)``) that
     O'Brien uses as the nascent excluded-volume radius (the structure-derived ``A_i``
-    values), and the disorder handle ``{'idx', 'epsilon_kj'}`` (``None`` when the
+    values), and the disorder handle ``{'idx', 'epsilon_kj', 'model'}`` (``None`` when the
     domain_def has no ``disordered:`` section). STRIDE is run at most once here (and
     cached by :func:`build_nonbonded_interaction`); each length later reuses the
     top-left ``L x L`` block (and ``rmin_2_full[:L]``), so neither STRIDE nor the
@@ -391,10 +394,8 @@ def precompute_contacts(full_pdb: str,
 
     ``idr_full`` must be threaded through to :func:`build_length_model`. The contact
     builder applies the disorder transform whenever the domain_def carries a
-    ``disordered:`` section -- CSP has no say in that -- so dropping the handle would
-    leave the matrices IDR-aware while the Ashbaugh-Hatch force was never created, and
-    those pairs would be evaluated by the coupled 12-10-6 at a scale calibrated for a
-    different functional form. Nothing would raise.
+    ``disordered:`` section, so dropping the handle would treat the attraction of
+    disordered pairs as native contacts. Nothing would raise.
     """
     print("=" * 66)
     print("[ Precompute contacts (build-once-subset) ]")
@@ -456,8 +457,8 @@ def write_subset_structure(full_pdb: str, L: int, out_pdb: str) -> None:
 # --------------------------------------------------------------------------
 def build_length_model(sub_pdb: str, R_L: np.ndarray, eps_L: np.ndarray,
                        constraints=None, model: str = "topo",
-                       nascent_rmin_2: Optional[np.ndarray] = None,
-                       idr: Optional[dict] = None):
+                       *, nascent_rmin_2: np.ndarray,
+                       idr: Optional[dict] = None, bead_files=None):
     """Build a length-``L`` TOPO model, injecting the ``L x L`` contact subset.
 
     This is the dedicated "build-once-subset" path the design anticipates
@@ -480,19 +481,19 @@ def build_length_model(sub_pdb: str, R_L: np.ndarray, eps_L: np.ndarray,
     constraints : str or None
         ``None`` (flexible harmonic bonds, default) or ``'AllBonds'`` (rigid) --
         same semantics as :meth:`buildCoarseGrainModel`.
-    nascent_rmin_2 : numpy.ndarray or None
+    nascent_rmin_2 : numpy.ndarray
         Per-residue collision radius Rmin/2 (nm), length ``L``, for the nascent chain
         -- the structure-derived Karanicolas-Brooks values (Option A). Used as the
-        particle excluded-volume radius (``particle_rmin_2``). This is deliberately **not**
-        taken from ``model_parameters`` (whose fixed per-AA protein Rmin_2 is the rigid
-        *ribosome* scenery value, not the mobile chain's). ``particle_rmin_2`` only feeds
-        ``dumpForceFieldData``, so ``None`` is harmless (the radius is left unset).
+        radius of every nascent bead, toward the chain and the ribosome. This is deliberately
+        **not** taken from ``model_parameters`` for folded residues (whose fixed per-AA Rmin_2
+        is the rigid *ribosome* scenery value).
     idr : dict or None
-        Disorder handle for **this length**: ``{'idx': ndarray, 'epsilon_kj': float}``
-        with ``idx`` the 0-based indices of the disordered beads among the ``L``
-        emerged ones (the caller slices the full-chain mask). ``None`` -- no disordered
-        bead has emerged yet, or the domain_def has no ``disordered:`` section -- takes
-        the single-force path with no interaction group, exactly as before.
+        Disorder handle for **this length**: ``{'idx': ndarray, 'model': str}`` with ``idx``
+        the 0-based indices of the disordered beads among the ``L`` emerged ones (the caller
+        slices the full-chain mask). ``None``: no disordered bead has emerged yet, or the
+        domain_def has no ``disordered:`` section.
+    bead_files : str or list of str, optional
+        New bead types and pair parameters, see :mod:`topo.parameters.beads`.
 
     Returns
     -------
@@ -538,11 +539,14 @@ def build_length_model(sub_pdb: str, R_L: np.ndarray, eps_L: np.ndarray,
     # Per-residue particle properties. Mass/charge are per-AA (from model_parameters).
     # The nascent excluded-volume radius is the per-residue K-B Rmin/2 (structure-derived,
     # Option A), NOT the fixed per-AA model_parameters value (that is the rigid ribosome
-    # scenery radius). particle_rmin_2 only feeds dumpForceFieldData, so None is harmless.
+    # scenery radius).
     topo_model.setCAMassPerResidueType()
     topo_model.setCAChargePerResidueType()
-    if nascent_rmin_2 is not None:
-        topo_model.setParticlesRadii(list(np.asarray(nascent_rmin_2, dtype=float)))
+    nascent_rmin_2 = np.asarray(nascent_rmin_2, dtype=float)
+    if len(nascent_rmin_2) != n_ca:
+        raise ValueError(f"nascent_rmin_2 has {len(nascent_rmin_2)} entries but L={n_ca}.")
+    topo_model.setParticlesRadii(nascent_rmin_2.tolist())
+    topo_model.n_protein = n_ca
 
     # Bonded terms.
     topo_model.setBondForceConstants()
@@ -552,25 +556,20 @@ def build_length_model(sub_pdb: str, R_L: np.ndarray, eps_L: np.ndarray,
     topo_model.getTorsions()
     topo_model.addPeriodicTorsionForce()
 
-    # Electrostatics (no PBC for the nascent-chain runs).
-    topo_model.addYukawaForces(use_pbc=False)
-
-    # Structure-based contacts: the injected L x L subset (not recomputed). With
-    # disordered beads emerged, the pairs are partitioned across two forces with
-    # disjoint domains (12-10-6 on {folded}x{folded}, Ashbaugh-Hatch on everything
-    # touching an IDR bead); with none, the single unrestricted force as before.
+    # Native contacts come from the injected L x L subset (not recomputed); every other pair is
+    # Ashbaugh-Hatch, as in buildCoarseGrainModel. No PBC for the nascent-chain runs.
     topo_model.rmin_matrix = R_L
     topo_model.energy_matrix = eps_L
-    if idr is None:
-        topo_model.addCustomNonBondedForce(R_L, eps_L, use_pbc=False)
-    else:
-        idr_idx = [int(i) for i in idr['idx']]
-        folded_idx = sorted(set(range(n_ca)) - set(idr_idx))
-        _vprint(f"  disorder: {len(idr_idx)} IDR bead(s), {len(folded_idx)} folded")
-        topo_model.addCustomNonBondedForce(R_L, eps_L, use_pbc=False,
-                                           interaction_group=(folded_idx, folded_idx))
-        topo_model.addIDRNonBondedForce(R_L, eps_L / idr['epsilon_kj'], False,
-                                        idr_idx, folded_idx, idr['epsilon_kj'])
+    disordered = set() if idr is None else {int(i) for i in idr['idx']}
+    kinds = ['idr' if i in disordered else 'folded' for i in range(n_ca)]
+    if disordered:
+        _vprint(f"  disorder: {len(disordered)} IDR bead(s), {n_ca - len(disordered)} folded")
+    topo_model.addNativeContactForce(R_L, eps_L, [i for i in range(n_ca) if i not in disordered],
+                                     use_pbc=False)
+    topo_model.addYukawaForces(use_pbc=False)
+    topo_model.addAshbaughHatchForce(
+        [a.residue.name for a in topo_model.atoms], kinds, make_registry(bead_files=bead_files),
+        pair_lambdas(None if idr is None else idr['model']), use_pbc=False)
 
     # Assemble the OpenMM System. Skip the large-force check (native-structure
     # energy is irrelevant; the seeded structure is minimized explicitly later).
@@ -903,14 +902,6 @@ class RunParams:
     # ``R``/``P``/``BR2``); a ribosome without a well-formed PTC makes it fail.
     constraints: object = None
     restraint_k: float = RESTRAINT_K_KJ   # E = 1/2 k |r-r0|^2; kJ/mol/nm^2
-    # Nascent per-residue excluded-volume radius (Rmin/2) for the NC<->ribosome 12-10-6 force:
-    #   "kb"     -> per-residue Karanicolas-Brooks collision diameter from the native structure
-    #               (Option A; O'Brien's actual nascent A_i radii). DEFAULT.
-    #   "per_aa" -> per-amino-acid sidechain radii OBRIEN_SC_RMIN_2_NM (Option B; O'Brien's
-    #               ribosomal-protein S<aa1> values). Optional fallback.
-    # The ribosome side always uses O'Brien's Rmin/2 from model_parameters (via
-    # load_ribosome), independent of this choice.
-    nascent_ev_radii: str = "kb"
     minimize: bool = True
     # NOTE: whether to append the truncated ribosome as rigid (mass-0) scenery is no
     # longer a flag here -- the CSP runner always loads the supplied ribosome PDB as
@@ -925,6 +916,8 @@ class RunParams:
     # (extrudes N-first, folds outside) rather than balling up at the PTC. The tether
     # needs the real tRNA beads.
     trna_tether: bool = False
+    # Files with new bead types and pair parameters (topo.parameters.beads).
+    bead_files: Optional[List[str]] = None
     # O'Brien's one-sided planar tunnel wall on the nascent chain -- keeps beads
     # at x >= tunnel_wall_x0, so the chain can only extrude forward (+x, toward the
     # exit) and cannot fold back past the synthesis point into the truncated-ribosome
@@ -1060,7 +1053,7 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
                cold_start_coords: Optional[np.ndarray] = None,
                tether_segid: str = "PtR",
                tether_prev_segid: Optional[str] = None,
-               nascent_rmin_2: Optional[np.ndarray] = None,
+               nascent_rmin_2: np.ndarray,
                idr_full: Optional[dict] = None,
                minimize_override: Optional[bool] = None,
                outname: str = "traj",
@@ -1140,7 +1133,7 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
     # Nascent per-residue K-B Rmin/2 (Option A), sliced to length L. Used both for the
     # nascent particle excluded-volume radius (in build_length_model) and for the nascent
     # side of the NC<->ribosome EV (append_ribosome below).
-    nasc_rm = None if nascent_rmin_2 is None else np.asarray(nascent_rmin_2)[:L]
+    nasc_rm = np.asarray(nascent_rmin_2)[:L]
     # Slice the full-chain disorder mask to the emerged chain, using the same
     # correspondence as the L x L contact block: particle i (0..L-1) is native residue
     # i+1, so a full-chain 0-based index is an emerged index iff it is < L. An empty
@@ -1151,9 +1144,10 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
         idx = np.asarray(idr_full['idx'], dtype=int)
         idx = idx[idx < L]
         if idx.size:
-            idr_L = {'idx': idx, 'epsilon_kj': idr_full['epsilon_kj']}
+            idr_L = {'idx': idx, 'model': idr_full['model']}
     cgModel = build_length_model(sub_pdb, R_L, eps_L, constraints=params.constraints,
-                                 nascent_rmin_2=nasc_rm, idr=idr_L)
+                                 nascent_rmin_2=nasc_rm, idr=idr_L,
+                                 bead_files=params.bead_files)
 
     # 3. seed nascent coordinates --------------------------------------------
     if seed_override is not None:   # post-synthesis: use the given structure as-is
@@ -1195,12 +1189,8 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
             cgModel.dumpTopology(str(psf_shared))
 
     # 3b. append the rigid ribosome (mass-0 scenery + cross-interactions).
-    # nascent_rmin_2 (per-residue Karanicolas-Brooks Rmin/2, full-structure array) gives the
-    # nascent side of the NC<->ribosome excluded volume (Option A: structure-derived per-residue
-    # radii); slice to the current length. If None, append_ribosome falls back to the per-AA
-    # table (Option B).
     if ribo is not None:
-        _, ribo_idx = append_ribosome(cgModel, ribo, nascent_rmin_2=nasc_rm)
+        _, ribo_idx = append_ribosome(cgModel, ribo)
         # Optional: free a loop of one ribosomal protein (ribo_free_mask) as a
         # topo-style Go loop; the rest of the ribosome stays mass-0 scenery.
         if params.ribo_free_seg is not None:

@@ -85,7 +85,7 @@ def reference_energies(x):
                 if a == b == "P":
                     yukawa += 138.935458 / 78.5 / r * np.exp(-r) * switch(r)
     return {"Harmonic Bond Energy": bond, "Harmonic Angle Energy": angle,
-            "Stacking Energy": stack, "RNA Non-Bonded Energy": short, "Yukawa Energy": yukawa}
+            "Stacking Energy": stack, "Ashbaugh-Hatch Energy": short, "Yukawa Energy": yukawa}
 
 
 # ------------------------------------------------------------------------- the chain
@@ -116,7 +116,7 @@ def test_exclusions():
     expected = ({(P(i), B(i)) for i in range(10)} | {(P(i), P(i + 1)) for i in range(9)}
                 | {(P(i), P(i + 2)) for i in range(8)} | {(B(i), B(i + 1)) for i in range(9)})
     assert (P(0), B(1)) not in expected and (B(0), P(1)) not in expected
-    for force in (model.yukawaForce, model.idr_non_bonded_force):
+    for force in (model.yukawaForce, model.ah_force):
         assert excluded(force) == expected
 
 
@@ -160,7 +160,7 @@ def use_published_nonbonded(model, factor, kappa, cutoff):
     for name, value in (("factor", factor), ("epsilon_r", 1.0), ("lD", 1 / kappa)):
         force.setGlobalParameterDefaultValue(names.index(name), value)
     force.setCutoffDistance(cutoff)
-    for f in (force, model.idr_non_bonded_force):
+    for f in (force, model.ah_force):
         f.setUseSwitchingFunction(False)
     return mm.XmlSerializer.deserialize(mm.XmlSerializer.serialize(model.system))
 
@@ -173,10 +173,10 @@ def test_energies_and_forces_match_the_calvados_package():
         ref = {key: ref[key] for key in ref.files}
     factor, kappa, cutoff = ref["yukawa"]
     # The forces belong to the system: change the system's own copies.
-    model.yukawaForce, model.idr_non_bonded_force = (
+    model.yukawaForce, model.ah_force = (
         next(f for f in model.system.getForces() if f.getForceGroup() == i)
         for i, name in enumerate(model.forceGroups)
-        if name in ("Yukawa Energy", "RNA Non-Bonded Energy"))
+        if name in ("Yukawa Energy", "Ashbaugh-Hatch Energy"))
     system = use_published_nonbonded(model, factor, kappa, cutoff)
     skip = excluded(model.yukawaForce)
     shift = lambda sigma: (sigma / 2) ** 12 - (sigma / 2) ** 6
@@ -190,11 +190,12 @@ def test_energies_and_forces_match_the_calvados_package():
                     continue
                 if r < 2:
                     a, b = "PB"[i % 2], "PB"[j % 2]
-                    energy["RNA Non-Bonded Energy"] -= (
+                    energy["Ashbaugh-Hatch Energy"] -= (
                         4 * EPS * (LAMBDA[a] + LAMBDA[b]) / 2 * shift((SIGMA[a] + SIGMA[b]) / 2))
                 if r < cutoff and i % 2 == j % 2 == 0:
                     energy["Yukawa Energy"] -= factor * np.exp(-kappa * cutoff) / cutoff
         for g, name in enumerate(ref["names"]):
+            name = name.replace("RNA Non-Bonded Energy", "Ashbaugh-Hatch Energy")
             assert energy[name] == pytest.approx(ref["energy"][k, g], rel=1e-6, abs=1e-6), name
             size = max(1.0, np.abs(ref["forces"][k, g]).max())
             assert np.allclose(forces[name], ref["forces"][k, g], rtol=0, atol=1e-6 * size), name
@@ -277,8 +278,8 @@ def test_protein_rna_pairs(last, in_tmp):
     protein = evaluate(alone.system, x[:n], alone.forceGroups)[0]
     rna_only = evaluate(chain.system, x[n:], chain.forceGroups)[0]
     # The table holds lambda with 4 decimals; that rounding is the only difference.
-    assert mixed.pop("IDR and RNA Non-Bonded Energy") == pytest.approx(
-        protein.pop("IDR Non-Bonded Energy", 0) + rna_only.pop("RNA Non-Bonded Energy") + short,
+    assert mixed.pop("Ashbaugh-Hatch Energy") == pytest.approx(
+        protein.pop("Ashbaugh-Hatch Energy", 0) + rna_only.pop("Ashbaugh-Hatch Energy") + short,
         rel=1e-4)
     assert mixed.pop("Yukawa Energy") == pytest.approx(
         protein.pop("Yukawa Energy") + rna_only.pop("Yukawa Energy") + yukawa, rel=1e-6)
@@ -286,7 +287,7 @@ def test_protein_rna_pairs(last, in_tmp):
         assert energy == pytest.approx(protein.get(name, 0) + rna_only.get(name, 0), rel=1e-8,
                                        abs=1e-8), name
     expected = excluded(alone.yukawaForce) | {(a + n, b + n) for a, b in chain.rna_exclusions}
-    for force in (model.yukawaForce, model.idr_non_bonded_force, model.custom_non_bonded_force):
+    for force in (model.yukawaForce, model.ah_force):
         assert excluded(force) == expected
 
 

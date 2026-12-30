@@ -40,7 +40,9 @@ from scipy.spatial import cKDTree
 from .system import system
 from ..parameters import nucleic_list
 from ..parameters.rna import calvados2, hps_urry, tis
-from ..utils.nonbonded import DEFAULT_IDR_MODEL, IDR_MODELS, load_rna_model
+from ..parameters.beads import make_registry
+from ..utils.nonbonded import (DEFAULT_IDR_MODEL, IDR_MODELS, load_rna_model,
+                               pair_lambdas)
 
 _CARBON = mm.app.element.carbon
 _FASTA_SUFFIXES = {".fa", ".fasta", ".fna", ".txt"}
@@ -357,7 +359,9 @@ class rna_system(system):
     * ``bonded_pairs()``, ``bond_parameters(i, j)``: harmonic bonds, as r0 (nm) and the k of
       1/2 k (r - r0)^2 (kJ/mol/nm^2);
     * ``excluded_pairs()``: the pairs that the nonbonded forces skip;
-    * ``contact_distances()``: RNA-RNA matrix in nm;
+    * ``bead_table()``: mass (Da), charge and Rmin/2 (nm) of every bead type of the model;
+    * ``pair_distances()``: contact distances (nm) that are not the sum of two Rmin/2, if any;
+    * ``contact_distances()``: RNA-RNA matrix in nm, for the starting coordinates;
     * ``addBondedForces()``: angles and stacking, if the model has them.
 
     Parameters
@@ -375,7 +379,6 @@ class rna_system(system):
     beads = ()                          # every bead type of the model
     options = ()                        # builder options that belong to this model only
     fixed_temperature = False           # True if a parameter depends on the temperature
-    short_range_label = "RNA Non-Bonded Energy"
 
     def __init__(self, sequence: str = None, seed: int = None, structure_file: str = None):
         if (sequence is None) == (structure_file is None):
@@ -399,7 +402,6 @@ class rna_system(system):
         self.topology = self._make_topology()
         self.positions = coordinates * unit.nanometer
         self._init_attributes("topo")
-        self.idr_force_label = self.short_range_label
 
         self.getAtoms()
         self.getBonds()
@@ -427,13 +429,9 @@ class rna_system(system):
             topology.addBond(atoms[i], atoms[j])
         return topology
 
-    def lambda_rna(self) -> np.ndarray:
-        """(n x n) RNA-RNA lambda, from the model's lambda file."""
-        return self.lambda_table.rna.loc[self.types, self.types].to_numpy()
-
-    def lambda_protein(self, residue_names) -> np.ndarray:
-        """(residues x beads) protein-RNA lambda, from the model's lambda file."""
-        return self.lambda_table.protein.loc[list(residue_names), self.types].to_numpy()
+    def pair_distances(self) -> list:
+        """``(bead, bead, nm)`` for contact distances that are not the sum of two Rmin/2."""
+        return []
 
     def addBondedForces(self, temperature: float = None, use_pbc: bool = False,
                         offset: int = 0) -> None:
@@ -442,11 +440,11 @@ class rna_system(system):
         ``offset`` is added to every bead index, for RNA appended to a protein.
         """
 
-    def addShortRangeForce(self, use_pbc: bool = False) -> None:
+    def addShortRangeForce(self, use_pbc: bool = False, bead_files=None) -> None:
         """Ashbaugh-Hatch force on every RNA-RNA pair."""
-        self.rmin_matrix = self.contact_distances()
-        self.addIDRNonBondedForce(self.rmin_matrix, self.lambda_rna(), use_pbc,
-                                  range(self.n_atoms), [], self.lambda_table.epsilon_kj)
+        self.addAshbaughHatchForce(self.types, ["rna"] * self.n_atoms,
+                                   make_registry(self, bead_files),
+                                   pair_lambdas(rna=self.lambda_table), use_pbc)
 
 
 class tis_rna(rna_system):
@@ -463,7 +461,6 @@ class tis_rna(rna_system):
     beads = ("P", "S", "A", "C", "G", "U", "PT")
     options = ("phosphate_charge", "terminal_charge")
     fixed_temperature = True            # the stacking depth
-    short_range_label = "RNA Excluded Volume Energy"
     read_structure = staticmethod(read_rna)
     starting_coordinates = staticmethod(starting_coordinates)
 
@@ -485,6 +482,14 @@ class tis_rna(rna_system):
     def bead_properties(self):
         return ([tis.MASS[t] for t in self.types], [tis.RMIN_2[t] for t in self.types],
                 [self._charge.get(t, 0.0) for t in self.types])
+
+    def bead_table(self):
+        return {t: (tis.MASS[t], self._charge.get(t, 0.0), tis.RMIN_2[t]) for t in self.beads}
+
+    def pair_distances(self):
+        """One distance for every pair of bases."""
+        return [(a, b, tis.BASE_BASE_CONTACT) for i, a in enumerate(tis.BASES)
+                for b in tis.BASES[i:]]
 
     def bonded_pairs(self):
         return [(p + a, p + b) for p in range(0, 3 * len(self.sequence), 3)
@@ -618,6 +623,10 @@ class calvados2_rna(rna_system):
         return tuple([values[t] for t in self.types]
                      for values in (calvados2.MASS, calvados2.RMIN_2, calvados2.CHARGE))
 
+    def bead_table(self):
+        return {t: (calvados2.MASS[t], calvados2.CHARGE[t], calvados2.RMIN_2[t])
+                for t in self.beads}
+
     def bonded_pairs(self):
         return _calvados2_bonds(len(self.sequence))
 
@@ -710,6 +719,9 @@ class hps_urry_rna(rna_system):
     def bead_properties(self):
         return ([hps_urry.MASS[b] for b in self.types], [hps_urry.RMIN_2[b] for b in self.types],
                 [hps_urry.CHARGE] * len(self.types))
+
+    def bead_table(self):
+        return {t: (hps_urry.MASS[t], hps_urry.CHARGE, hps_urry.RMIN_2[t]) for t in self.beads}
 
     def bonded_pairs(self):
         return [(i, i + 1) for i in range(len(self.sequence) - 1)]
@@ -840,8 +852,7 @@ def append_rna(model: system, rna: rna_system, temperature: float = None, distan
     """Append an RNA chain to a protein model that already has its bonded forces.
 
     Extends the model's topology, coordinates and per-bead properties, and adds the RNA's
-    bonded forces and excluded pairs. The nonbonded forces must be added afterwards, with the
-    matrices from :func:`mixed_matrices`. An RNA read from a structure file keeps its
+    bonded forces and excluded pairs. The nonbonded forces must be added afterwards. An RNA read from a structure file keeps its
     coordinates; a generated one is placed at ``distance``. ``box`` holds the three lengths of
     the periodic box in nm. ``model.rna_distance`` is the closest protein-RNA distance.
     """
@@ -884,19 +895,3 @@ def append_rna(model: system, rna: rna_system, temperature: float = None, distan
     rna.addBondedForces(temperature, use_pbc, offset=start)
     model.harmonicAngleForce = rna.harmonicAngleForce
     model.stackingForce = rna.stackingForce
-    model.idr_force_label = "IDR and RNA Non-Bonded Energy"
-
-
-def mixed_matrices(rmin: np.ndarray, well: np.ndarray, protein_rmin_2, residue_names,
-                   rna: rna_system):
-    """Extend the protein's contact matrices (nm, kJ/mol) by the RNA beads.
-
-    RNA-RNA contact distances come from the RNA model; an RNA-protein pair takes the sum of
-    the two Rmin/2 values. The well depth of a pair with an RNA bead is lambda * epsilon, with
-    lambda from the RNA model for the residue type, folded or disordered.
-    """
-    cross = np.asarray(protein_rmin_2)[:, None] + np.array(rna.particle_rmin_2)[None, :]
-    epsilon = rna.lambda_table.epsilon_kj
-    cross_well = epsilon * rna.lambda_protein(residue_names)
-    return (np.block([[rmin, cross], [cross.T, rna.contact_distances()]]),
-            np.block([[well, cross_well], [cross_well.T, epsilon * rna.lambda_rna()]]))

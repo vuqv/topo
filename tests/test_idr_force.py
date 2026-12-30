@@ -1,29 +1,12 @@
-"""Tests for the two-force IDR architecture (openspec change ``idr-ashbaugh-hatch``).
+"""Shape of the Ashbaugh-Hatch potential, folded parameters beside an IDR, and copies.
 
-Where ``test_idr.py`` covers the *matrices* (radii and well depths), these cover the
-*forces*: which OpenMM force evaluates which pair, and what its potential looks like.
-
-Three things are being defended, and all three failure modes are **silent** — the
-simulation runs to completion and produces plausible-looking numbers:
-
-1. **The potential's shape.** The Ashbaugh–Hatch split has to put its minimum at
-   ``R_ij`` with depth exactly ``-eps_ij``, be C¹ there, vanish beyond ``R_ij`` at
-   ``eps_ij = 0``, and keep its core fixed as the well depth varies. The expression is
-   extracted from the *shipped source* rather than restated here, so a test cannot pass
-   against a formula the model does not actually use.
-2. **The partition.** OpenMM takes the **union** of a force's interaction groups, so any
-   code that widens a force it did not create silently re-admits pairs that force no
-   longer owns — and they are then evaluated by *both* contact forces and summed. No
-   exception is raised.
-3. **The no-disorder path.** A build with no ``disordered:`` section must take the
-   single-force route unchanged.
+``test_idr.py`` covers the matrices. Which pairs the force evaluates, and with which parameters,
+is in ``test_unified_nonbonded.py``.
 
 Fixture: ``tutorials/A1_single_domain_quickstart/P0CX28_clean.pdb`` (106 residues,
 resids 1..106, so residue number == 0-based index + 1). STRIDE must be on PATH
 (vendored under ``assets/``); the build is deterministic.
 """
-import inspect
-import re
 import textwrap
 from pathlib import Path
 
@@ -66,60 +49,25 @@ def _build(pdb, domain_def=None):
         str(pdb), domain_def=domain_def, check_forces=False)
 
 
-def _groups(force):
-    """The force's interaction groups as a list of (set, set) index pairs."""
-    return [tuple(map(set, force.getInteractionGroupParameters(g)))
-            for g in range(force.getNumInteractionGroups())]
-
-
-def _pairs_covered(force, n):
-    """Every unordered pair {i, j} the force's interaction groups admit.
-
-    An unrestricted force (no groups) admits every pair — which is what makes a
-    forgotten group so dangerous, and why this returns the full set for one.
-    """
-    groups = _groups(force)
-    if not groups:
-        return {(i, j) for i in range(n) for j in range(i + 1, n)}
-    out = set()
-    for s1, s2 in groups:
-        for i in s1:
-            for j in s2:
-                if i != j:
-                    out.add((min(i, j), max(i, j)))
-    return out
-
-
-def _exclusions(force):
-    return {tuple(sorted(force.getExclusionParticles(k)))
-            for k in range(force.getNumExclusions())}
-
-
 # --------------------------------------------------------------------------- #
-# 6.1 Potential shape — evaluated from the SHIPPED expression
+# Potential shape, evaluated from the expression of a built model
 # --------------------------------------------------------------------------- #
 def _shipped_idr_expression():
-    """The energy expression as it is actually written in the shipped source.
-
-    Parsed out of ``addIDRNonBondedForce`` rather than restated, so this test cannot
-    silently drift from (or vacuously agree with) the model that is really built.
-    """
-    from topo.core.system import system as TopoSystem
-    src = inspect.getsource(TopoSystem.addIDRNonBondedForce)
-    parts = re.findall(r"energy_function \+?= '([^']*)'", src)
-    assert parts, "could not extract the IDR energy expression from the shipped source"
-    return "".join(parts)
+    """The energy expression of the force in a model that TOPO builds."""
+    import topo
+    model = topo.models.buildRNAModel("GACU", 300.0, seed=1, check_forces=False)
+    return model.ah_force.getEnergyFunction()
 
 
 def _ah_context(expr, R, eps, eps_ev):
     """A 2-particle OpenMM context evaluating ``expr`` for one pair."""
     f = mm.CustomNonbondedForce(expr)
-    f.addGlobalParameter("epsilon", eps_ev)
-    f.addTabulatedFunction("lambda_table", mm.Discrete2DFunction(2, 2, [eps / eps_ev] * 4))
-    f.addTabulatedFunction("R_table", mm.Discrete2DFunction(2, 2, [R] * 4))
-    f.addPerParticleParameter("id")
-    f.addParticle((0,))
-    f.addParticle((1,))
+    for name, value in (("epsilon_table", eps_ev), ("lambda_table", eps / eps_ev), ("R_table", 0.0)):
+        f.addTabulatedFunction(name, mm.Discrete2DFunction(1, 1, [value]))
+    f.addPerParticleParameter("bead")
+    f.addPerParticleParameter("rmin_2")
+    f.addParticle((0, 0.4 * R))
+    f.addParticle((0, 0.6 * R))
     f.setNonbondedMethod(mm.CustomNonbondedForce.NoCutoff)
     s = mm.System()
     s.addParticle(1.0)
@@ -230,73 +178,6 @@ def test_idr_core_is_set_by_eps_ev_alone():
     assert cores == sorted(cores, reverse=True)
 
 
-# --------------------------------------------------------------------------- #
-# 6.2 The force partition
-# --------------------------------------------------------------------------- #
-def test_no_disorder_builds_one_unrestricted_force(tmp_path, monkeypatch):
-    """No ``disordered:`` section -> the pre-IDR path: one force, no interaction group."""
-    monkeypatch.chdir(tmp_path)
-    m = _build(PDB)
-    assert m.idr_non_bonded_force is None
-    assert m.custom_non_bonded_force.getNumInteractionGroups() == 0
-    assert "IDR Non-Bonded Energy" not in m.forceGroups
-
-
-def test_forces_partition_the_pairs(tmp_path, monkeypatch):
-    """The two forces' domains are disjoint, and together they cover every pair.
-
-    A pair in both would get the Ashbaugh–Hatch well *and* the coupled 12-10-6 summed
-    on top of it — reinstating exactly the excluded-volume coupling this change exists
-    to remove — with no error raised.
-    """
-    monkeypatch.chdir(tmp_path)
-    m = _build(PDB, _idr_yaml(tmp_path))
-
-    cf, idf = m.custom_non_bonded_force, m.idr_non_bonded_force
-    assert idf is not None
-    n = m.n_atoms
-    idr = set(range(MASK_END))
-
-    go_pairs = _pairs_covered(cf, n)
-    ah_pairs = _pairs_covered(idf, n)
-
-    assert not (go_pairs & ah_pairs), "a pair is evaluated by BOTH contact forces"
-    all_pairs = {(i, j) for i in range(n) for j in range(i + 1, n)}
-    assert go_pairs | ah_pairs == all_pairs, "some pair is evaluated by neither force"
-
-    # The 12-10-6 must not see a disordered bead at all.
-    for s1, s2 in _groups(cf):
-        assert not (s1 & idr) and not (s2 & idr)
-    # The AH force sees exactly the IDR-involving pairs, and nothing else.
-    assert all(i in idr or j in idr for i, j in ah_pairs)
-
-
-def test_forces_share_particles_and_exclusions(tmp_path, monkeypatch):
-    """Both forces hold one parameter per particle and an identical exclusion list.
-
-    OpenMM's CPU platform requires every ``CustomNonbondedForce`` in a System to agree
-    on exclusions; a mismatch is a hard error at context creation, so this also guards
-    the build from failing only at run time.
-    """
-    monkeypatch.chdir(tmp_path)
-    m = _build(PDB, _idr_yaml(tmp_path))
-    cf, idf = m.custom_non_bonded_force, m.idr_non_bonded_force
-    assert cf.getNumParticles() == idf.getNumParticles() == m.n_atoms
-    assert _exclusions(cf) == _exclusions(idf)
-
-
-@pytest.mark.parametrize("model", ["bt", "hps_urry", "calvados2"])
-def test_model_epsilon_reaches_the_force(tmp_path, monkeypatch, model):
-    """The force's ``epsilon`` global is the selected model's energy scale."""
-    from topo.utils.nonbonded import load_idr_model
-
-    monkeypatch.chdir(tmp_path)
-    cg = _build(PDB, _idr_yaml(tmp_path, f"{model}.yaml", model=model))
-    f = cg.idr_non_bonded_force          # owned by cg's System: keep cg alive
-    names = [f.getGlobalParameterName(i) for i in range(f.getNumGlobalParameters())]
-    assert f.getGlobalParameterDefaultValue(names.index("epsilon")) == load_idr_model(model)[1]
-
-
 def test_folded_folded_energy_is_unchanged_by_declaring_an_idr(tmp_path, monkeypatch):
     """Folded–folded well depths survive a ``disordered:`` section intact; well
     positions too, except for the few folded residues whose nearest non-contact
@@ -327,24 +208,8 @@ def test_folded_folded_energy_is_unchanged_by_declaring_an_idr(tmp_path, monkeyp
     assert np.allclose(rm[cf], (r2m[:, None] + r2m[None, :])[cf])
 
 
-def test_fully_disordered_chain_builds(tmp_path, monkeypatch):
-    """Every residue disordered: the 12-10-6 gets an empty group and contributes zero."""
-    monkeypatch.chdir(tmp_path)
-    m = _build(PDB, _idr_yaml(tmp_path, "all.yaml", end=N_RES))
-    cf, idf = m.custom_non_bonded_force, m.idr_non_bonded_force
-    assert _pairs_covered(cf, m.n_atoms) == set()
-    assert len(_groups(idf)) == 1                  # {idr}x{idr} only; no folded set
-    ctx = mm.Context(m.system, mm.VerletIntegrator(0.002 * unit.picoseconds),
-                     mm.Platform.getPlatform("Reference"))
-    ctx.setPositions(m.positions)
-    fg = list(m.forceGroups).index("Custom Non-Bonded Energy")
-    e = ctx.getState(getEnergy=True, groups={fg}).getPotentialEnergy().value_in_unit(
-        unit.kilojoule_per_mole)
-    assert e == 0.0
-
-
 # --------------------------------------------------------------------------- #
-# 6.4 Multichain replication preserves the partition
+# Copies
 # --------------------------------------------------------------------------- #
 def _energy(system, positions):
     ctx = mm.Context(system, mm.VerletIntegrator(0.002 * unit.picoseconds),
@@ -380,47 +245,8 @@ def test_replicated_energy_is_exactly_n_times_one_copy(tmp_path, monkeypatch, do
     assert en == pytest.approx(n_copies * e1, rel=1e-9)
 
 
-def test_replication_preserves_the_partition(tmp_path, monkeypatch):
-    """Each force's template groups reappear per copy, offset — still disjoint, no leak."""
-    from topo.utils.multichain import replicate_system_intra_only
-
-    monkeypatch.chdir(tmp_path)
-    m = _build(PDB, _idr_yaml(tmp_path))
-    n, n_copies = m.n_atoms, 3
-    full = replicate_system_intra_only(m.system, n_copies)
-
-    nbs = [f for f in full.getForces() if isinstance(f, mm.CustomNonbondedForce)]
-    for f in nbs:
-        assert f.getNumInteractionGroups() > 0, "replication left a force unrestricted"
-        # no interaction group may span two copies
-        assert all(i // n == j // n for i, j in _pairs_covered(f, n * n_copies))
-
-    # The two contact forces stay disjoint after replication. (The Yukawa force is
-    # also a CustomNonbondedForce and legitimately overlaps both; identify the contact
-    # pair by their tabulated functions.)
-    contact = [_pairs_covered(f, n * n_copies) for f in nbs
-               if f.getNumTabulatedFunctions() > 0]
-    assert len(contact) == 2
-    assert not (contact[0] & contact[1])
-
-
-def test_replication_falls_back_for_an_unclaimed_force(tmp_path, monkeypatch):
-    """A force with no groups still gets the blanket ``{copy} x {copy}`` per copy."""
-    from topo.utils.multichain import replicate_system_intra_only
-
-    monkeypatch.chdir(tmp_path)
-    m = _build(PDB)                                   # no disorder -> unrestricted
-    assert m.custom_non_bonded_force.getNumInteractionGroups() == 0
-    n, n_copies = m.n_atoms, 2
-    full = replicate_system_intra_only(m.system, n_copies)
-    for f in full.getForces():
-        if isinstance(f, mm.CustomNonbondedForce) and f.getNumTabulatedFunctions() > 0:
-            assert _groups(f) == [(set(range(n)), set(range(n))),
-                                  (set(range(n, 2 * n)), set(range(n, 2 * n)))]
-
-
 # --------------------------------------------------------------------------- #
-# 6.5 Pinned aggregate regression for a fully-IDR build
+# Pinned aggregate regression for a fully-IDR build
 # --------------------------------------------------------------------------- #
 def test_fully_idr_build_pinned(tmp_path, monkeypatch):
     """Fingerprints a fully-disordered build at the calibrated defaults.
@@ -462,121 +288,3 @@ def test_fully_idr_build_pinned(tmp_path, monkeypatch):
     assert r2.sum() == pytest.approx(35.019857, rel=1e-6)
     assert rmin.sum() == pytest.approx(7424.2097, rel=1e-6)
     assert eps.sum() == pytest.approx(2724.9555, rel=1e-6)
-
-
-# --------------------------------------------------------------------------- #
-# 6.3 CSP — the partition survives append_ribosome
-# --------------------------------------------------------------------------- #
-def _toy_ribosome(m_beads=6, x0=5.0):
-    """A minimal rigid ribosome: ``m_beads`` Cα scenery beads on a line, well clear
-    of the nascent chain. Enough to exercise ``append_ribosome``'s bookkeeping
-    without loading a real 10^4-bead structure."""
-    from topo.csp.ribosome import Ribosome
-    coords = np.array([[x0 + 0.5 * i, 0.0, 0.0] for i in range(m_beads)])
-    return Ribosome(coords_nm=coords,
-                    Rmin_2_nm=[0.3] * m_beads,
-                    charges=[0.0] * m_beads,
-                    names=["CA"] * m_beads,
-                    resnames=["ALA"] * m_beads,
-                    resids=list(range(1, m_beads + 1)),
-                    segids=["RB"] * m_beads)
-
-
-@pytest.mark.parametrize("model", ["bt", "hps_urry", "calvados2"])
-@pytest.mark.parametrize("regime,idr_end", [("fully-disordered", 12), ("mixed", 6)])
-def test_append_ribosome_preserves_the_partition(tmp_path, monkeypatch, regime, idr_end,
-                                                 model):
-    """A ribosome append must not widen the contact force it did not create.
-
-    ``append_ribosome`` used to assert ``{nascent} x {nascent}`` on the contact force
-    unconditionally. With disorder that force already owns only ``{folded}x{folded}``,
-    and OpenMM takes the *union* — so the blanket group would silently re-admit every
-    IDR pair, which the Ashbaugh–Hatch force also evaluates. Both regimes are covered
-    because synthesis passes through each: while the emerged chain is still inside the
-    disordered prefix the folded set is empty, and later it is not.
-    """
-    from topo.csp.core import build_length_model
-    from topo.csp.ribosome import append_ribosome
-    from topo.utils.nonbonded import build_nonbonded_interaction
-
-    monkeypatch.chdir(tmp_path)
-    L = 12                                     # emerged nascent length
-    dm = _idr_yaml(tmp_path, f"{regime}.yaml", end=idr_end, model=model)
-    R_full, eps_full, _r2, idr_full = build_nonbonded_interaction(
-        str(PDB), dm, return_rmin_2=True, return_idr=True)
-
-    idx = np.asarray(idr_full["idx"], dtype=int)
-    idx = idx[idx < L]
-    idr_L = {"idx": idx, "epsilon_kj": idr_full["epsilon_kj"]}
-
-    sub_pdb = str(tmp_path / f"native_1_{L}.pdb")
-    from topo.csp.core import write_subset_structure
-    write_subset_structure(str(PDB), L, sub_pdb)
-    model = build_length_model(sub_pdb, np.ascontiguousarray(R_full[:L, :L]),
-                               np.ascontiguousarray(eps_full[:L, :L]), idr=idr_L)
-
-    ribo = _toy_ribosome()
-    nascent_idx, ribo_idx = append_ribosome(model, ribo,
-                                            nascent_rmin_2=np.full(L, 0.3))
-    n_total = L + ribo.n
-
-    cf, idf = model.custom_non_bonded_force, model.idr_non_bonded_force
-    assert idf is not None
-
-    # Every CustomNonbondedForce holds one parameter entry per system particle...
-    for f in model.system.getForces():
-        if isinstance(f, mm.CustomNonbondedForce):
-            assert f.getNumParticles() == n_total
-    # ...and the contact forces still agree on exclusions.
-    assert _exclusions(cf) == _exclusions(idf)
-
-    go_pairs = _pairs_covered(cf, n_total)
-    ah_pairs = _pairs_covered(idf, n_total)
-    assert not (go_pairs & ah_pairs), "append_ribosome re-admitted pairs to both forces"
-
-    # Neither contact force may reach a ribosome bead, and the 12-10-6 must still see
-    # no disordered bead.
-    disordered = set(int(i) for i in idx)
-    for pairs in (go_pairs, ah_pairs):
-        assert all(i < L and j < L for i, j in pairs)
-    assert all(i not in disordered and j not in disordered for i, j in go_pairs)
-
-    if regime == "fully-disordered":
-        assert go_pairs == set(), "no folded bead has emerged; the 12-10-6 owns nothing"
-    else:
-        assert go_pairs, "the mixed regime must still have folded-folded pairs"
-        assert any((i in disordered) ^ (j in disordered) for i, j in ah_pairs), \
-            "the mixed regime must carry {idr}x{folded} cross pairs"
-
-    # The build is usable: finite energy, no NaN.
-    positions = np.vstack([np.array(model.positions.value_in_unit(unit.nanometer))[:L],
-                           ribo.coords_nm])
-    e = _energy(model.system, positions * unit.nanometer)
-    assert np.isfinite(e)
-
-
-def test_append_ribosome_still_restricts_an_unclaimed_force(tmp_path, monkeypatch):
-    """With no disorder the contact force is unclaimed, so the append must restrict it.
-
-    The other half of the ownership rule: "only if it has none" must not become
-    "never", or a fully-folded nascent chain would see the ribosome beads through its
-    L x L contact table (whose entries for those indices are meaningless).
-    """
-    from topo.csp.core import build_length_model, write_subset_structure
-    from topo.csp.ribosome import append_ribosome
-    from topo.utils.nonbonded import build_nonbonded_interaction
-
-    monkeypatch.chdir(tmp_path)
-    L = 12
-    R_full, eps_full, _r2 = build_nonbonded_interaction(str(PDB), return_rmin_2=True)
-    sub_pdb = str(tmp_path / f"native_1_{L}.pdb")
-    write_subset_structure(str(PDB), L, sub_pdb)
-    model = build_length_model(sub_pdb, np.ascontiguousarray(R_full[:L, :L]),
-                               np.ascontiguousarray(eps_full[:L, :L]))
-    assert model.idr_non_bonded_force is None
-    assert model.custom_non_bonded_force.getNumInteractionGroups() == 0
-
-    ribo = _toy_ribosome()
-    append_ribosome(model, ribo, nascent_rmin_2=np.full(L, 0.3))
-    assert _groups(model.custom_non_bonded_force) == [
-        (set(range(L)), set(range(L)))]

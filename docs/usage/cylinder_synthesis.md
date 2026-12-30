@@ -104,8 +104,7 @@ are inert here (they only *partition* the codon dwell in the explicit model, the
 do not change its total), and the `ribosome_traffic` / `initiation_rate` keys are
 also not applied: the cylinder runs the un-corrected `intrinsic[L]`, so no
 inter-ribosome traffic correction is added. Set those keys in `cylinder.ini` and they
-are silently ignored. (3) The ribosome-specific knobs (`nascent_ev_radii`,
-`trna_tether`, `tunnel_wall`) do not apply.
+are silently ignored. (3) The ribosome-specific knobs (`trna_tether`, `tunnel_wall`) do not apply.
 The post-synthesis phases use the same `stall_steps` (hold at the PTC, restraint on)
 then `ejection_steps` (free run) keys as the CSP runner.
 ```

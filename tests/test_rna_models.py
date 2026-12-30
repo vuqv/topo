@@ -152,6 +152,9 @@ class toy_rna(rna.rna_system):
         n = len(self.sequence)
         return [300.0] * n, [0.45] * n, [-1.0] * n
 
+    def bead_table(self):
+        return {b: (300.0, -1.0, 0.45) for b in self.beads}
+
     def bonded_pairs(self):
         return [(i, i + 1) for i in range(len(self.sequence) - 1)]
 
@@ -208,7 +211,7 @@ def test_second_model_alone(toy):
     """No temperature needed, no angle or stacking force; lambda and exclusions are its own."""
     model = topo.models.buildRNAModel(SEQ, rna_model="toy", check_forces=False)
     assert list(model.forceGroups) == ["Harmonic Bond Energy", "Yukawa Energy",
-                                       "RNA Non-Bonded Energy"]
+                                       "Ashbaugh-Hatch Energy"]
     x = coordinates(model) * 0.8 + np.random.default_rng(0).normal(0, 0.05, (len(SEQ), 3))
     expected = 0.0
     for i in range(len(SEQ)):
@@ -216,7 +219,7 @@ def test_second_model_alone(toy):
             lam = (VALUE[SEQ[i]] + VALUE[SEQ[j]]) / 2
             expected += ashbaugh_hatch(np.linalg.norm(x[i] - x[j]), 0.9, lam)
     one = energies(model.system, x, model.forceGroups)
-    assert one["RNA Non-Bonded Energy"] == pytest.approx(float(expected), rel=1e-9)
+    assert one["Ashbaugh-Hatch Energy"] == pytest.approx(float(expected), rel=1e-9)
     full, _, _ = topo.make_noninteracting_copies(model.system, model.topology, model.positions,
                                                  n_copies=2, shift=0 * unit.nanometer)
     two = energies(full, np.vstack([x, x]), model.forceGroups)
@@ -246,10 +249,10 @@ def test_second_model_with_a_protein(toy, last):
     mixed = energies(model.system, x, model.forceGroups)
     protein = energies(alone.system, x[:n], alone.forceGroups)
     rna_only = energies(chain.system, x[n:], chain.forceGroups)
-    assert mixed["IDR and RNA Non-Bonded Energy"] == pytest.approx(
-        protein.get("IDR Non-Bonded Energy", 0) + rna_only["RNA Non-Bonded Energy"] + cross.sum(),
+    assert mixed["Ashbaugh-Hatch Energy"] == pytest.approx(
+        protein.get("Ashbaugh-Hatch Energy", 0) + rna_only["Ashbaugh-Hatch Energy"] + cross.sum(),
         rel=1e-8)
-    for name in ("Custom Non-Bonded Energy", "Gaussian Angle Energy", "Periodic Torsion Energy"):
+    for name in ("Native Contact Energy", "Gaussian Angle Energy", "Periodic Torsion Energy"):
         assert mixed[name] == pytest.approx(protein[name], rel=1e-9, abs=1e-9)
     assert (np.abs(cross) > 1e-3).sum() > 50                 # contacts are really sampled
 

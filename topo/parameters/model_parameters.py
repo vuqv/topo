@@ -147,7 +147,9 @@ parameters = {
             "Rmin_2": 0.3285025,
             "charge": 0.0,
         },
-        # Parameters for RNA.
+        # Parameters for the RNA of the ribosome (O'Brien). In the ribosome PDB files the beads are
+        # P, R and BR1/BR2; here they have the prefix RIBO_, because P and other names belong to the
+        # RNA models of topo.parameters.rna, which can be in the same system.
         # Nucleotides containing pyrimidines and purines are represented as 3 and 4
         # interaction sites, respectively, with one interaction at the phosphate
         # position (q = -1e), another at the centroid of the ribose ring, and one at
@@ -159,21 +161,21 @@ parameters = {
         # RNA Rmin_2 are O'Brien's per-type Rmin/2 (his ribosome .prm NONBONDED block,
         # combine_ribo_L24_Yang.prm): P 6.44766 A, R 5.231399 A, BR 5.342436 A (all
         # base beads PU1/PU2/PY share the one BR type). These are used as the ribosome
-        # per-bead Rmin/2 in the NC<->ribosome 12-10-6 sum-rule EV (append_ribosome).
+        # per-bead Rmin/2 in the excluded volume with the nascent chain (append_ribosome).
         # These bead types are ribosome-only (the nascent Ca chain has no P/R/BR), so
         # setting them here does not affect the nascent-chain model. Previously all three
         # were a single 0.710 nm placeholder (why topo used to load O'Brien's .cor/.prm).
-        "P": {
+        "RIBO_P": {
             "mass": 95.00,
             "Rmin_2": 0.644766,
             "charge": -1.0,
         },
-        "R": {
+        "RIBO_R": {
             "mass": 92.00,
             "Rmin_2": 0.523140,
             "charge": 0.0,
         },
-        "BR": {
+        "RIBO_BR": {
             "mass": 64.00,
             "Rmin_2": 0.534244,
             "charge": 0.0,

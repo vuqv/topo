@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # coding: utf-8
 # import os
+import csv
 from collections import OrderedDict
 
 import numpy as np
@@ -9,6 +10,14 @@ import openmm.unit as unit
 import parmed as pmd
 import warnings
 from ..parameters import parameters as model_params, protein_list
+from ..parameters.beads import PairTable
+from ..utils.nonbonded import native_pairs
+
+NONBONDED_CUTOFF_NM = 2.0
+# OpenMM's switching function of the nonbonded forces (1.8 to 2.0 nm), for the bond forces that
+# replace them for native contacts.
+_BOND_SWITCH = 'S = 1 - t^3*(10 - 15*t + 6*t^2); t = min(1, max(0, (r - 1.8)/0.2))'
+_AH_TABLES = ('epsilon_table', 'lambda_table', 'R_table')      # order of PairTable.arrays()
 
 
 # from openmm import *
@@ -43,8 +52,7 @@ class system:
         The charge of each particle.
     particle_rmin_2 : float
         Per-particle collision radius Rmin/2 (nm) -- the bead's excluded-volume
-        (vdW) radius. Feeds only :meth:`dumpForceFieldData`; the contact force
-        itself uses the per-pair ``rmin_matrix``.
+        (vdW) radius, used by the Ashbaugh-Hatch force.
     atoms : list
         A list of the current atoms in the model. The items are :class:`mm.app.topology.atoms`
         initialised classes.
@@ -78,20 +86,12 @@ class system:
     yukawaForce : :code:`mm.CustomNonbondedForce`
         Stores the OpenMM :code:`CustomNonbondedForce` initialized-class.
         Implements the Debye-Huckle potential.
-    custom_non_bonded_force : :code:`mm.CustomNonbondedForce`
-        Stores the OpenMM :code:`CustomNonbondedForce` initialized-class. Implements the
-        structure-based (native + non-native) contact potential.
-    idr_non_bonded_force : :code:`mm.CustomNonbondedForce`
-        Stores the OpenMM :code:`CustomNonbondedForce` implementing the Ashbaugh-Hatch
-        12-6 for every pair touching a disordered (IDR) bead. :code:`None` for a
-        fully-folded build. Also evaluates every pair with an RNA bead.
-    harmonicAngleForce : :code:`mm.HarmonicAngleForce`
-        RNA bond angles. :code:`None` for a protein.
-    stackingForce : :code:`mm.CustomCompoundBondForce`
-        Stacking between consecutive RNA bases. :code:`None` for a protein.
-    forceGroups : :code:`collections.OrderedDict`
-        A dict that uses force names as keys and their corresponding force
-        as values.
+    native_contact_force : :code:`mm.CustomBondForce`
+        Native contacts, 12-10-6. ``native_contacts`` lists the pairs.
+
+    ah_force : :code:`mm.CustomNonbondedForce`
+        Ashbaugh-Hatch force for every other pair. ``pair_table`` holds its parameters.
+
     system : :code:`mm.System`
         Stores the OpenMM System initialised class. It stores all the forcefield
         information for the topo model.
@@ -166,6 +166,7 @@ class system:
         self.angles_indexes = []
         self.n_angles = None
         self.gaussianAngleForce = None
+        self.n_protein = None       # number of protein beads, which come first
         # RNA only (topo.core.rna). rna_start is the index of the first RNA bead when RNA is
         # appended to a protein, and rna_exclusions the pairs of RNA beads that every
         # nonbonded force skips, as the RNA model lists them.
@@ -183,12 +184,15 @@ class system:
         # Exclusion rule for nonbonded forces
         self.bonded_exclusions_index = model_params[model]["bonded_exclusions_index"]
 
-        # Structure-based (native + non-native) contact non-bonded force
-        self.custom_non_bonded_force = None
-        # Ashbaugh-Hatch contact force for pairs touching a disordered (IDR) bead.
-        # Stays None for a fully-folded build.
-        self.idr_non_bonded_force = None
-        self.idr_force_label = 'IDR Non-Bonded Energy'
+        # Native contacts: 12-10-6, one bond for each contact. native_contacts lists the pairs;
+        # they are excluded from the two nonbonded forces.
+        self.native_contacts = []
+        self.native_contact_force = None
+        self.native_yukawa_force = None
+        # Ashbaugh-Hatch: every other pair. pair_table holds epsilon, lambda and explicit R.
+        self.ah_force = None
+        self.pair_table = None
+        self.bead_codes = None
 
         # Define parameters for DH potential Force
         self.yukawaForce = None
@@ -470,9 +474,7 @@ class system:
 
         Set the radii of the particles in the system. The input can be a
         float, to set the same radius for all particles, or a list, to define
-        a unique radius for each particle. These per-particle Rmin/2 values feed
-        only :meth:`dumpForceFieldData`; the contact force uses the per-pair
-        ``rmin_matrix``.
+        a unique radius for each particle. The Ashbaugh-Hatch force uses these values.
 
         Parameters
         ----------
@@ -625,8 +627,8 @@ class system:
                 # print(f"{torsion[0].residue.name}, {torsion[1].residue.name}, {torsion[2].residue.name}, {torsion[3].residue.name}, {j}: {k_D_j:.6f}\t{delta_j:.6f}")
 
 
-    def _add_exclusions(self, force) -> None:
-        """Exclude bonded neighbours from a nonbonded force.
+    def _bonded_exclusions(self) -> list:
+        """Sorted list of the pairs (i < j) that no nonbonded force evaluates because of bonds.
 
         A protein excludes pairs up to ``bonded_exclusions_index`` bonds apart. RNA excludes
         the pairs in ``rna_exclusions``, which its model supplies.
@@ -634,8 +636,20 @@ class system:
         bonds = [(b[0].index, b[1].index) for b in self.topology.bonds()]
         if self.rna_exclusions is not None:
             bonds = [b for b in bonds if max(b) < (self.rna_start or 0)]     # protein only
-        force.createExclusionsFromBonds(bonds, self.bonded_exclusions_index)
-        for i, j in self.rna_exclusions or []:
+        scratch = mm.CustomNonbondedForce('0')
+        for _ in range(self.n_atoms):
+            scratch.addParticle([])
+        scratch.createExclusionsFromBonds(bonds, self.bonded_exclusions_index)
+        pairs = [scratch.getExclusionParticles(k) for k in range(scratch.getNumExclusions())]
+        return sorted({(min(p), max(p)) for p in pairs + list(self.rna_exclusions or [])})
+
+    def _add_exclusions(self, force) -> None:
+        """Exclude bonded neighbours and native contacts from a nonbonded force.
+
+        OpenMM's CPU platform requires the same list in every ``CustomNonbondedForce``. Native
+        contacts have their own terms, see :meth:`addNativeContactForce`.
+        """
+        for i, j in self._bonded_exclusions() + self.native_contacts:
             force.addExclusion(i, j)
 
     def addYukawaForces(self, use_pbc: bool) -> None:
@@ -703,224 +717,154 @@ class system:
         # set exclusions rule
         self._add_exclusions(self.yukawaForce)
 
-   
+        # The exclusions take native contacts out of the force above. The same energy is added
+        # back for them here, with the same switching function. It is reported with the rest of
+        # the Yukawa energy.
+        charge = self.particles_charge
+        if isinstance(charge, float):
+            charge = [charge] * self.n_atoms
+        charged = [(i, j) for i, j in self.native_contacts if charge[i] * charge[j] != 0]
+        self.native_yukawa_force = None
+        if charged:
+            force = mm.CustomBondForce(
+                'S*factor*qq/epsilon_r/r*exp(-r/lD);' + _BOND_SWITCH)
+            force.addGlobalParameter('factor', electric_factor)
+            force.addGlobalParameter('epsilon_r', epsilon_r)
+            force.addGlobalParameter('lD', lD)
+            force.addPerBondParameter('qq')
+            for i, j in charged:
+                force.addBond(i, j, [charge[i] * charge[j]])
+            force.setUsesPeriodicBoundaryConditions(use_pbc)
+            self.native_yukawa_force = force
 
-    def addCustomNonBondedForce(self, rmin_matrix, energy_matrix, use_pbc,
-                               interaction_group=None):
+
+    def addNativeContactForce(self, rmin_matrix, energy_matrix, folded_idx, use_pbc: bool) -> None:
         r"""
-        Add the structure-based (native + non-native) contact non-bonded force.
-
-        Creates an :code:`mm.CustomNonbondedForce()` implementing a 12-10-6
-        (Go-type) pairwise potential, with per-pair well position
-        :math:`R_{ij}` and well depth :math:`\varepsilon_{ij}` supplied as
-        tabulated functions of the two particles' ids:
+        Add the native contacts, one 12-10-6 bond for each.
 
         .. math::
 
-            U^\mathrm{nb}_{ij}(r) = \varepsilon_{ij}\left[
+            U_{ij}(r) = \varepsilon_{ij}\left[
                 13\left(\frac{R_{ij}}{r}\right)^{12}
               - 18\left(\frac{R_{ij}}{r}\right)^{10}
               +  4\left(\frac{R_{ij}}{r}\right)^{6}
             \right]
 
-        The well minimum is at :math:`r = R_{ij}`, where
-        :math:`U^\mathrm{nb}_{ij} = -\varepsilon_{ij}`, so :math:`R_{ij}` is the
-        preferred distance and :math:`\varepsilon_{ij}` is the well depth. Both
-        matrices are produced by
-        :func:`topo.utils.nonbonded.build_nonbonded_interaction`:
+        :math:`R_{ij}` is the native Ca-Ca distance, where the energy is
+        :math:`-\varepsilon_{ij}`, and :math:`\varepsilon_{ij}` is the sum of the hydrogen-bond,
+        backbone-sidechain and (scaled) sidechain-sidechain energies, from
+        :func:`topo.utils.nonbonded.build_nonbonded_interaction`. The energy is switched off
+        between 1.8 and 2.0 nm, like the nonbonded forces.
 
-        * **Native contacts** (residue pairs in contact in the input structure):
-          :math:`R_{ij}` is the native Ca-Ca distance and
-          :math:`\varepsilon_{ij}` is the sum of hydrogen-bond, backbone-sidechain
-          and (domain-scaled) sidechain-sidechain energies.
-        * **Non-native pairs**: a soft excluded-volume repulsion -- a negligible
-          well depth with :math:`R_{ij} = R_{\mathrm{min}/2,i} + R_{\mathrm{min}/2,j}`
-          (sum rule).
-
-        A 2.0 nm cutoff with a switching function at 1.8 nm is used, and pairs
-        two or fewer bonds apart (1-2 and 1-3 neighbours) are excluded. The force
-        object is stored at the :code:`custom_non_bonded_force` attribute.
+        The pairs go to ``native_contacts``, and the nonbonded forces exclude them. Call this
+        method before :meth:`addYukawaForces` and :meth:`addAshbaughHatchForce`.
 
         Parameters
         ----------
-        rmin_matrix : numpy.ndarray
-            Symmetric (n_atoms x n_atoms) matrix of well positions
-            :math:`R_{ij}` (Rmin) in nm. Looked up per pair via ``R_table(id1, id2)``.
-        energy_matrix : numpy.ndarray
-            Symmetric (n_atoms x n_atoms) matrix of well depths
-            :math:`\varepsilon_{ij}` in kJ/mol. Looked up via
-            ``eps_table(id1, id2)``.
+        rmin_matrix, energy_matrix : numpy.ndarray
+            (residues x residues) matrices in nm and kJ/mol.
+        folded_idx : sequence of int
+            0-based indices of the folded residues; a contact needs two of them.
         use_pbc : bool
-            If True, use ``CutoffPeriodic``; otherwise ``CutoffNonPeriodic``.
-        interaction_group : tuple of (sequence[int], sequence[int]) or None
-            The one interaction group this force is restricted to, as
-            ``(set1, set2)``. ``None`` (default) leaves the force unrestricted --
-            every pair -- which is the pre-IDR behaviour and the only correct
-            setting for a build with no disordered residues.
-
-            When a model has disordered residues the caller passes
-            ``(folded, folded)``, because IDR-involving pairs belong to the
-            Ashbaugh-Hatch force (:meth:`addIDRNonBondedForce`) instead. An empty
-            ``folded`` list is legal and makes this force contribute exactly zero
-            (a fully disordered chain).
-
-            **This force's groups are set here and nowhere else.** OpenMM takes the
-            *union* of a force's interaction groups, so any later code that adds a
-            broader group silently re-admits pairs this force no longer owns -- and
-            those pairs are then evaluated by both contact forces at once, with no
-            error raised. Code downstream that needs to restrict this force (the
-            ribosome append, the multichain replicator) must do so only when it
-            carries no groups, i.e. only when nobody has claimed ownership.
-
-        Returns
-        -------
-        None
+            Whether the box is periodic.
         """
-        table_R_ravel = rmin_matrix.ravel().tolist()
-        table_eps_ravel = energy_matrix.ravel().tolist()
-        n_atoms = rmin_matrix.shape[0]
-        energy_function = 'eps*(13*(R/r)^12 - 18*(R/r)^10 + 4*(R/r)^6);'
-        energy_function += 'eps = eps_table(id1, id2);'
-        energy_function += 'R = R_table(id1, id2);'
+        bonded = set(self._bonded_exclusions())
+        pairs, n_zero = native_pairs(np.asarray(energy_matrix), folded_idx)
+        self.native_contacts = [p for p in pairs if p not in bonded]
+        if n_zero:
+            print(f'  {n_zero} native contact(s) scaled to zero: excluded volume only')
+        force = mm.CustomBondForce('S*eps*(13*(R/r)^12 - 18*(R/r)^10 + 4*(R/r)^6);' + _BOND_SWITCH)
+        force.addPerBondParameter('R')
+        force.addPerBondParameter('eps')
+        for i, j in self.native_contacts:
+            force.addBond(i, j, [float(rmin_matrix[i, j]), float(energy_matrix[i, j])])
+        force.setUsesPeriodicBoundaryConditions(use_pbc)
+        self.native_contact_force = force
 
-        self.custom_non_bonded_force = mm.CustomNonbondedForce(energy_function)
-        self.custom_non_bonded_force.addTabulatedFunction('eps_table', mm.Discrete2DFunction(n_atoms, n_atoms,
-                                                                                        table_eps_ravel))
-        self.custom_non_bonded_force.addTabulatedFunction('R_table', mm.Discrete2DFunction(n_atoms, n_atoms,
-                                                                                        table_R_ravel))
-        self.custom_non_bonded_force.addPerParticleParameter('id')
-        for i, atom in enumerate(self.atoms):
-            self.custom_non_bonded_force.addParticle((i,))
-
-        self.custom_non_bonded_force.setNonbondedMethod(mm.NonbondedForce.CutoffPeriodic if use_pbc else mm.NonbondedForce.CutoffNonPeriodic)
-        self.custom_non_bonded_force.setUseSwitchingFunction(True)
-        self.custom_non_bonded_force.setSwitchingDistance(1.8 * unit.nanometer)
-        self.custom_non_bonded_force.setCutoffDistance(2.0 * unit.nanometer)
-
-        # set exclusion rule
-        self._add_exclusions(self.custom_non_bonded_force)
-
-        # Domain restriction, set once, here. See the `interaction_group` docstring.
-        if interaction_group is not None:
-            set1, set2 = interaction_group
-            self.custom_non_bonded_force.addInteractionGroup(list(set1), list(set2))
-
-
-    def addIDRNonBondedForce(self, rmin_matrix, lambda_matrix, use_pbc,
-                             idr_idx, folded_idx, epsilon_kj):
+    def addAshbaughHatchForce(self, names, kinds, registry, lambdas: dict, use_pbc: bool) -> None:
         r"""
-        Add the Ashbaugh-Hatch contact force for every pair touching a disordered bead.
+        Add the Ashbaugh-Hatch force for every pair that is not bonded and not a native contact.
 
-        The sibling of :meth:`addCustomNonBondedForce`. Where that force evaluates
-        folded-folded pairs with the Karanicolas-Brooks 12-10-6, this one evaluates
-        IDR-IDR and IDR-folded pairs with an Ashbaugh-Hatch split on a plain 12-6.
-        With :math:`L(r) = (R_{ij}/r)^{12} - 2(R_{ij}/r)^6`, the plain 12-6 written with
-        its minimum :math:`R_{ij}` instead of :math:`\sigma = 2^{-1/6} R_{ij}`:
+        With :math:`L(r) = (R/r)^{12} - 2(R/r)^6`, the 12-6 potential written with its minimum R:
 
         .. math::
 
-            U_{ij}(r) = \begin{cases}
-                \varepsilon\, L(r) + (1 - \lambda_{ij})\,\varepsilon, & r \le R_{ij} \\
-                \lambda_{ij}\,\varepsilon\, L(r), & r > R_{ij}
+            U(r) = \begin{cases}
+                \varepsilon\, [L(r) + 1 - \lambda], & r \le R \\
+                \lambda\,\varepsilon\, L(r), & r > R
             \end{cases}
 
-        This is the :math:`\lambda` form used by the HPS family of IDP force fields.
-        For :math:`\lambda_{ij} > 0` the minimum is at :math:`r = R_{ij}` with depth
-        exactly :math:`-\lambda_{ij}\varepsilon`, and the join is :math:`C^1`. Two
-        properties follow, and both are the point of the form:
-
-        * :math:`\lambda_{ij} = 0` gives :math:`U \equiv 0` beyond
-          :math:`R_{ij}` -- a clean WCA core of *physical* size, so "no attraction"
-          and "no excluded volume" are finally independent statements;
-        * the core (where :math:`U = kT`) is set by :math:`\varepsilon` alone, moving
-          only ~3% as the well depth :math:`\lambda_{ij}\varepsilon` runs 0 -> 2 kJ/mol,
-          against 56% for the coupled 12-10-6.
-
-        The force knows nothing about where :math:`\lambda` comes from.
-
-        **Why not the 12-10-6 here.** Two independent defects, both fatal:
-
-        1. Its single ``eps`` multiplies the repulsive wall *and* the well, so any
-           attraction inflates the bead (~3.7x in excluded volume) to buy a well
-           shallower than kT -- adding attraction made the chain expand.
-        2. Its (13, -18, +4) coefficients place a desolvation barrier
-           (:math:`+0.143\,\varepsilon` at :math:`1.45 R`) *beyond* the well. That
-           barrier is real physics for a **native** contact -- forming one expels the
-           solvent between two residues -- but there is no native contact between two
-           disordered residues. Sitting at larger :math:`r` it carries more
-           :math:`4\pi r^2` weight in :math:`B_2` than the well does, holding the
-           theta point at 1.94 kT where a 12-6 puts it at 0.35 kT.
-
-        Folded-folded pairs keep the 12-10-6 *with* its barrier, where it does the job
-        it was designed for.
+        The minimum is at R with depth :math:`\lambda\varepsilon`. With :math:`\lambda = 0` the
+        pair has excluded volume only: the energy is zero beyond R. R is the sum of the two Rmin/2
+        in ``particle_rmin_2``, unless the pair has an R of its own. Epsilon and lambda depend on
+        the names and kinds of the two beads, see :mod:`topo.parameters.beads`.
 
         Parameters
         ----------
-        rmin_matrix : numpy.ndarray
-            The same (n_atoms x n_atoms) well-position matrix (nm) the 12-10-6 gets;
-            IDR-involving entries are the sum rule ``Rmin/2_i + Rmin/2_j``. The
-            expression uses R directly; nothing is converted to sigma.
-        lambda_matrix : numpy.ndarray
-            (n_atoms x n_atoms) dimensionless :math:`\lambda_{ij}`; the well depth of
-            a pair is ``lambda_ij * epsilon_kj``. Only IDR-involving entries are read.
+        names, kinds : sequence of str
+            Name and kind of every bead.
+        registry : topo.parameters.beads.BeadRegistry
+        lambdas : dict
+            From :func:`topo.utils.nonbonded.pair_lambdas`.
         use_pbc : bool
-            If True, use ``CutoffPeriodic``; otherwise ``CutoffNonPeriodic``.
-        idr_idx : sequence of int
-            0-based indices of the disordered beads.
-        folded_idx : sequence of int
-            0-based indices of the folded beads. May be empty (a fully disordered
-            chain), in which case only the ``{idr} x {idr}`` group is added.
-        epsilon_kj : float
-            The energy scale :math:`\varepsilon` (kJ/mol), exposed as the ``epsilon``
-            global parameter. It sets the repulsive core.
-
-        Returns
-        -------
-        None
+            Whether the box is periodic.
         """
-        idr_idx = [int(i) for i in idr_idx]
-        folded_idx = [int(i) for i in folded_idx]
-        table_R_ravel = rmin_matrix.ravel().tolist()
-        table_lam_ravel = np.asarray(lambda_matrix).ravel().tolist()
-        n_atoms = rmin_matrix.shape[0]
+        self.pair_table = PairTable(registry, lambdas)
+        self.bead_codes = [self.pair_table.code(name, kind) for name, kind in zip(names, kinds)]
+        force = mm.CustomNonbondedForce(
+            'epsilon*select(step(r - R), lam*LJ, LJ + 1 - lam);'
+            'LJ = x^2 - 2*x;'                       # minimum -1 at r = R
+            'x = (R/r)^6;'
+            'R = select(R_pair, R_pair, rmin_21 + rmin_22);'
+            'epsilon = epsilon_table(bead1, bead2);'
+            'lam = lambda_table(bead1, bead2);'
+            'R_pair = R_table(bead1, bead2);')
+        for name in _AH_TABLES:
+            force.addTabulatedFunction(name, mm.Discrete2DFunction(1, 1, [0.0]))
+        force.addPerParticleParameter('bead')
+        force.addPerParticleParameter('rmin_2')
+        for code, rmin_2 in zip(self.bead_codes, self.particle_rmin_2):
+            force.addParticle([code, rmin_2])
+        force.setNonbondedMethod(force.CutoffPeriodic if use_pbc else force.CutoffNonPeriodic)
+        force.setUseSwitchingFunction(True)
+        force.setSwitchingDistance(1.8 * unit.nanometer)
+        force.setCutoffDistance(NONBONDED_CUTOFF_NM * unit.nanometer)
+        self._add_exclusions(force)
+        self.ah_force = force
+        self.updatePairTables()
 
-        # The piecewise definition, written as it reads. step(r - R) is 1 for r >= R,
-        # and at r = R the LJ term is exactly -1, so both branches give -lam there:
-        # no double count at the join, and C1.
-        #   r <  R:  epsilon*(LJ + 1 - lam)
-        #   r >= R:  epsilon*lam*LJ
-        energy_function = 'epsilon*select(step(r - R), lam*LJ, LJ + 1 - lam);'
-        energy_function += 'LJ = x^2 - 2*x;'              # 12-6 with its minimum, -1, at r = R
-        energy_function += 'x = (R/r)^6;'
-        energy_function += 'lam = lambda_table(id1, id2);'
-        energy_function += 'R = R_table(id1, id2);'
+    def updatePairTables(self) -> None:
+        """Write the pair table into the Ashbaugh-Hatch force, after types were added to it."""
+        for k, values in enumerate(self.pair_table.arrays()):
+            n = len(values)
+            self.ah_force.getTabulatedFunction(k).setFunctionParameters(n, n, values.ravel().tolist())
+        for row in self.pairTableRows():
+            if row['R_max_nm'] > NONBONDED_CUTOFF_NM:
+                raise ValueError(
+                    f"Beads {row['bead_1']} and {row['bead_2']} have R = {row['R_max_nm']:.3f} nm, "
+                    f"more than the cutoff of the nonbonded forces ({NONBONDED_CUTOFF_NM} nm).")
 
-        self.idr_non_bonded_force = mm.CustomNonbondedForce(energy_function)
-        self.idr_non_bonded_force.addGlobalParameter('epsilon', epsilon_kj)
-        self.idr_non_bonded_force.addTabulatedFunction(
-            'lambda_table', mm.Discrete2DFunction(n_atoms, n_atoms, table_lam_ravel))
-        self.idr_non_bonded_force.addTabulatedFunction(
-            'R_table', mm.Discrete2DFunction(n_atoms, n_atoms, table_R_ravel))
-        self.idr_non_bonded_force.addPerParticleParameter('id')
-        for i, atom in enumerate(self.atoms):
-            self.idr_non_bonded_force.addParticle((i,))
+    def pairTableRows(self) -> list:
+        """R, epsilon and lambda for each pair of bead types present, with the source of each."""
+        force = self.ah_force
+        values = np.array([force.getParticleParameters(i) for i in range(force.getNumParticles())])
+        return list(self.pair_table.rows(values[:, 0].astype(int), values[:, 1]))
 
-        self.idr_non_bonded_force.setNonbondedMethod(
-            mm.NonbondedForce.CutoffPeriodic if use_pbc else mm.NonbondedForce.CutoffNonPeriodic)
-        self.idr_non_bonded_force.setUseSwitchingFunction(True)
-        self.idr_non_bonded_force.setSwitchingDistance(1.8 * unit.nanometer)
-        self.idr_non_bonded_force.setCutoffDistance(2.0 * unit.nanometer)
+    def contactDistances(self) -> np.ndarray:
+        """(n x n) R (nm) of the Ashbaugh-Hatch force for every pair of beads."""
+        explicit = self.pair_table.arrays()[2][np.ix_(self.bead_codes, self.bead_codes)]
+        rmin_2 = np.asarray(self.particle_rmin_2)
+        return np.where(explicit > 0, explicit, rmin_2[:, None] + rmin_2[None])
 
-        # Identical exclusion list to the 12-10-6 (OpenMM's CPU platform requires
-        # every CustomNonbondedForce in a System to share one).
-        self._add_exclusions(self.idr_non_bonded_force)
-
-        # This force's domain: every pair touching an IDR bead, and nothing else --
-        # the exact complement of the {folded} x {folded} group the 12-10-6 gets.
-        # Set once, here (see addCustomNonBondedForce's `interaction_group` docstring).
-        self.idr_non_bonded_force.addInteractionGroup(idr_idx, idr_idx)
-        if folded_idx:
-            self.idr_non_bonded_force.addInteractionGroup(idr_idx, folded_idx)
+    def dumpPairTable(self, output_file: str) -> None:
+        """Write :meth:`pairTableRows` as a CSV file (nm, kJ/mol)."""
+        rows = self.pairTableRows()
+        with open(output_file, 'w', newline='') as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+            writer.writeheader()
+            for row in rows:
+                writer.writerow({k: f'{v:.6g}' if isinstance(v, float) else v
+                                 for k, v in row.items()})
 
 
     """ Functions for creating OpenMM system object """
@@ -970,6 +914,8 @@ class system:
         # Create force group for each added force
         for i, name in enumerate(self.forceGroups):
             self.forceGroups[name].setForceGroup(i)
+        if self.native_yukawa_force is not None:
+            self.native_yukawa_force.setForceGroup(self.yukawaForce.getForceGroup())
 
         if minimize:
             check_large_forces = True
@@ -1189,13 +1135,13 @@ class system:
             self.system.addForce(self.yukawaForce)
             self.forceGroups['Yukawa Energy'] = self.yukawaForce
 
-        if self.custom_non_bonded_force is not None:
-            self.system.addForce(self.custom_non_bonded_force)
-            self.forceGroups['Custom Non-Bonded Energy'] = self.custom_non_bonded_force
+        if self.native_contact_force is not None:
+            self.system.addForce(self.native_contact_force)
+            self.forceGroups['Native Contact Energy'] = self.native_contact_force
 
-        if self.idr_non_bonded_force is not None:
-            self.system.addForce(self.idr_non_bonded_force)
-            self.forceGroups[self.idr_force_label] = self.idr_non_bonded_force
+        if self.ah_force is not None:
+            self.system.addForce(self.ah_force)
+            self.forceGroups['Ashbaugh-Hatch Energy'] = self.ah_force
 
         if self.harmonicAngleForce is not None:
             self.system.addForce(self.harmonicAngleForce)
@@ -1204,6 +1150,11 @@ class system:
         if self.stackingForce is not None:
             self.system.addForce(self.stackingForce)
             self.forceGroups['Stacking Energy'] = self.stackingForce
+
+        # Last, so that the forces above keep the order of forceGroups. It shares the group of the
+        # Yukawa force.
+        if self.native_yukawa_force is not None:
+            self.system.addForce(self.native_yukawa_force)
 
     def dumpStructure(self, output_file: str, native: bool = False) -> None:
         """
@@ -1217,7 +1168,7 @@ class system:
             name of the PDB output file.
         native : bool, optional (default: False)
             Write the protein with its input coordinates: without energy minimization, and
-            without RNA beads that were appended to it.
+            without RNA or other beads that were appended to it.
 
         Returns
         -------
@@ -1226,9 +1177,9 @@ class system:
 
         topology, positions = self.topology, self.positions
         if native:
-            if self.rna_start is not None:
+            if self.n_protein is not None and self.n_protein < self.n_atoms:
                 modeller = mm.app.Modeller(topology, positions)
-                modeller.delete([a for a in topology.atoms() if a.index >= self.rna_start])
+                modeller.delete([a for a in topology.atoms() if a.index >= self.n_protein])
                 topology = modeller.topology
             positions = self.native_positions
         with open(output_file, 'w') as ff:

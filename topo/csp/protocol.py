@@ -180,12 +180,6 @@ def run_continuous_synthesis(full_pdb: str, ribosome_pdb: str, *,
     # --- build-once-subset contacts on the full native structure ------------
     R_full, eps_full, rmin_2_full, idr_full = precompute_contacts(
         full_pdb, domain_def, stride_output_file)
-    # Nascent side of the NC<->ribosome excluded volume: per-residue Karanicolas-Brooks
-    # Rmin/2 (Option A, "kb", default) or the per-AA fallback in append_ribosome (Option B,
-    # "per_aa" -> pass None). See RunParams.nascent_ev_radii.
-    nascent_rmin_2_arg = rmin_2_full if ep.nascent_ev_radii == "kb" else None
-    print(f"NC<->ribosome nascent excluded-volume radii: "
-          f"{'per-residue Karanicolas-Brooks (Option A)' if ep.nascent_ev_radii == 'kb' else 'per-AA SA..SY (Option B)'}.")
     N_full = R_full.shape[0]
     if L_max is None:
         L_max = N_full
@@ -358,7 +352,7 @@ def run_continuous_synthesis(full_pdb: str, ribosome_pdb: str, *,
                         out_subdir=ldir, outname="traj_s1", persist_final=False,
                         n_steps_override=s1,
                         seed_point=seed_point, tether_segid=stage1_segid,
-                        tether_prev_segid=stage1_prev_segid, nascent_rmin_2=nascent_rmin_2_arg,
+                        tether_prev_segid=stage1_prev_segid, nascent_rmin_2=rmin_2_full,
                         idr_full=idr_full,
                         label="stage 1 peptidyl-transfer")
 
@@ -369,7 +363,7 @@ def run_continuous_synthesis(full_pdb: str, ribosome_pdb: str, *,
                         params=ep, ribo=ribo, restrain=True,
                         out_subdir=ldir, outname="traj_s2", persist_final=False,
                         n_steps_override=s2,
-                        tether_segid=stage1_segid, nascent_rmin_2=nascent_rmin_2_arg,
+                        tether_segid=stage1_segid, nascent_rmin_2=rmin_2_full,
                         idr_full=idr_full,
                         # Stage 2 continues from stage 1's relaxed final at the SAME (A-site)
                         # restraint target, so the seeded structure is already minimized ->
@@ -385,7 +379,7 @@ def run_continuous_synthesis(full_pdb: str, ribosome_pdb: str, *,
                         params=ep, ribo=ribo, restrain=True,
                         out_subdir=ldir, outname="traj_s3", persist_final=True,
                         n_steps_override=s3,
-                        tether_segid="PtR", nascent_rmin_2=nascent_rmin_2_arg,
+                        tether_segid="PtR", nascent_rmin_2=rmin_2_full,
                         idr_full=idr_full,
                         label="stage 3 tRNA-binding")
         prev_final = f3
@@ -416,7 +410,7 @@ def run_continuous_synthesis(full_pdb: str, ribosome_pdb: str, *,
                 p_anchor=p_target, a_anchor=a_anchor, prev_final=None,
                 seed_override=prev_final, out_root=out_path, params=ep, ribo=ribo,
                 restrain=True, out_subdir="stall", tether_segid="PtR",
-                n_steps_override=params.stall_steps, nascent_rmin_2=nascent_rmin_2_arg,
+                n_steps_override=params.stall_steps, nascent_rmin_2=rmin_2_full,
                 idr_full=idr_full,
                 label="stalling")
             resume_mod.append_progress(out_path, "stall", "DONE")
@@ -462,7 +456,7 @@ def run_continuous_synthesis(full_pdb: str, ribosome_pdb: str, *,
                 p_anchor=p_target, a_anchor=a_anchor, prev_final=None,
                 seed_override=prev_final, out_root=out_path, params=ep, ribo=ribo,
                 restrain=False, out_subdir="ejection",
-                n_steps_override=params.ejection_steps, nascent_rmin_2=nascent_rmin_2_arg,
+                n_steps_override=params.ejection_steps, nascent_rmin_2=rmin_2_full,
                 idr_full=idr_full,
                 checkpoint=True, restart=restart, append=restart,
                 label="ejection")
@@ -722,14 +716,12 @@ def read_csp_config(config_file: str, verbose: bool = True) -> CSPConfig:
     if opt("restraint_k") is not None:
         p.restraint_k = float(opt("restraint_k"))
         warn_old_force_constant("restraint_k", p.restraint_k, 83680.0)
-    # Nascent excluded-volume radii for the NC<->ribosome force: "kb" (per-residue
-    # Karanicolas-Brooks, Option A, DEFAULT) or "per_aa" (per-AA SA..SY, Option B).
-    if opt("nascent_ev_radii") is not None:
-        mode = opt("nascent_ev_radii").strip().lower()
-        if mode not in ("kb", "per_aa"):
-            raise ValueError(f"{config_file}: nascent_ev_radii must be 'kb' or 'per_aa', "
-                             f"got {mode!r}.")
-        p.nascent_ev_radii = mode
+    # A nascent bead has one radius, for the chain and for the ribosome: structure-derived for
+    # folded residues, from the table for disordered ones.
+    if (opt("nascent_ev_radii") or "kb").strip().lower() != "kb":
+        raise ValueError(f"{config_file}: nascent_ev_radii = {opt('nascent_ev_radii')} is no longer "
+                         f"supported; remove the line. Only 'kb' is left.")
+    p.bead_files = (opt("bead_files") or "").replace(",", " ").split() or None
     # C-terminus restraint mode. Default OFF = the validated position-restraint path.
     # `trna_tether = yes` switches to O'Brien's full tRNA tether (bond + 2 angles +
     # improper, A-site stages 1-2 / P-site stage 3).

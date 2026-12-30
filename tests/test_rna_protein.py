@@ -26,7 +26,7 @@ N_RES = 106
 SEQ = "GACUUGCAAG"
 RMIN_2 = {"P": 1.89, "S": 2.61, "PT": 1.89, "A": 2.52, "C": 2.43, "G": 2.70, "U": 2.43}  # A
 KINDS = {"folded": 0, "mixed": 20, "disordered": N_RES}      # last disordered residue
-AH = "IDR and RNA Non-Bonded Energy"
+AH = "Ashbaugh-Hatch Energy"
 T = 310.0
 
 
@@ -55,11 +55,6 @@ def energies(system, x, names):
             .value_in_unit(unit.kilojoule_per_mole) for i, name in enumerate(names)}
 
 
-def groups(force):
-    return [tuple(set(g) for g in force.getInteractionGroupParameters(i))
-            for i in range(force.getNumInteractionGroups())]
-
-
 def excluded(force):
     return {tuple(sorted(force.getExclusionParticles(i))) for i in range(force.getNumExclusions())}
 
@@ -80,7 +75,7 @@ def test_energies_match_the_parts_and_a_pair_sum(tmp_path, kind):
     x += rng.normal(0, 0.02, x.shape)
 
     names = list(model.forceGroups)
-    assert len(names) == len(model.system.getForces()) == 8
+    assert len(names) == 8                                   # the native charges share a group
     mixed = energies(model.system, x, names)
     p = energies(protein.system, x[:n], protein.forceGroups)
     r = energies(rna.system, x[n:], rna.forceGroups)
@@ -102,29 +97,12 @@ def test_energies_match_the_parts_and_a_pair_sum(tmp_path, kind):
         "Stacking Energy": r["Stacking Energy"],
         "Gaussian Angle Energy": p["Gaussian Angle Energy"],
         "Periodic Torsion Energy": p["Periodic Torsion Energy"],
-        "Custom Non-Bonded Energy": p["Custom Non-Bonded Energy"],
+        "Native Contact Energy": p["Native Contact Energy"],
         "Yukawa Energy": p["Yukawa Energy"] + r["Yukawa Energy"] + yukawa.sum(),
-        AH: p.get("IDR Non-Bonded Energy", 0) + r["RNA Excluded Volume Energy"] + wca.sum()}
+        AH: p.get("Ashbaugh-Hatch Energy", 0) + r["Ashbaugh-Hatch Energy"] + wca.sum()}
     assert set(mixed) == set(expected)
     for name, value in expected.items():
         assert mixed[name] == pytest.approx(value, rel=1e-6, abs=1e-6), name
-
-
-@pytest.mark.parametrize("kind", KINDS)
-def test_each_pair_has_one_short_range_force(tmp_path, kind):
-    model = build(tmp_path, kind)
-    n_total, n = model.n_atoms, model.rna_start
-    count = np.zeros((2, n_total, n_total), int)
-    for k, force in enumerate((model.custom_non_bonded_force, model.idr_non_bonded_force)):
-        for a, b in groups(force):
-            m = np.zeros((n_total, n_total), bool)
-            m[np.ix_(sorted(a), sorted(b))] = True
-            count[k] |= m | m.T
-    off = ~np.eye(n_total, dtype=bool)
-    assert np.all(count.sum(0)[off] == 1)
-    folded = np.zeros(n_total, bool)
-    folded[KINDS[kind]:n] = True
-    assert np.array_equal(count[0][off].astype(bool), np.outer(folded, folded)[off])
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -135,14 +113,15 @@ def test_exclusions_are_those_of_the_parts(tmp_path, kind):
                                                 check_forces=False)
     rna = topo.models.buildRNAModel(SEQ, T, seed=1, check_forces=False)
     expected = excluded(protein.yukawaForce) | {(i + n, j + n) for i, j in excluded(rna.yukawaForce)}
-    for force in (model.yukawaForce, model.custom_non_bonded_force, model.idr_non_bonded_force):
+    for force in (model.yukawaForce, model.ah_force):
         assert excluded(force) == expected
 
 
 def test_contact_distance_of_a_disordered_lysine(tmp_path):
     model = build(tmp_path, "disordered")
     lys = next(i for i, a in enumerate(model.atoms) if a.residue.name == "LYS")
-    assert model.rmin_matrix[lys, model.rna_start] == pytest.approx(0.5462, abs=1e-4)
+    assert (model.ah_force.getParticleParameters(lys)[1]
+            + model.ah_force.getParticleParameters(model.rna_start)[1]) == pytest.approx(0.5462, abs=1e-4)
 
 
 def test_rigid_protein_bonds_leave_rna_bonds_flexible(tmp_path):

@@ -26,6 +26,9 @@ After ``topo-mdrun -f md.ini`` finishes, the run folder contains:
    * - ``<outname>.psf``
      - text
      - Topology of the CA model (atoms, masses, charges, bonds). Needed to load the ``.dcd`` in analysis tools.
+   * - ``<outname>_pairs.csv``
+     - text
+     - :math:`R`, ε and λ of the Ashbaugh–Hatch force for each pair of bead types in the system, and the source of each value (:ref:`bead-registry`).
    * - ``<outname>.chk``
      - binary
      - Checkpoint: full dynamical state (positions and velocities), every ``nstchk`` steps. Used to restart (:doc:`../tutorials/A3_restart`).

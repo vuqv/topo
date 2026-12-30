@@ -40,10 +40,9 @@ def replicate_system_intra_only(template_system: mm.System, n_copies: int) -> mm
     no interaction groups gets one blanket ``{copy} x {copy}`` group per copy, so
     copies never interact with one another; one that already carries groups has its
     own groups reproduced per copy with an index offset, which keeps copies separate
-    *and* preserves whatever partition its creator set (see
-    :meth:`topo.core.system.system.addCustomNonBondedForce`).
+    *and* preserves whatever restriction its creator set.
 
-    Supported forces: ``HarmonicBondForce``, ``HarmonicAngleForce``, ``CustomAngleForce``,
+    Supported forces: ``HarmonicBondForce``, ``CustomBondForce``, ``HarmonicAngleForce``, ``CustomAngleForce``,
     ``PeriodicTorsionForce``, ``CustomTorsionForce``, ``CustomCompoundBondForce``,
     ``CustomNonbondedForce``.
     ``CMMotionRemover`` is skipped (add a fresh one to the full system if wanted);
@@ -83,6 +82,23 @@ def replicate_system_intra_only(template_system: mm.System, n_copies: int) -> mm
                 for i in range(force.getNumBonds()):
                     p1, p2, length, k = force.getBondParameters(i)
                     nf.addBond(p1 + off, p2 + off, length, k)
+            full.addForce(nf)
+
+        elif isinstance(force, mm.CustomBondForce):
+            nf = mm.CustomBondForce(force.getEnergyFunction())
+            nf.setName(force.getName())
+            nf.setForceGroup(force.getForceGroup())
+            nf.setUsesPeriodicBoundaryConditions(force.usesPeriodicBoundaryConditions())
+            for i in range(force.getNumPerBondParameters()):
+                nf.addPerBondParameter(force.getPerBondParameterName(i))
+            for i in range(force.getNumGlobalParameters()):
+                nf.addGlobalParameter(force.getGlobalParameterName(i),
+                                      force.getGlobalParameterDefaultValue(i))
+            for c in range(n_copies):
+                off = c * n
+                for i in range(force.getNumBonds()):
+                    p1, p2, params = force.getBondParameters(i)
+                    nf.addBond(p1 + off, p2 + off, params)
             full.addForce(nf)
 
         elif isinstance(force, mm.HarmonicAngleForce):
@@ -192,14 +208,10 @@ def replicate_system_intra_only(template_system: mm.System, n_copies: int) -> mm
                 for i in range(force.getNumExclusions()):
                     p1, p2 = force.getExclusionParticles(i)
                     nf.addExclusion(p1 + off, p2 + off)
-            # Interaction groups. A force that already carries groups has had its
-            # domain claimed by whoever built it (e.g. the contact force restricted to
-            # {folded}x{folded} and the Ashbaugh-Hatch force to the IDR-involving
-            # pairs), so replicate *those* groups per copy with an index offset.
-            # Asserting a blanket {copy}x{copy} over them would take the union and
-            # silently re-admit the pairs each force was partitioned away from --
-            # double-counting them across the two forces, with no error raised.
-            # The blanket group is the correct fallback only for an unclaimed force.
+            # Interaction groups. A force that already has groups was restricted by whoever
+            # built it, so replicate those groups per copy with an index offset. Do not add a
+            # {copy}x{copy} group on top: OpenMM evaluates a pair once for each group that
+            # contains it, so the pairs would be counted twice, with no error raised.
             n_groups = force.getNumInteractionGroups()
             if n_groups == 0:
                 # intra-copy only: copy k interacts solely with itself

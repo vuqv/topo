@@ -121,6 +121,10 @@ description).
      - str (``—``)
      - no
      - Path to a precomputed STRIDE output. If omitted, STRIDE is run automatically on the structure (and cached to ``{prefix}_stride.dat``).
+   * - ``bead_files``
+     - path(s) (``—``)
+     - no
+     - Files with new bead types and pair parameters, separated by spaces. See :ref:`bead-registry`.
    * - RNA chain: optional, alone or with the protein of ``pdb_file``
      -
      -
@@ -394,8 +398,8 @@ Multi-copy runs (``n_copies`` / ``copy_shift``)
     Setting ``n_copies > 1`` packs that many independent copies of the input chain
     into one ``System`` and yields one trajectory per copy. The copies are
     guaranteed non-interacting: bonded terms and constraints are duplicated per
-    copy, and every ``CustomNonbondedForce`` (Yukawa electrostatics and the
-    structure-based contacts) is restricted to intra-copy interaction groups, so
+    copy, and every ``CustomNonbondedForce`` (Yukawa electrostatics and
+    Ashbaugh–Hatch) is restricted to intra-copy interaction groups, so
     the total potential energy is exactly ``n_copies ×`` the single-chain energy.
     ``copy_shift`` sets the initial x-offset between copies (layout only). The
     runner (:mod:`topo.mdrun`) replicates automatically via

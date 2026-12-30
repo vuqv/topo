@@ -112,39 +112,25 @@ Colours: :flow-key-go:`Gō 12-10-6` :flow-key-ah:`Ashbaugh–Hatch 12-6`
 
       ↓
 
-   .. container:: flow-node flow-q
+   .. container:: flow-node flow-go
 
-      Are there disordered residues?
+      Native contacts
 
-   .. container:: flow-split flow-even
+      Gō 12-10-6, one bond for each contact. The nonbonded forces exclude these pairs.
 
-      .. container:: flow-branch
+      :meth:`~topo.core.system.addNativeContactForce` :srcline:`topo.core.system.system.addNativeContactForce`
 
-         .. container:: flow-label
+   .. container:: flow-arrow
 
-            no
+      ↓
 
-         .. container:: flow-node flow-go
+   .. container:: flow-node flow-ah
 
-            One contact force
+      Every other pair
 
-            Gō 12-10-6 on all pairs.
+      One Ashbaugh–Hatch force. :math:`\varepsilon` and :math:`\lambda` depend on the names and kinds of the two beads.
 
-            :meth:`~topo.core.system.addCustomNonBondedForce` :srcline:`topo.core.system.system.addCustomNonBondedForce`
-
-      .. container:: flow-branch
-
-         .. container:: flow-label
-
-            yes
-
-         .. container:: flow-node flow-ah
-
-            Two contact forces
-
-            Gō 12-10-6 on folded × folded. Ashbaugh–Hatch on disordered × disordered and disordered × folded.
-
-            :meth:`~topo.core.system.addCustomNonBondedForce` :srcline:`topo.core.system.system.addCustomNonBondedForce` · :meth:`~topo.core.system.addIDRNonBondedForce` :srcline:`topo.core.system.system.addIDRNonBondedForce`
+      :meth:`~topo.core.system.addAshbaughHatchForce` :srcline:`topo.core.system.system.addAshbaughHatchForce` · :class:`~topo.parameters.beads.PairTable`
 
    .. container:: flow-arrow
 
@@ -269,7 +255,7 @@ Colours: :flow-key-go:`Gō 12-10-6` :flow-key-ah:`Ashbaugh–Hatch 12-6`
 
       Append the ribosome
 
-      Ribosome beads have mass 0. The Gō and Ashbaugh–Hatch forces stay inside the nascent chain. Debye–Hückel covers nascent–nascent and nascent–ribosome pairs. A separate 12-10-6 force covers nascent × ribosome pairs.
+      Ribosome beads have mass 0. They join the Ashbaugh–Hatch and Debye–Hückel forces, which cover nascent–nascent and nascent–ribosome pairs.
 
       :func:`~topo.csp.ribosome.append_ribosome` :srcline:`topo.csp.ribosome.append_ribosome`
 
@@ -313,10 +299,10 @@ Which force evaluates which pair
      - Hydrogen-bond, backbone–sidechain and ``nscale`` × sidechain–sidechain
        energies
    * - Folded and folded, no native contact
-     - Gō 12-10-6
+     - Ashbaugh–Hatch 12-6
      - :math:`R_{\mathrm{min}/2,i} + R_{\mathrm{min}/2,j}`, both radii from the
        input structure
-     - ``NON_NATIVE_KJ`` (0.000132 kcal/mol)
+     - 0 (:math:`\lambda = 0`); soft core, ``EPSILON_SOFT_KJ``
    * - Disordered and disordered
      - Ashbaugh–Hatch 12-6
      - :math:`R_{\mathrm{min}/2,i} + R_{\mathrm{min}/2,j}`, both radii from the
@@ -332,10 +318,10 @@ Which force evaluates which pair
      - Not evaluated
      - Not evaluated
    * - Nascent bead and ribosome bead (synthesis)
-     - Separate 12-10-6
-     - :math:`rm_i + rm_j`, nascent radius as in the rows above, ribosome radius
-       from the bead-type table
-     - ``RIBO_NC_EPS_KJ`` (0.000132 kcal/mol)
+     - Ashbaugh–Hatch 12-6
+     - :math:`R_{\mathrm{min}/2,i} + R_{\mathrm{min}/2,j}`, nascent radius as in the rows
+       above, ribosome radius from the bead-type table
+     - 0 (:math:`\lambda = 0`); soft core, ``EPSILON_SOFT_KJ``
    * - Ribosome and ribosome (synthesis)
      - None, except for a freed ribosomal-protein loop
      - Not evaluated
@@ -343,7 +329,8 @@ Which force evaluates which pair
 
 Debye–Hückel electrostatics is a separate force. It acts on the pairs of one
 chain, on the pairs inside each copy in a multi-copy run, and on
-nascent–nascent and nascent–ribosome pairs during synthesis. Pairs separated by
+nascent–nascent and nascent–ribosome pairs during synthesis. Native contacts are
+excluded from it and get the same energy from a bond force. Pairs separated by
 one or two bonds are excluded from every non-bonded force
 (:ref:`theory-exclusions`).
 
@@ -430,45 +417,29 @@ residues and the energy scale :math:`\varepsilon` of the IDR model.
 Single chain: the forces
 ------------------------
 
-:meth:`topo.core.system.addYukawaForces` creates the Debye–Hückel force without
-an interaction group. It acts on all pairs and does not use the folded or
-disordered label.
-
-The builder then creates one or two contact forces from the matrices:
+The builder gives every bead a name and a kind (``folded``, ``idr``, ``rna`` or ``other``)
+and then creates the forces:
 
 .. literalinclude:: ../../topo/core/models.py
    :language: python
    :caption: topo/core/models.py
-   :start-at: if idr is None and rna is None:
-   :end-at: idr_idx + rna_idx, folded_idx, epsilon_kj)
+   :start-at: folded = [i for i, kind in enumerate(kinds[:n_protein])
+   :end-at: topo_model.addAshbaughHatchForce(names, kinds
    :lineno-match:
    :dedent:
 
-Without disordered residues, :meth:`topo.core.system.addCustomNonBondedForce`
-creates one Gō 12-10-6 force that evaluates every pair. With disordered
-residues, the same method creates the Gō force with a single interaction group,
-folded × folded, and :meth:`topo.core.system.addIDRNonBondedForce` creates an
-Ashbaugh–Hatch force with the groups disordered × disordered and
-disordered × folded:
+:meth:`topo.core.system.addNativeContactForce` reads the native contacts of the folded
+residues from the two matrices and adds one 12-10-6 bond for each. The two nonbonded forces
+exclude these pairs. A contact whose energy was scaled to zero (``nscale: 0``) is no longer a
+contact, and the pair keeps its excluded volume.
 
-.. literalinclude:: ../../topo/core/system.py
-   :language: python
-   :caption: topo/core/system.py
-   :start-at: self.idr_non_bonded_force.addInteractionGroup(idr_idx, idr_idx)
-   :end-at: self.idr_non_bonded_force.addInteractionGroup(idr_idx, folded_idx)
-   :lineno-match:
-   :dedent:
+:meth:`topo.core.system.addYukawaForces` creates the Debye–Hückel force, and a bond force with
+the same energy for native contacts between two charged residues. The log reports both together.
 
-When the system contains an RNA chain (:ref:`rna-model`), its beads are added to the
-disordered ones in these groups, with :math:`\lambda_{ij}` from the RNA model
-(:ref:`rna-pairing`; 0 for ``tis``) for every pair that includes an RNA bead. The Ashbaugh–Hatch force is then created even if the protein has
-no disordered residue, and the Gō force keeps folded × folded pairs only.
-
-Both forces read the same matrix of well positions. The Gō force reads the
-matrix of well depths. The Ashbaugh–Hatch force reads
-:math:`\lambda_{ij} = \varepsilon_{ij} / \varepsilon` as its table and
-:math:`\varepsilon` as a global parameter. The groups of the two forces do not
-overlap, so each pair is evaluated by one of them.
+:meth:`topo.core.system.addAshbaughHatchForce` creates one force for all other pairs. It reads
+:math:`R_{\mathrm{min}/2}` of each bead, and :math:`\varepsilon` and :math:`\lambda` from small
+tables with one row for each combination of name and kind (:ref:`bead-registry`). It needs no
+interaction groups, because it owns every pair that is not excluded.
 
 :meth:`topo.core.system.createSystemObject` adds the particles and the forces to
 the OpenMM ``System``.
@@ -508,11 +479,9 @@ The copies do not interact because of the interaction groups:
    :dedent:
 
 A force without groups receives one group per copy that pairs the copy with
-itself. This is the case for Debye–Hückel, and for the Gō force when there are
-no disordered residues. A force that already has groups has each group repeated
-for each copy with shifted indices. This is the case for the Gō force restricted
-to folded × folded and for the Ashbaugh–Hatch force. No group contains beads of
-two copies.
+itself. This is the case for the Debye–Hückel and Ashbaugh–Hatch forces. A force that already
+has groups has each group repeated for each copy with shifted indices. No group contains beads
+of two copies.
 
 :func:`~topo.utils.multichain.replicate_positions` translates copy *k* by *k*
 times ``copy_shift`` along *x*. The shift only separates the starting
@@ -549,7 +518,7 @@ Synthesis on the ribosome
       :language: python
       :caption: topo/csp/core.py
       :start-at: R_L = np.ascontiguousarray(R_full[:L, :L])
-      :end-at: idr_L = {'idx': idx, 'epsilon_kj': idr_full['epsilon_kj']}
+      :end-at: idr_L = {'idx': idx, 'model': idr_full['model']}
       :lineno-match:
       :dedent:
 
@@ -561,90 +530,47 @@ Synthesis on the ribosome
 
 #. Nascent chain. :func:`~topo.csp.core.build_length_model` creates the bonded
    terms, the Debye–Hückel force and the contact forces for the *L* nascent
-   beads in the same way as the single-chain build. Until the first disordered
-   residue has emerged there is one Gō force without an interaction group.
+   beads in the same way as the single-chain build.
 
-#. Ribosome beads. :func:`~topo.csp.ribosome.append_ribosome` appends the
-   ribosome beads with mass 0, so the integrator does not move them. It gives
-   each ribosome bead a placeholder entry in the Gō and Ashbaugh–Hatch forces
-   and keeps the interaction groups of these two forces inside the nascent
-   chain:
+#. Ribosome beads. :func:`~topo.csp.ribosome.append_ribosome` appends the ribosome beads with
+   mass 0, so the integrator does not move them. They join the Ashbaugh–Hatch force with the kind
+   ``ribosome`` and the Debye–Hückel force with their charges. Both forces are then restricted to
+   pairs with a nascent bead:
 
    .. literalinclude:: ../../topo/csp/ribosome.py
       :language: python
       :caption: topo/csp/ribosome.py
-      :start-at: cf = nascent_model.custom_non_bonded_force
-      :end-at: cf.addInteractionGroup(nascent_idx, nascent_idx)
+      :start-at: ah = nascent_model.ah_force
+      :end-at: force.addInteractionGroup(nascent_idx, ribo_idx)
       :lineno-match:
       :dedent:
 
-   It adds the ribosome charges to the Debye–Hückel force and restricts that
-   force to nascent × nascent and nascent × ribosome pairs.
-
-#. Nascent–ribosome excluded volume. The same function creates a separate
-   12-10-6 force with the interaction group nascent × ribosome:
-
-   .. literalinclude:: ../../topo/csp/ribosome.py
-      :language: python
-      :caption: topo/csp/ribosome.py
-      :start-at: nc = mm.CustomNonbondedForce(_NC_126_ENERGY)
-      :end-at: nc.addPerParticleParameter("rm")
-      :lineno-match:
-      :dedent:
-
-   The well depth is the single value ``RIBO_NC_EPS_KJ`` for every pair, and
-   :math:`R_{ij} = rm_i + rm_j`. For a nascent bead, *rm* is the radius from
-   step 3: the structure radius for a folded residue and the table radius for a
-   disordered residue. For a ribosome bead it is the value from step 1. With
-   ``nascent_ev_radii = per_aa`` (:doc:`synthesis_control`), every nascent bead
-   uses the table radius. Folded and disordered nascent beads interact with the
-   ribosome through this force. The Ashbaugh–Hatch force is not used for
-   nascent–ribosome pairs, and there are no native contacts between the nascent
-   chain and the ribosome.
+   A nascent–ribosome pair has :math:`\lambda = 0` and the soft :math:`\varepsilon`, for folded and
+   disordered residues. There are no native contacts between the nascent chain and the ribosome.
 
 #. Ribosome–ribosome pairs are not evaluated. The exception is a
    ribosomal-protein loop freed with ``ribo_free_mask`` (:ref:`flexible-loop`).
    For that loop, :func:`~topo.csp.ribosome.append_flexible_l24_loop` adds the
-   groups loop × loop and loop × frozen ribosome to the force of step 6, and
+   groups loop × loop and loop × frozen ribosome to the Ashbaugh–Hatch force, and
    adds the native contacts of the loop as bonds.
 
 
-Listing the pair sets of a built model
---------------------------------------
+Listing the parameters of a built model
+---------------------------------------
 
-The interaction groups can be read back from a built model. The example uses
-the mixed folded and disordered protein of :doc:`../tutorials/A7_idr_mixed`:
+``topo-mdrun`` writes ``<outname>_pairs.csv`` (:doc:`outputs`): :math:`R`,
+:math:`\varepsilon` and :math:`\lambda` for each pair of bead types in the system, and where each
+value comes from. From Python:
 
 .. code-block:: python
 
-   import openmm as mm
    import topo
 
-   cg = topo.models.buildCoarseGrainModel(
-       "P28566.pdb", domain_def="domain.yaml",
-       stride_output_file="P28566_stride.dat")
-
-   for force in cg.system.getForces():
-       if isinstance(force, mm.CustomNonbondedForce):
-           print(force.getEnergyFunction().split(";")[0])
-           for g in range(force.getNumInteractionGroups()):
-               set1, set2 = force.getInteractionGroupParameters(g)
-               print("   group", g, ":", len(set1), "x", len(set2), "beads")
-
-The loop prints, for this protein (283 folded and 82 disordered residues):
-
-.. code-block:: text
-
-   factor*charge1*charge2/epsilon_r/r*exp(-r/lD)
-   eps*(13*(R/r)^12 - 18*(R/r)^10 + 4*(R/r)^6)
-      group 0 : 283 x 283 beads
-   epsilon*select(step(r - R), lam*LJ, LJ + 1 - lam)
-      group 0 : 82 x 82 beads
-      group 1 : 82 x 283 beads
-
-The Debye–Hückel force has no group, the Gō force has the folded × folded
-group, and the Ashbaugh–Hatch force has the two groups that contain a
-disordered residue.
+   cg = topo.models.buildCoarseGrainModel("P28566.pdb", domain_def="domain.yaml")
+   print(len(cg.native_contacts), "native contacts")
+   for row in cg.pairTableRows()[:3]:
+       print(row)
+   cg.dumpPairTable("pairs.csv")
 
 
 See also

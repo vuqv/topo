@@ -109,6 +109,8 @@ class SimulationConfig:
     init_position: Optional[str] = None
     domain_def: Optional[str] = None
     stride_output_file: Optional[str] = None
+    # Files with new bead types and pair parameters (topo.parameters.beads)
+    bead_files: Optional[List[str]] = None
 
     # RNA chain (topo.core.rna): alone, or with a protein when pdb_file is also set. An RNA
     # that is already in pdb_file is used as it is, without rna_sequence.
@@ -165,6 +167,8 @@ class SimulationConfig:
             kwargs['domain_def'] = self.domain_def
         if self.stride_output_file is not None:
             kwargs['stride_output_file'] = self.stride_output_file
+        if self.bead_files:
+            kwargs['bead_files'] = self.bead_files
         return kwargs
 
     def _rna_in_pdb_file(self) -> bool:
@@ -204,7 +208,7 @@ class SimulationConfig:
             return dict(kwargs, rna_distance=self.rna_distance, **self.build_kwargs())
         fresh = not self.restart_active()
         return dict(kwargs, minimize=self.minimize and fresh, box_dimension=self.box_dimension,
-                    check_forces=fresh)
+                    check_forces=fresh, bead_files=self.bead_files)
 
     def output_path(self, suffix: str = '') -> str:
         """
@@ -541,6 +545,9 @@ def read_simulation_config(config_file: str, verbose: bool = True) -> Simulation
     cfg.stride_output_file = params.get('stride_output_file', cfg.stride_output_file)
     if cfg.stride_output_file:
         log(f'STRIDE output file: {cfg.stride_output_file}')
+    cfg.bead_files = str(params.get('bead_files', '')).replace(',', ' ').split() or None
+    if cfg.bead_files:
+        log(f'Bead files: {", ".join(cfg.bead_files)}')
 
     cfg.rna_sequence = params.get('rna_sequence', cfg.rna_sequence)
     if cfg.has_rna():

@@ -104,16 +104,17 @@ Folded structure is encoded through native Gō contacts. Marking a region
 disordered therefore removes every native contact involving that region and
 replaces it with a weak interaction that does not encode a particular fold.
 
-Every nonlocal residue pair belongs to one of three classes:
+Every nonlocal residue pair belongs to one of these classes:
 
 +---------------+----------------+-------------+-----------------------------+--------------------+
 | Pair class    | Nonbonded      | Native      | Well depth                  | Well position      |
 |               | potential      | contacts    |                             |                    |
 +===============+================+=============+=============================+====================+
-| Folded–folded | Gō 12–10–6     | Retained    | Existing native-contact     | Native Cα          |
-|               |                |             | energy, or the non-native   | distance, or the   |
-|               |                |             | floor                       | Karanicolas–Brooks |
-|               |                |             |                             | sum rule           |
+| Folded–folded,| Gō 12–10–6     | Retained    | Existing native-contact     | Native Cα          |
+| in contact    |                |             | energy                      | distance           |
++---------------+----------------+-------------+-----------------------------+--------------------+
+| Folded–folded,| Ashbaugh–Hatch | None        | 0 (``λ = 0``), with a       | Karanicolas–Brooks |
+| no contact    | 12–6           |             | softer core                 | sum rule           |
 +---------------+----------------+-------------+-----------------------------+--------------------+
 | IDR–IDR       | Ashbaugh–Hatch | Removed     | ``λij ε``, with ``λij``     | Sum of the two     |
 |               | 12–6           |             | from the model's table      | residue radii      |
@@ -123,23 +124,11 @@ Every nonlocal residue pair belongs to one of three classes:
 |               |                |             | by its residue type         | radii              |
 +---------------+----------------+-------------+-----------------------------+--------------------+
 
-The non-native energy floor of the folded model is not applied to IDR-involving
-pairs: their well depth is exactly :math:`\lambda_{ij}\varepsilon`.
+The well depth of an IDR-involving pair is exactly :math:`\lambda_{ij}\varepsilon`.
 
-The two potentials act on disjoint OpenMM interaction groups:
-
-- the 12–10–6 force evaluates ``{folded} × {folded}``;
-- the Ashbaugh–Hatch force evaluates ``{idr} × {idr}`` and
-  ``{idr} × {folded}``.
-
-Consequently, each pair is evaluated exactly once. This is important because
-OpenMM takes the union of a force’s interaction groups. If the same pair were
-admitted to both forces, OpenMM would add both potentials without raising an
-error.
-
-The code that sets these groups is shown in :doc:`nonbonded_flow`, together with
-the way the groups are replicated in multi-copy runs and kept inside the nascent
-chain during synthesis on the ribosome.
+Native contacts are bonds of their own and are excluded from the Ashbaugh–Hatch force, which
+evaluates every other pair. Each pair is therefore evaluated once. The assignment is described in
+:doc:`nonbonded_flow`, and the values for each kind of pair in :ref:`bead-registry`.
 
 .. _idr-ashbaugh-hatch:
 
@@ -1145,21 +1134,12 @@ CSP uses the same ``disordered:`` section without additional configuration. At
 each nascent-chain length, the full disorder mask is restricted to the residues
 that have emerged.
 
-- Before any folded residue emerges, the folded 12–10–6 interaction group is
-  empty.
-- After folded residues emerge, the AH force evaluates IDR–IDR and folded–IDR
-  pairs, while the Gō force evaluates folded–folded pairs.
-- The per-residue radius array is shared with the nascent-chain–ribosome
-  excluded-volume construction.
+- The per-residue radii are used toward the chain and toward the ribosome.
 
-The separate nascent-chain–ribosome interaction remains the existing 12–10–6
-form at ``RIBO_NC_EPS_KJ`` for every nascent bead, including disordered beads. This
-preserves the O’Brien ribosome-interaction parameterization. The nascent-chain–ribosome
-channels (this excluded-volume term and the Yukawa electrostatics) do not use
-:math:`\lambda`, so they are identical under ``bt`` and ``hps_urry``. It also means that
-an IDR bead uses different effective interactions toward the ribosome and toward
-the protein chain; users should keep this distinction in mind when interpreting
-nascent-chain behavior.
+A pair of a nascent bead and a ribosome bead has excluded volume with the soft core and
+electrostatics, for folded and disordered residues. It has no :math:`\lambda`, so it is the same
+for every IDR model. An IDR bead therefore has a smaller effective size toward the ribosome than
+toward the protein chain; keep this in mind when you interpret nascent-chain behavior.
 
 Fully disordered proteins
 -------------------------

@@ -6,22 +6,15 @@ and wires the two ribosome <-> nascent-chain interactions, following the RNC des
 
 1. **Append** the ribosome beads at indices ``L..N-1`` with **mass = 0** (frozen;
    not integrated), coordinates as-is. The P-/A-anchors are now real beads.
-2. **Contact force** (the nascent ``L×L`` native/non-native table): give the
-   ribosome beads a dummy in-range ``id = 0`` ``addParticle`` entry (never read)
-   and restrict the force to the interaction group ``{nascent}×{nascent}`` -- so
-   the table stays ``L×L`` and ribosome beads are never evaluated by it.
-3. **Ribosome-NC excluded volume:** a separate ``CustomNonbondedForce`` reproducing
-   O'Brien's NC<->ribosome interaction -- the **12-10-6** form
-   ``ε[13(R/r)¹² − 18(R/r)¹⁰ + 4(R/r)⁶]`` (``ε = 0.000132 kcal/mol``) with the **sum**
-   combination rule ``R_ij = Rmin/2_i + Rmin/2_j`` (O'Brien's convention; nascent Rmin/2 =
-   per-residue K-B (Option A) or per-AA ``OBRIEN_SC_RMIN_2_NM``, ribosome Rmin/2 from
-   ``model_parameters`` via ``load_ribosome``), cutoff
-   2.0 nm / switch 1.8 nm, interaction group ``{nascent}×{ribosome}``. (Earlier topo used a
-   pure ``ε(σ/r)¹²`` + average rule that was ~1000× too soft.)
-4. **Electrostatics:** extend the existing Yukawa force with the ribosome charges
-   (rRNA phosphates −1e, charged residues ±1e) and restrict it to
-   ``{nascent}×{nascent}`` + ``{nascent}×{ribosome}`` (the rigid ribosome's
-   intra-interactions are constant and never computed -- DESIGN §2.2).
+2. **Excluded volume:** the ribosome beads join the chain's Ashbaugh-Hatch force with the kind
+   ``ribosome``. Their pairs have lambda = 0 and the soft epsilon
+   (:data:`topo.parameters.beads.EPSILON_SOFT_KJ`), which gives O'Brien's radii the same core as
+   his 12-10-6 with epsilon = 0.000132 kcal/mol. R is the **sum** of the two Rmin/2.
+3. **Electrostatics:** the ribosome charges (rRNA phosphates -1e, charged residues +-1e) join the
+   Yukawa force.
+
+Both forces are restricted to ``{nascent}x{nascent}`` and ``{nascent}x{ribosome}``: pairs inside
+the rigid ribosome are constant and never computed (DESIGN §2.2).
 
 The ribosome is held rigid, so **no intra-ribosome forces are ever computed**.
 Because the nascent chain uses flexible bonds (no constraints) and the ribosome
@@ -39,9 +32,6 @@ from openmm import unit
 from openmm.app.element import carbon as _CARBON
 
 from topo.parameters.model_parameters import parameters as MODEL_PARAMS
-
-# Ribosome-NC excluded-volume well depth: 0.000132 kcal/mol -> kJ/mol.
-RIBO_NC_EPS_KJ = 0.000132 * 4.184
 
 # All force constants below are the k of E = 1/2 k (x-x0)^2, in kJ/mol/nm^2 or kJ/mol/rad^2,
 # as everywhere in TOPO. O'Brien's constants (Continuous_synthesis_protocol/
@@ -65,22 +55,6 @@ _TRNA_SITE_GEOM = {
 # O'Brien improper-dihedral energy form (parse_cg_prm.py): periodic harmonic on |theta-theta0|.
 _IMPROPER_ENERGY = ("0.5*k*min(dtheta, 2*pi-dtheta)^2; dtheta = abs(theta-theta0); "
                     "pi = 3.1415926535")
-
-# O'Brien per-amino-acid sidechain-bead Rmin/2 (nm), the S<aa1> NONBONDED types from his
-# CG protein/ribosome .prm (combine_ribo_L24_Yang.prm). These are the fixed per-AA
-# excluded-volume radii used for the ribosomal-protein beads. The authoritative values
-# now live in model_parameters[...] (the protein Rmin_2 entries, == these S<aa> values),
-# so this table is derived from there to keep a single source; the HSD/HSE/HSP histidine
-# tautomers alias HIS. Retained as a named table for the Option-B nascent fallback in
-# :func:`append_ribosome` (nascent per-AA Rmin/2 when the per-residue K-B array is absent).
-_MP_TOPO = MODEL_PARAMS["topo"]
-_AA20 = ("ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE",
-         "LEU", "LYS", "MET", "PHE", "PRO", "SER", "THR", "TRP", "TYR", "VAL")
-OBRIEN_SC_RMIN_2_NM = {aa: _MP_TOPO[aa]["Rmin_2"] for aa in _AA20}
-OBRIEN_SC_RMIN_2_NM.update({t: OBRIEN_SC_RMIN_2_NM["HIS"] for t in ("HSD", "HSE", "HSP")})
-# O'Brien's 12-10-6 Go/excluded-volume leading coefficients (U = eps[13(R/r)^12 -
-# 18(R/r)^10 + 4(R/r)^6]); well minimum -eps at r=R. Same form parse_cg_prm.py emits.
-_NC_126_ENERGY = ("eps*(13*(R/r)^12 - 18*(R/r)^10 + 4*(R/r)^6); R = rm1 + rm2")
 
 # Planar tunnel wall (O'Brien): a one-sided restraint that keeps the nascent chain
 # at x >= x0, so it can only extrude *forward* (+x, toward the exit) and cannot move
@@ -113,12 +87,19 @@ class Ribosome:
         """
         return len(self.Rmin_2_nm)
 
+    @property
+    def types(self) -> List[str]:
+        """Bead name of every bead, as in :mod:`topo.parameters.beads`."""
+        return [_bead_type(name, resname) for name, resname in zip(self.names, self.resnames)]
+
 
 def _bead_type(name: str, resname: str) -> str:
     """Parameter-lookup key for a CG bead.
 
     Protein Cα beads (atom name ``CA``) look up by residue name; RNA beads look up
-    by atom name with trailing digits stripped (``P``, ``R``, ``BR1``/``BR2`` → ``BR``).
+    by atom name with trailing digits stripped and the prefix ``RIBO_`` (``P`` → ``RIBO_P``,
+    ``R`` → ``RIBO_R``, ``BR1``/``BR2`` → ``RIBO_BR``), which keeps them apart from the beads of a
+    mobile RNA.
 
     Parameters
     ----------
@@ -131,11 +112,11 @@ def _bead_type(name: str, resname: str) -> str:
     -------
     str
         The key into ``model_parameters`` for this bead: ``resname`` for Cα
-        beads, otherwise ``name`` with trailing digits stripped.
+        beads, otherwise ``RIBO_`` and ``name`` with trailing digits stripped.
     """
     if name == "CA":
         return resname
-    return name.rstrip("0123456789")
+    return "RIBO_" + name.rstrip("0123456789")
 
 
 def load_ribosome(pdb_file: str, model: str = "topo") -> Ribosome:
@@ -203,32 +184,18 @@ def load_ribosome(pdb_file: str, model: str = "topo") -> Ribosome:
                     names, resnames, resids, segids)
 
 
-def append_ribosome(nascent_model, ribo: Ribosome,
-                    nascent_rmin_2: Optional[np.ndarray] = None
-                    ) -> Tuple[List[int], List[int]]:
+def append_ribosome(nascent_model, ribo: Ribosome) -> Tuple[List[int], List[int]]:
     """Append the rigid ribosome to a built nascent model (system + topology).
 
-    Mutates ``nascent_model`` in place (its ``.system`` and ``.topology``):
-    appends mass-0 (fixed) ribosome particles; extends the contact and Yukawa
-    forces with ribosome entries and restricts their interaction groups; adds the
-    O'Brien-consistent ribosome-NC excluded-volume force (the 12-10-6 form
-    ``U = eps[13(R/r)¹² - 18(R/r)¹⁰ + 4(R/r)⁶]`` with the *sum* combination rule
-    ``R = rm_i + rm_j``, acting on {nascent}×{ribosome} only); and extends the
-    topology with one ribosome chain per segID.
+    Mutates ``nascent_model`` in place (its ``.system`` and ``.topology``): appends mass-0
+    (fixed) particles, adds them to the Ashbaugh-Hatch and Yukawa forces, restricts both forces
+    to pairs with a nascent bead, and extends the topology with one chain per segID.
 
-    The nascent<->ribosome force is a 12-10-6 with ``RIBO_NC_EPS_KJ`` for **every**
-    nascent bead, disordered or not: it is a separate force created here, so no
-    ``if disordered`` branch exists anywhere, and the validated 4c5c reproduction is
-    preserved. A disordered bead is therefore on a different footing toward the
-    ribosome than toward the rest of the chain. That is deliberate -- the two are
-    different physics, and the nascent<->ribosome parameters are O'Brien's, calibrated
-    as a set -- and should not be "fixed" later.
+    A nascent bead, folded or disordered, has excluded volume and charge toward the ribosome and
+    no other attraction. The parameters are O'Brien's, calibrated as a set.
 
-    Interaction groups of forces this function did not create are left alone unless
-    they are unset; see the comment at step 2.
-
-    Must be called **after** :func:`topo.csp.core.build_length_model`
-    (the nascent forces must already exist).
+    Must be called **after** :func:`topo.csp.core.build_length_model` (the nascent forces must
+    already exist).
 
     Parameters
     ----------
@@ -236,12 +203,6 @@ def append_ribosome(nascent_model, ribo: Ribosome,
         The built nascent model whose ``.system`` and ``.topology`` are mutated.
     ribo : Ribosome
         The parsed rigid ribosome (coords, per-bead Rmin/2, charges, topology).
-    nascent_rmin_2 : np.ndarray, optional
-        Per-nascent-bead Rmin/2 (nm) for the NC-ribosome excluded volume. When
-        given (length must equal the nascent atom count), these are O'Brien's
-        structure-derived per-residue Karanicolas-Brooks collision radii
-        ("Option A"). When ``None``, falls back to per-AA sidechain radii
-        ``OBRIEN_SC_RMIN_2_NM`` ("Option B").
 
     Returns
     -------
@@ -260,90 +221,24 @@ def append_ribosome(nascent_model, ribo: Ribosome,
     for _ in range(M):
         system.addParticle(0.0)
 
-    # 2. Contact force(s): dummy id=0 per ribosome bead (never read), so the L x L
-    #    table stays nascent-only.
-    #
-    #    Interaction groups are the *creator's* to set: OpenMM takes their union, so
-    #    adding {nascent}x{nascent} to a force that already carries a narrower domain
-    #    would silently re-admit the pairs it was partitioned away from -- and those
-    #    pairs would then be evaluated by both contact forces at once, with no error.
-    #    With a disordered nascent chain the model builder has already split the pairs
-    #    across the 12-10-6 ({folded}x{folded}) and the Ashbaugh-Hatch force
-    #    ({idr}x{idr} + {idr}x{folded}), and both groups are nascent-only already. So
-    #    restrict the contact force only when nobody has claimed it (the fully-folded
-    #    case, where it is otherwise unrestricted and would see the ribosome beads).
-    cf = nascent_model.custom_non_bonded_force
-    for _ in range(M):
-        cf.addParticle((0,))
-    if cf.getNumInteractionGroups() == 0:
-        cf.addInteractionGroup(nascent_idx, nascent_idx)
+    # 2. Ashbaugh-Hatch force: the new bead types go into its tables.
+    ah = nascent_model.ah_force
+    for name, rmin_2 in zip(ribo.types, ribo.Rmin_2_nm):
+        ah.addParticle([nascent_model.pair_table.code(name, "ribosome"), rmin_2])
+    nascent_model.updatePairTables()
 
-    #    The IDR force, when present, needs the same M dummy entries: every
-    #    CustomNonbondedForce must hold one parameter per system particle.
-    idr_force = getattr(nascent_model, "idr_non_bonded_force", None)
-    if idr_force is not None:
-        for _ in range(M):
-            idr_force.addParticle((0,))
-
-    # 3. Yukawa electrostatics: add ribosome charges; restrict to nascent-nascent
-    #    + nascent-ribosome (no intra-ribosome electrostatics).
-    yf = nascent_model.yukawaForce
+    # 3. Yukawa electrostatics.
+    yukawa = nascent_model.yukawaForce
     for q in ribo.charges:
-        yf.addParticle((q,))
-    yf.addInteractionGroup(nascent_idx, nascent_idx)
-    yf.addInteractionGroup(nascent_idx, ribo_idx)
+        yukawa.addParticle((q,))
 
-    # 4. Ribosome-NC excluded volume, O'Brien-consistent (nascent x ribosome only).
-    #    Reproduces O'Brien's continuous_synthesis_v6 NC<->ribosome interaction (the rnc.xml
-    #    CustomNonbondedForce): the 12-10-6 form U = eps[13(R/r)^12 - 18(R/r)^10 + 4(R/r)^6]
-    #    with the SUM combination rule R_ij = Rmin/2_i + Rmin/2_j (NOT the average 0.5*(s1+s2)),
-    #    same eps (RIBO_NC_EPS_KJ = 0.000132 kcal/mol). Per TOPO_OBrien_NCribosome_nonbonded_
-    #    compare.md, the old pure (sigma/r)^12 + average rule was ~1000x too soft. Nascent
-    #    per-bead Rmin/2 uses O'Brien's per-AA sidechain values (OBRIEN_SC_RMIN_2_NM, "Option B");
-    #    ribosome per-bead Rmin/2 are O'Brien's values (ribo.Rmin_2_nm: RNA per-type,
-    #    protein per-AA). Both sides are thus on O'Brien's Rmin/2 convention.
-    nc = mm.CustomNonbondedForce(_NC_126_ENERGY)
-    nc.addGlobalParameter("eps", RIBO_NC_EPS_KJ)
-    nc.addPerParticleParameter("rm")    # per-bead Rmin/2 (nm); pair R = rm1 + rm2
-    # Nascent per-bead Rmin/2:
-    #  - Option A (default when nascent_rmin_2 given): O'Brien's structure-derived per-residue
-    #    Karanicolas-Brooks collision radius (A1..An in his .prm) -- this is what O'Brien's
-    #    nascent chain actually uses for the nascent<->ribosome excluded volume.
-    #  - Option B (fallback): per-AA sidechain radii OBRIEN_SC_RMIN_2_NM (his ribosomal-protein
-    #    S<aa1> values); kept for reference / when the K-B array is unavailable.
-    nascent_atoms = list(topology.atoms())[:L]   # nascent CA beads (ribosome not appended yet)
-    if nascent_rmin_2 is not None:
-        if len(nascent_rmin_2) != L:
-            raise ValueError(f"nascent_rmin_2 has {len(nascent_rmin_2)} entries but L={L}.")
-        for rm in nascent_rmin_2:                  # Option A: per-residue Rmin/2 (nm):
-                                                   # K-B for folded, per-AA table for IDR
-            nc.addParticle((float(rm),))
-    else:
-        for atom in nascent_atoms:                # Option B: per-AA sidechain Rmin/2 (nm)
-            rn = atom.residue.name
-            if rn not in OBRIEN_SC_RMIN_2_NM:
-                raise ValueError(f"NC-ribosome EV: residue {rn!r} has no O'Brien Rmin/2 "
-                                 f"(OBRIEN_SC_RMIN_2_NM); cannot set the nascent excluded-volume radius.")
-            nc.addParticle((OBRIEN_SC_RMIN_2_NM[rn],))
-    for s in ribo.Rmin_2_nm:                      # ribosome: O'Brien Rmin/2 (nm)
-        nc.addParticle((s,))
-    nc.setNonbondedMethod(mm.CustomNonbondedForce.CutoffNonPeriodic)
-    nc.setUseSwitchingFunction(True)
-    nc.setSwitchingDistance(1.8 * unit.nanometer)
-    nc.setCutoffDistance(2.0 * unit.nanometer)
-    nc.addInteractionGroup(nascent_idx, ribo_idx)
-    # Stash a handle so append_flexible_l24_loop can extend this force's interaction
-    # groups (mobile loop <-> frozen ribosome / loop self-EV) after the fact.
-    nascent_model._ribo_nc_force = nc
-    # OpenMM (CPU platform) requires every CustomNonbondedForce to share an
-    # identical exclusion list. The contact / Yukawa forces carry the nascent
-    # bonded (1-2, 1-3) exclusions, so copy them here. They concern nascent-nascent
-    # pairs only -- irrelevant to this force's {nascent}x{ribosome} group -- but the
-    # lists must match.
-    for k in range(cf.getNumExclusions()):
-        i, j = cf.getExclusionParticles(k)
-        nc.addExclusion(i, j)
-    system.addForce(nc)
+    # 4. No pairs inside the ribosome. The two groups must not overlap: OpenMM evaluates a pair
+    #    once for each group that contains it.
+    for force in (ah, yukawa):
+        if force.getNumInteractionGroups():
+            raise RuntimeError("append_ribosome: the force is already restricted to groups.")
+        force.addInteractionGroup(nascent_idx, nascent_idx)
+        force.addInteractionGroup(nascent_idx, ribo_idx)
 
     # 5. Topology: append a ribosome chain per segID, grouping beads into residues.
     _append_topology(topology, ribo)
@@ -759,13 +654,12 @@ def append_flexible_l24_loop(nascent_model, ribo: Ribosome, ribo_idx: List[int],
         system.setParticleMass(si, params[rn]["mass"])
 
     # ---- 4. excluded volume: loop vs frozen ribosome + loop self ------------
-    nc_ev = getattr(nascent_model, "_ribo_nc_force", None)
-    if nc_ev is None:
-        raise RuntimeError("append_flexible_l24_loop requires append_ribosome to "
-                           "have run first (missing _ribo_nc_force handle).")
+    # The loop keeps the kind ``ribosome``. As before, it has no electrostatics with the rest of
+    # the ribosome; its charges act on the nascent chain only.
+    ah = nascent_model.ah_force
     fixed_ribo = [j for j in ribo_idx if j not in free_set]
-    nc_ev.addInteractionGroup(free_sys, free_sys)
-    nc_ev.addInteractionGroup(free_sys, fixed_ribo)
+    ah.addInteractionGroup(free_sys, free_sys)
+    ah.addInteractionGroup(free_sys, fixed_ribo)
 
     # Replace each freed bead's per-AA scenery Rmin/2 (set by load_ribosome) with its
     # per-residue **structure-derived** value, so the mobile loop is structure-consistent
@@ -774,7 +668,8 @@ def append_flexible_l24_loop(nascent_model, ribo: Ribosome, ribo_idx: List[int],
     for r, si in zip(free_resids, free_sys):
         oi = resid_to_oi.get(r)
         if oi is not None:
-            nc_ev.setParticleParameters(si, [float(rmin_2[oi])])
+            code, _ = ah.getParticleParameters(si)
+            ah.setParticleParameters(si, [code, float(rmin_2[oi])])
 
     # Remove the bonded / native-contact pairs from EV. Mirror onto every
     # CustomNonbondedForce so their exclusion lists stay identical (OpenMM/CPU).

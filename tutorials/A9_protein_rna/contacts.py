@@ -23,7 +23,7 @@ record = json.loads((out / "traj_rna.json").read_text())
 first, box = record["first_bead"], 10 * cfg.box_dimension[0]
 kwargs = dict(cfg.rna_kwargs(), seed=record["seed"], minimize=False, check_forces=False)
 model = topo.models.buildProteinRNAModel(cfg.pdb_file, **kwargs)
-contact = 10 * model.rmin_matrix[:first, first:]
+contact = 10 * model.contactDistances()[:first, first:]
 native = mda.Universe(str(out / f"{Path(cfg.pdb_file).stem}_CA.pdb")).atoms.positions
 native_d = np.linalg.norm(native[:, None] - native[None], axis=-1)
 i, j = np.triu_indices(first, 4)
