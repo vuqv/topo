@@ -18,7 +18,7 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 - [x] 0.1 Create the branch and worktree.
 - [x] 0.2 Compare the two cores; compute the strain of the native JMJD3 folded domain.
 - [x] 0.3 Write the specs.
-- [ ] 0.4 **Review by Quyen**, with answers to the two open questions in `design.md`. No code before this.
+- [ ] 0.4 **Review by Quyen**, with an answer to the open question in `design.md`. No code before this.
 
 ## 1. Reference energies
 

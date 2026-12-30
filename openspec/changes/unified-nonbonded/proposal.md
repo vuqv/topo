@@ -25,7 +25,7 @@ TOPO evaluates short-range pairs with three forces and two functional forms:
 
 - The last two rows are only excluded volume. AH with λ = 0 does the same job.
 - Each new kind of bead now needs changes in several places in the code.
-- The name `P` means three beads: `tis` (Rmin/2 = 1.89 Å), `calvados2` (3.90 Å) and the ribosome (6.45 Å).
+- The name `P` means two beads that can be in the same system: the phosphate of the RNA model (Rmin/2 = 1.89 Å in `tis`) and that of the ribosome (6.45 Å).
 
 ## What changes
 

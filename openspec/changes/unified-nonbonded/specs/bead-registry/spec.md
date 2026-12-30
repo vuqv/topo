@@ -14,16 +14,23 @@ date: 2026-12-31
 ## ADDED Requirements
 
 ### Requirement: Unique bead names
-Each bead type SHALL have a unique name and its own mass, charge and Rmin/2. RNA bead names SHALL carry the model as prefix (`TIS_`, `CAL_`, `HPS_`, `OB_`). Types of the same chemical group in different models SHALL be able to coexist in one system.
+Each bead type SHALL have a unique name and its own mass, charge and Rmin/2. Ribosome RNA beads SHALL have names of their own (`RIBO_P`, `RIBO_R`, `RIBO_BR`), so that they can be in one system with any RNA model.
 
 #### Scenario: Two phosphates in one system
 - **WHEN** a `tis` RNA is present together with a ribosome
-- **THEN** the RNA phosphate (`TIS_P`, 1.89 Å) and the ribosome phosphate (`OB_P`, 6.45 Å) keep their own radii
+- **THEN** the RNA phosphate (`P`, 1.89 Å) and the ribosome phosphate (`RIBO_P`, 6.45 Å) keep their own radii
 - **AND** they interact through AH with R = 8.34 Å, λ = 0 and the soft ε
 
 #### Scenario: Duplicate name
 - **WHEN** a bead file defines a name that exists already
 - **THEN** the build stops with an error that names the bead and both files
+
+### Requirement: One RNA model in a system
+A system SHALL use one RNA model, chosen with `rna_model`. Only the beads of that model SHALL be loaded.
+
+#### Scenario: Short names
+- **WHEN** a system is built with `rna_model = calvados2`
+- **THEN** `P` is the CALVADOS backbone bead, and no bead of `tis` or `hps_urry` is defined
 
 ### Requirement: Kind of a particle
 Each particle SHALL have a kind: `folded`, `idr`, `rna`, `ribosome` or `other`. A residue SHALL have the same name in every kind.

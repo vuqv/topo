@@ -84,18 +84,16 @@ default:          {epsilon: 0.2,     lambda: 0}       # kcal/mol
 
 *Protein (Quyen, 2026-12-31):* one name for each residue, `ALA` and so on. The kind is `folded` or `idr` from the domain file, or `ribosome` for ribosomal proteins. Folded residues carry their own radius from the structure; the others use the table.
 
-*RNA (proposed):* the prefix is the model that the parameters come from.
+*RNA (Quyen, 2026-12-31):* a system has one RNA model, chosen with `rna_model`; two RNA models never occur together. Only the beads of the chosen model are loaded, and they keep their short names. The ribosome beads are the only ones that can be present beside them, so only these get new names.
 
-| Model | Names | Now | Rmin/2 (Å) | Kind |
-|---|---|---|---|---|
-| `tis` | `TIS_P`, `TIS_S`, `TIS_A`, `TIS_C`, `TIS_G`, `TIS_U`, `TIS_PT` | `P`, `S`, `A`, `C`, `G`, `U`, `PT` | 1.89, 2.61, 2.52, 2.43, 2.70, 2.43, 1.89 | `rna` |
-| `calvados2` | `CAL_P`, `CAL_B` | `P`, `B` | 3.90, 3.50 | `rna` |
-| `hps_urry` | `HPS_A`, `HPS_C`, `HPS_G`, `HPS_U` | `A`, `C`, `G`, `U` | 4.74, 4.61, 4.78, 4.59 | `rna` |
-| O'Brien ribosome | `OB_P`, `OB_R`, `OB_BR` | `P`, `R`, `BR` | 6.45, 5.23, 5.34 | `ribosome` |
+| Beads | Names | Rmin/2 (Å) | Kind |
+|---|---|---|---|
+| RNA, `tis` | `P`, `S`, `A`, `C`, `G`, `U`, `PT` | 1.89, 2.61, 2.52, 2.43, 2.70, 2.43, 1.89 | `rna` |
+| **or** RNA, `calvados2` | `P`, `B` | 3.90, 3.50 | `rna` |
+| **or** RNA, `hps_urry` | `A`, `C`, `G`, `U` | 4.74, 4.61, 4.78, 4.59 | `rna` |
+| ribosome RNA (O'Brien) | `RIBO_P`, `RIBO_R`, `RIBO_BR` (now `P`, `R`, `BR`) | 6.45, 5.23, 5.34 | `ribosome` |
 
-- Now `P` stands for three beads, and `A`, `C`, `G`, `U` for two each: a base in `tis`, a whole nucleotide in `hps_urry`.
-- The beads cannot be merged: they stand for different groups of atoms, and each radius was set together with its model.
-- The names are internal. PDB files keep the short atom names, which have at most four characters, and each model's own files keep its short names. TOPO adds the prefix when it reads them.
+- The ribosome names are internal. Ribosome PDB files keep `P`, `R` and `BR`, and TOPO maps them when it reads the file.
 - Mass, charge and Rmin/2 belong to the name. Fixed or mobile belongs to the molecule.
 
 **D7. The present TOPO is the reference.** Because the radii and core sizes are kept, the new code must agree with the present one. A difference points to an error in the code.
@@ -142,13 +140,13 @@ Simulations run on Roar from the branch worktree, never in `topo-prod`.
 
 IDR benchmark: no new simulation is needed, because V1 shows that the energies are identical.
 
-## Questions for Quyen
+## Question for Quyen
 
-1. **D6:** RNA names with the model as prefix (`TIS_P`, `CAL_P`, `HPS_A`, `OB_P`)?
-2. **V5:** how much may Q differ? Proposed: mean Q within 0.02 of the present model for each domain.
+1. **V5:** how much may Q differ? Proposed: mean Q within 0.02 of the present model for each domain.
 
 ## Answered (Quyen, 2026-12-31)
 
 - Radii are not rescaled.
 - One AH force with parameters by kind of bead, not one force for each group.
 - One name for each amino acid; folded, disordered and ribosomal are kinds.
+- One RNA model in a system. RNA beads keep their short names; only the ribosome beads get their own.
