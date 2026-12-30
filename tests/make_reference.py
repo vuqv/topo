@@ -69,6 +69,20 @@ def nascent(pdb, domain, length, loop=False):
     return model, x
 
 
+def two_chains():
+    """1AKE cut into two chains that keep their native contacts, in a periodic box."""
+    from topo.core import models
+    lines = []
+    for line in open(AKE / "1AKE_A.pdb"):
+        if line.startswith("ATOM"):
+            chain = "A" if int(line[22:26]) <= 117 else "B"
+            if lines and lines[-1][21] != chain:
+                lines.append("TER\n")
+            lines.append(line[:21] + chain + line[22:])
+    Path("two.pdb").write_text("".join(lines) + "TER\nEND\n")
+    return models.buildCoarseGrainModel("two.pdb", box_dimension=12.0, check_forces=False)
+
+
 def cases():
     from topo.core import models
     build = models.buildCoarseGrainModel
@@ -85,6 +99,10 @@ def cases():
             rna_distance=0.4, **off)
     yield "ribosome_folded", lambda: nascent(P0, None, 60)
     yield "ribosome_mixed", lambda: nascent(P0, domain_file("1-20", "bt"), 60)
+    for model in PARTNER:                              # no folded residue has emerged yet
+        yield f"ribosome_idr_{model}", lambda model=model: nascent(
+            P0, domain_file("1-106", model), 30)
+    yield "two_chains", two_chains
     yield "ribosome_loop", lambda: nascent(P0, domain_file("1-20", "bt"), 60, loop=True)
 
 

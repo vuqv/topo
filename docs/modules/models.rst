@@ -74,20 +74,23 @@ with :math:`f = 138.935458`, :math:`\varepsilon_r = 78.5`,
 :math:`l_D = 1.0` nm, a 2.0 nm cutoff and switching at 1.8 nm. Only ASP/GLU
 (−1) and ARG/LYS (+1) carry charge.
 
-Structure-based contacts (12-10-6).
+Native contacts (12-10-6), a list of bonds.
 
 .. math::
 
    U^\mathrm{nb}_{ij}(r) = \varepsilon_{ij}
    \Big[\,13(R_{ij}/r)^{12} - 18(R_{ij}/r)^{10} + 4(R_{ij}/r)^{6}\,\Big]
 
-with the well minimum :math:`-\varepsilon_{ij}` at :math:`r = R_{ij}`. For native
-contacts :math:`R_{ij}` is the native Cα–Cα distance and
-:math:`\varepsilon_{ij}` sums hydrogen-bond (STRIDE), backbone–sidechain, and
-(domain-scaled) sidechain–sidechain energies; non-native pairs get a soft
-excluded-volume repulsion. Built by
+with the well minimum :math:`-\varepsilon_{ij}` at :math:`r = R_{ij}`, the native
+Cα–Cα distance. :math:`\varepsilon_{ij}` sums hydrogen-bond (STRIDE),
+backbone–sidechain, and (domain-scaled) sidechain–sidechain energies. Built by
 :func:`topo.utils.nonbonded.build_nonbonded_interaction`; see
 :ref:`theory-contacts`.
+
+All other pairs (Ashbaugh–Hatch). One force evaluates every pair that is neither
+bonded nor a native contact; two folded residues without a contact get a soft
+excluded-volume repulsion. The parameters of each pair of beads are described in
+:ref:`bead-registry`.
 
 Non-bonded exclusions. Pairs two or fewer bonds apart (1–2 bonded and 1–3
 angle neighbours) are excluded from both non-bonded forces

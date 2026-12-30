@@ -848,7 +848,11 @@ class system:
         """R, epsilon and lambda for each pair of bead types present, with the source of each."""
         force = self.ah_force
         values = np.array([force.getParticleParameters(i) for i in range(force.getNumParticles())])
-        return list(self.pair_table.rows(values[:, 0].astype(int), values[:, 1]))
+        # Before the particles are in the system (during the build) all of them count as mobile.
+        n_known = self.system.getNumParticles()
+        mobile = [i >= n_known or self.system.getParticleMass(i)._value > 0
+                  for i in range(len(values))]
+        return list(self.pair_table.rows(values[:, 0].astype(int), values[:, 1], mobile))
 
     def contactDistances(self) -> np.ndarray:
         """(n x n) R (nm) of the Ashbaugh-Hatch force for every pair of beads."""

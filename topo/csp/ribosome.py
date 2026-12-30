@@ -670,6 +670,8 @@ def append_flexible_l24_loop(nascent_model, ribo: Ribosome, ribo_idx: List[int],
         if oi is not None:
             code, _ = ah.getParticleParameters(si)
             ah.setParticleParameters(si, [code, float(rmin_2[oi])])
+    # Pairs of ribosome beads are evaluated now: check their R against the cutoff.
+    nascent_model.updatePairTables()
 
     # Remove the bonded / native-contact pairs from EV. Mirror onto every
     # CustomNonbondedForce so their exclusion lists stay identical (OpenMM/CPU).

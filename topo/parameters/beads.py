@@ -23,6 +23,8 @@ A new bead needs a YAML file and no code::
 
 All energies are in kJ/mol and all lengths in nm.
 """
+import math
+import warnings
 from pathlib import Path
 from typing import NamedTuple, Optional
 
@@ -37,6 +39,10 @@ EPSILON_KJ = 0.8368
 # O'Brien) were made for the 12-10-6 with epsilon = 0.000132 kcal/mol. This epsilon gives lambda = 0
 # the same second virial coefficient at the same R, at 298 K.
 EPSILON_SOFT_KJ = 0.00387
+
+# The lambda of the IDR and RNA models lies between -0.19 and 1.18; a value beyond this limit is
+# more likely a typing error (30 for 0.30).
+LAMBDA_LIMIT = 2.0
 
 KINDS = ("folded", "idr", "rna", "ribosome", "other")
 MODEL = "model"
@@ -62,6 +68,17 @@ class Bead(NamedTuple):
     rmin_2: float             # nm
     kind: Optional[str]       # None for an amino acid: the kind depends on the residue
     source: str
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """YAML loader that stops at a key given twice; the standard one keeps the last value."""
+
+    def construct_mapping(self, node, deep=False):
+        keys = [self.construct_object(key, deep=True) for key, _ in node.value]
+        for k, key in enumerate(keys):
+            if key in keys[:k]:
+                raise ValueError(f"{key} is given twice (line {node.value[k][0].start_mark.line + 1}).")
+        return super().construct_mapping(node, deep)
 
 
 class BeadRegistry:
@@ -90,7 +107,8 @@ class BeadRegistry:
         if kind is not None and kind not in KINDS:
             raise ValueError(f"{source}: bead {name} has kind {kind!r}; expected one of "
                              f"{', '.join(KINDS)}.")
-        mass, charge, rmin_2 = float(mass), float(charge), float(rmin_2)
+        mass, charge, rmin_2 = (_number(source, f"bead {name}", label, value) for label, value in
+                                (("mass", mass), ("charge", charge), ("Rmin_2", rmin_2)))
         if mass <= 0 or rmin_2 <= 0:
             raise ValueError(f"{source}: bead {name} needs a mass and an Rmin_2 above zero.")
         self.beads[name] = Bead(mass, charge, rmin_2, kind, source)
@@ -102,20 +120,32 @@ class BeadRegistry:
                 raise ValueError(f"{source}: pair {a}-{b} names an unknown bead, {name}.")
         if (a, b) in self.pairs and self.pairs[a, b]["source"] == source:
             raise ValueError(f"{source}: pair {a}-{b} is given twice.")
+        what = f"pair {a}-{b}"
+        rmin, epsilon_kj, lam = (None if value is None else _number(source, what, label, value)
+                                 for label, value in (("Rmin", rmin), ("epsilon_kj", epsilon_kj),
+                                                      ("lambda", lam)))
+        if rmin is None and epsilon_kj is None and lam is None:
+            raise ValueError(f"{source}: {what} gives none of Rmin, epsilon_kj and lambda.")
         for label, value in (("Rmin", rmin), ("epsilon_kj", epsilon_kj)):
-            if value is not None and float(value) <= 0:
-                raise ValueError(f"{source}: pair {a}-{b} needs {label} above zero.")
+            if value is not None and value <= 0:
+                raise ValueError(f"{source}: {what} needs {label} above zero.")
+        if lam is not None and abs(lam) > LAMBDA_LIMIT:
+            warnings.warn(f"{source}: {what} has lambda = {lam:g}. The models use values between "
+                          f"-0.19 and 1.18; is this a typing error?", stacklevel=2)
         entry = {"rmin": rmin, "epsilon": epsilon_kj, "lambda": lam}
         # A later file overrides an earlier entry value by value.
         old = self.pairs.get((a, b), {})
-        entry = {k: old.get(k) if v is None else float(v) for k, v in entry.items()}
+        entry = {k: old.get(k) if v is None else v for k, v in entry.items()}
         self.pairs[a, b] = self.pairs[b, a] = dict(entry, source=source)
 
     def load(self, path) -> None:
         """Read a bead file (format in the module description)."""
         path = Path(path)
         with open(path) as handle:
-            data = yaml.safe_load(handle) or {}
+            try:
+                data = yaml.load(handle, Loader=_UniqueKeyLoader) or {}
+            except ValueError as error:
+                raise ValueError(f"{path}: {error}") from None
         unknown = set(data) - {"beads", "pairs"}
         if unknown:
             raise ValueError(f"{path}: unknown section(s) {', '.join(map(str, unknown))}; "
@@ -151,6 +181,16 @@ def make_registry(rna=None, bead_files=None) -> BeadRegistry:
     for path in bead_files or []:
         registry.load(path)
     return registry
+
+
+def _number(source, what, label, value) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        number = math.nan
+    if not math.isfinite(number):
+        raise ValueError(f"{source}: {what} has {label} = {value!r}, which is not a number.")
+    return number
 
 
 def _check_keys(path, what, values, needed, optional) -> None:
@@ -226,15 +266,20 @@ class PairTable:
                 rmin[i, j] = rmin[j, i] = r or 0.0
         return epsilon, lam, rmin
 
-    def rows(self, codes, rmin_2):
-        """One dict for each pair of types present, with R as a range over the particles."""
+    def rows(self, codes, rmin_2, mobile):
+        """One dict for each pair of types present, with R as a range over the particles.
+
+        ``mobile`` tells for each particle whether it can move. Two ribosome types without a mobile
+        particle are left out, because the forces skip pairs of fixed beads.
+        """
         codes, rmin_2 = np.asarray(codes), np.asarray(rmin_2, dtype=float)
         low = [rmin_2[codes == i].min() for i in range(len(self.types))]
         high = [rmin_2[codes == i].max() for i in range(len(self.types))]
+        moves = [bool(np.any(np.asarray(mobile)[codes == i])) for i in range(len(self.types))]
         for i, (a, kind_a) in enumerate(self.types):
             for j, (b, kind_b) in enumerate(self.types[:i + 1]):
-                if kind_a == kind_b == "ribosome":
-                    continue                                   # never evaluated
+                if kind_a == kind_b == "ribosome" and not (moves[i] or moves[j]):
+                    continue
                 epsilon, lam, r, source = self.pair(i, j)
                 yield {"bead_1": b, "kind_1": kind_b, "bead_2": a, "kind_2": kind_a,
                        "R_min_nm": low[i] + low[j] if r is None else r,

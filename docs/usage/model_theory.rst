@@ -19,10 +19,10 @@ What kind of model is this?
 
 TOPO is a unified structure-based (Gō-like) coarse-grained model for globular
 and disordered proteins. *Unified* is the operative word: one Cα force field
-covers the whole spectrum below, with all contact energetics (folded and
-disordered alike) tabulated into the same matrices and evaluated by a single
-``CustomNonbondedForce``. No term switches on or off between regimes; a residue's
-regime is decided entirely by the *parameter values* it receives:
+covers the whole spectrum below. Native contacts are a list of 12-10-6 bonds, and
+one Ashbaugh–Hatch force evaluates every other pair, folded and disordered alike
+(:ref:`bead-registry`). A residue's regime is decided by the native contacts it
+has and by the *parameter values* of its other pairs:
 
 * Folded proteins and folded domains: the classical Gō regime described in
   the rest of this page: native contacts from the input structure, per-domain
@@ -405,7 +405,8 @@ disordered residue forms a third and fourth class, imposed afterwards by
         - real energy, :math:`E_\mathrm{HB}+E_\mathrm{BS}+n_\mathrm{scale}E_\mathrm{SS}`
       * - Non-native (ordered–ordered, not in contact)
         - :math:`(R_\mathrm{min}/2)_i+(R_\mathrm{min}/2)_j`, both Karanicolas–Brooks
-        - :math:`1.32\times10^{-4}` kcal/mol (excluded volume only)
+        - 0.00387 kJ/mol (:math:`9.2\times10^{-4}` kcal/mol) with
+          :math:`\lambda = 0` (excluded volume only)
       * - IDR–ordered
         - :math:`(R_\mathrm{min}/2)_\mathrm{ordered} + (R_\mathrm{min}/2)_\mathrm{IDR}`:
           the ordered bead keeps its K–B radius, the IDR bead brings the
@@ -547,9 +548,9 @@ kept). For a native contact:
   All energies are converted to kJ/mol internally (1 kcal/mol = 4.184 kJ/mol).
 
 2. Non-native pairs: every other (non-excluded) pair. These get a soft
-excluded-volume repulsion: a negligible well depth
-:math:`\varepsilon_{ij} = 1.32\times10^{-4}` kcal/mol placed at a collision
-distance built from a per-residue collision radius :math:`(R_\mathrm{min}/2)_i`
+excluded-volume repulsion: the Ashbaugh–Hatch form with :math:`\lambda = 0` and
+:math:`\varepsilon = 0.00387` kJ/mol (:math:`9.2\times10^{-4}` kcal/mol), which is
+zero beyond a collision distance built from a per-residue collision radius :math:`(R_\mathrm{min}/2)_i`
 combined by the sum rule
 
 .. math::
@@ -884,8 +885,14 @@ separated by spaces.
 * A pair entry replaces only the values it gives. It applies to the two names in every kind, for
   example to folded, disordered and ribosomal lysines.
 * A file may hold only ``pairs``, to change the interaction of beads that exist already.
-* The build stops if a name exists already, a value is missing, or :math:`R_{ij}` exceeds the
-  2 nm cutoff.
+* **A pair entry does not change native contacts.** Two residues in native contact keep the
+  12-10-6 with the distance and energy from the structure, whatever the file says about their
+  names. ``<outname>_pairs.csv`` lists the Ashbaugh–Hatch parameters only.
+* **λ alone has almost no effect on folded–folded and ribosome pairs**, because their ε is only
+  0.00387 kJ/mol. Give ``epsilon_kj`` as well to make such a pair attractive.
+* The build stops if a name exists already, a key is given twice, a value is missing or not a
+  number, a pair entry is empty, or :math:`R_{ij}` exceeds the 2 nm cutoff. It warns if λ is above
+  2 or below −2.
 * A bead name that YAML reads as something else (``Y``, ``N``, ``ON``) needs quotes.
 
 A bead file defines X but does not place it. Free single beads, such as ions, are placed from

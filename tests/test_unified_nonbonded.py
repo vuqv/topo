@@ -64,6 +64,22 @@ def ah(x, eps, lam):
     return eps * np.where(x > 1, lj + 1 - lam, lam * lj)
 
 
+def soft_forces(x, i, j, slope):
+    """Forces (n x 3) of the pairs i, j with dU/dr = ``slope(r)``."""
+    d = x[i] - x[j]
+    r = np.linalg.norm(d, axis=1)
+    f = -(slope(r) / r)[:, None] * d
+    out = np.zeros_like(x)
+    np.add.at(out, i, f)
+    np.add.at(out, j, -f)
+    return out
+
+
+def slope(u, r, h=1e-6):
+    """dU/dr by a fourth-order difference."""
+    return (8 * (u(r + h) - u(r - h)) - (u(r + 2 * h) - u(r - 2 * h))) / (12 * h)
+
+
 def pairs_of(model):
     """(i, j, count): how often the Ashbaugh-Hatch force evaluates each pair i < j."""
     force = model.ah_force
@@ -116,8 +132,10 @@ def test_only_the_soft_core_changed(built, reference, case, k):
     r = np.linalg.norm(x[i] - x[j], axis=1)
     near = r < 2
     i, j, r = i[near], j[near], r[near]
-    q = (rmin_2[i] + rmin_2[j]) / r
-    u_old, u_new = go(q, 0.000132 * 4.184) * switch(r), ah(q, EPSILON_SOFT_KJ, 0) * switch(r)
+    R = rmin_2[i] + rmin_2[j]
+    old_u = lambda r: go(R / r, 0.000132 * 4.184) * switch(r)
+    new_u = lambda r: ah(R / r, EPSILON_SOFT_KJ, 0) * switch(r)
+    u_old, u_new = old_u(r), new_u(r)
     ribosome = (kinds[i] == "ribosome") | (kinds[j] == "ribosome")
 
     old_ah = sum(float(old_e[t]) for t in OLD_AH if t in old_e)
@@ -128,6 +146,15 @@ def test_only_the_soft_core_changed(built, reference, case, k):
     if case.startswith("ribosome"):
         first = min((t for t in old_e if t.startswith("other")), key=lambda t: int(t.split()[1]))
         assert float(old_e[first]) == pytest.approx(u_old[ribosome].sum(), rel=1e-7)
+
+    # The same for the forces of all short-range terms together.
+    terms = [t for t in (OLD_GO,) + OLD_AH if t in old_f]
+    if case.startswith("ribosome"):
+        terms.append(first)
+    before = sum(old_f[t] for t in terms)
+    change = soft_forces(x, i, j, lambda r: slope(new_u, r) - slope(old_u, r))[keep]
+    after = new[AH][1][keep] + (new[NATIVE][1][keep] if NATIVE in new else 0)
+    assert np.allclose(after, before + change, rtol=0, atol=1e-6 * max(1, np.abs(after).max()))
 
 
 @pytest.mark.parametrize("case", CASES)
@@ -205,6 +232,26 @@ def test_periodic_images_and_copies(tmp_path, monkeypatch):
             assert e == pytest.approx(3 * a[name][0], rel=1e-9, abs=1e-9), name
 
 
+def test_two_chains_with_contacts(built):
+    """Contacts between chains are found and use the nearest image. OpenMM counts the two chains
+    as one molecule, because native contacts are bonds; the docs say what that does to the .dcd."""
+    model = built("two_chains")
+    chain = np.array([a.residue.chain.index for a in model.atoms])
+    assert set(chain) == {0, 1}
+    between = [(i, j) for i, j in model.native_contacts if chain[i] != chain[j]]
+    assert len(between) > 50
+    bonds = {tuple(sorted((a.index, b.index))) for a, b in model.topology.bonds()}
+    assert not any(chain[i] != chain[j] for i, j in bonds)
+    x = np.array([list(p) for p in model.positions.value_in_unit(unit.nanometer)])
+    y = x + 12.0 * chain[:, None]
+    a, b = systems.evaluate(model, x), systems.evaluate(model, y)
+    for t in a:
+        assert b[t][0] == pytest.approx(a[t][0], rel=1e-9, abs=1e-8), t
+    context = mm.Context(model.system, mm.VerletIntegrator(0.001),
+                         mm.Platform.getPlatformByName("Reference"))
+    assert len(context.getMolecules()) == 1
+
+
 # --------------------------------------------------------------------------- the pair table
 def test_kinds_decide():
     lambdas = {("ALA", "LEU"): 0.7, ("LEU", "ALA"): 0.7}
@@ -254,10 +301,46 @@ X = {"mass": 95.0, "charge": -1.0, "Rmin_2": 0.35}
     (dict(beads={"X": X}, pairs={"X-LYS": {"R": 0.3}}), "unknown value.*R"),
     (dict(beads={"X": X}, pairs={"X-LYS": {"lambda": 0.3}, "LYS-X": {"lambda": 0.2}}), "given twice"),
     (dict(bead={"X": X}), "unknown section"),
+    (dict(beads={"X": dict(X, Rmin_2=float("nan"))}), "Rmin_2 = nan, which is not a number"),
+    (dict(beads={"X": dict(X, charge="minus")}), "charge = 'minus', which is not a number"),
+    (dict(beads={"X": X}, pairs={"X-LYS": {"lambda": float("inf")}}), "lambda = inf, which is not"),
+    (dict(beads={"X": X}, pairs={"X-LYS": {}}), "gives none of Rmin"),
 ])
 def test_bad_bead_files(tmp_path, data, message):
     with pytest.raises(ValueError, match=message):
         make_registry(bead_files=write(tmp_path / "x.yaml", **data))
+
+
+@pytest.mark.parametrize("text, key", [
+    ("beads:\n  X: {mass: 95, charge: 0, Rmin_2: 0.3}\n  X: {mass: 95, charge: 0, Rmin_2: 0.4}\n", "X"),
+    ("pairs:\n  ALA-LYS: {lambda: 0.1}\n  ALA-LYS: {lambda: 0.2}\n", "ALA-LYS"),
+    ("pairs:\n  ALA-LYS: {lambda: 0.1, lambda: 0.2}\n", "lambda"),
+    ("pairs:\n  ALA-LYS: {lambda: 0.1}\npairs:\n  ALA-ALA: {lambda: 0.1}\n", "pairs"),
+])
+def test_key_given_twice(tmp_path, text, key):
+    (tmp_path / "x.yaml").write_text(text)
+    with pytest.raises(ValueError, match=rf"x\.yaml: {key} is given twice"):
+        make_registry(bead_files=tmp_path / "x.yaml")
+
+
+def test_unusual_lambda_gives_a_warning(tmp_path):
+    with pytest.warns(UserWarning, match="ALA-LYS has lambda = 30"):
+        make_registry(bead_files=write(tmp_path / "x.yaml", pairs={"ALA-LYS": {"lambda": 30}}))
+
+
+def test_mobile_ribosome_beads_are_reported(built):
+    """The flexible L24 loop evaluates pairs of ribosome beads; a rigid ribosome does not."""
+    both = lambda name: [r for r in built(name).pairTableRows()
+                         if r["kind_1"] == r["kind_2"] == "ribosome"]
+    assert both("ribosome_loop") and not both("ribosome_mixed")
+
+
+def test_oversized_ribosome_kind_beads(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    files = write("big.yaml", beads={"BIG": dict(X, Rmin_2=1.2, kind="ribosome")})
+    with pytest.raises(ValueError, match="BIG and BIG.*more than the cutoff"):
+        topo.models.buildCoarseGrainModel(str(systems.P0), check_forces=False, bead_files=files,
+                                          extra_beads=(["BIG", "BIG"], [[9, 9, 9], [20, 9, 9]]))
 
 
 def test_two_files_cannot_define_the_same_bead(tmp_path):
@@ -340,6 +423,36 @@ def test_pair_entry_in_a_run(tmp_path, monkeypatch):
     with open("traj/traj_pairs.csv") as handle:
         row = next(r for r in csv.DictReader(handle) if {r["bead_1"], r["bead_2"]} == {"P", "LYS"})
     assert float(row["lambda"]) == 0.4 and float(row["epsilon_kj"]) == EPSILON_KJ
+
+
+@pytest.mark.parametrize("folder, ini, module, reader", [
+    ("B2_ribosome_synthesis/P0CX28", "csp_val.ini", "protocol", "read_csp_config"),
+    ("B1_translation_cylinder", "cylinder.ini", "cylinder", "read_cylinder_config"),
+])
+def test_bead_files_in_a_synthesis(tmp_path, monkeypatch, folder, ini, module, reader):
+    """``bead_files`` is read from the control file and reaches the model of each length."""
+    import importlib
+    import shutil
+    from topo.csp.core import build_length_model, write_subset_structure
+    shutil.copytree(systems.TUT / folder, tmp_path / "run")
+    monkeypatch.chdir(tmp_path / "run")
+    write("pairs.yaml", pairs={"LEU-LEU": {"epsilon_kj": 0.5, "lambda": 0.4}})
+    text = Path(ini).read_text()
+    for line in text.splitlines():                       # assets are named relative to the repo
+        if "../../" in line and "=" in line and not line.lstrip().startswith("#"):
+            key, value = (t.strip() for t in line.split("=", 1))
+            text = text.replace(line, f"{key} = {(systems.TUT / folder / value).resolve()}")
+    Path(ini).write_text(text.rstrip() + "\nbead_files = pairs.yaml\n")
+    cfg = getattr(importlib.import_module(f"topo.csp.{module}"), reader)(ini, verbose=False)
+    params = cfg if hasattr(cfg, "bead_files") else cfg.params
+    assert params.bead_files == ["pairs.yaml"]
+    R, eps, rmin_2 = build_nonbonded_interaction(str(systems.P0), None, return_rmin_2=True)
+    write_subset_structure(str(systems.P0), 60, "sub.pdb")
+    model = build_length_model("sub.pdb", np.ascontiguousarray(R[:60, :60]),
+                               np.ascontiguousarray(eps[:60, :60]), nascent_rmin_2=rmin_2[:60],
+                               bead_files=params.bead_files)
+    row = next(r for r in model.pairTableRows() if r["bead_1"] == r["bead_2"] == "LEU")
+    assert (row["epsilon_kj"], row["lambda"]) == (0.5, 0.4)
 
 
 def test_removed_radius_option(tmp_path):

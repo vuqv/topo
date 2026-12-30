@@ -77,6 +77,14 @@ Conditional files:
   to the input PDB (not in the run folder) the first time the model is built.
   Reused automatically on later runs; delete to force regeneration.
 
+.. note::
+
+   *Several protein chains in a periodic box.* Native contacts are bonds, so OpenMM counts chains
+   with native contacts between them as one molecule, and wraps them into the box together. A
+   complex is therefore written whole. After the chains dissociate, one of them can be written
+   outside the box; use the minimum image for distances between chains. Energies and forces are
+   not affected.
+
 .. tip::
 
    Each run overwrites the ``traj/`` folder. To keep several runs side by

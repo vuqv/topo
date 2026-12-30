@@ -16,6 +16,9 @@ All notable changes to TOPO are documented here. The format is loosely based on
   earlier version**: the energy function is another one.
 - A native contact scaled to zero (`nscale: 0`) keeps its excluded volume. Before, the pair had
   no interaction at all.
+- **Several chains in a periodic box:** chains with native contacts between them are one molecule
+  for OpenMM and are wrapped into the box together. Coordinates in the `.dcd` can lie outside the
+  box after the chains dissociate; energies are not affected.
 - `nascent_ev_radii = per_aa` is removed; a nascent bead has one radius.
 - The ribosome beads `P`, `R` and `BR` are called `RIBO_P`, `RIBO_R` and `RIBO_BR` in
   `model_parameters`. Ribosome PDB files do not change.
