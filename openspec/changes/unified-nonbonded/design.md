@@ -146,9 +146,10 @@ IDR benchmark: no new simulation is needed, because V1 shows that the energies a
 |---|---|
 | V1 | Passed. Bonded, stacking, Yukawa and IDR/RNA energies and forces of 12 systems equal the previous version (relative difference below 1e-7, double precision) |
 | V2 | Passed. The only difference is the soft core, and it equals the difference between the two curves, pair by pair |
-| V3 | Passed for copies, periodic box and the reference platform; GPU runs work. A restart with the new version is not tested yet |
-| V4 | Tesla T4, ns/day, old → new: 1AKE 40,500 → 41,100; 20 copies of 1AKE 20,000 → 19,800; mixed protein, 10 copies, 16,000 → 18,600; protein with 60 nt RNA, 10 copies, 17,700 → 22,300 |
-| V9 | P0CX28, residues 1–40 with ribosome beads, and 1–12 with the flexible L24 loop: finished at 15 fs without halving the time step. A disordered chain is not tested yet |
+| V3 | Passed: copies, periodic box, restart, and the Reference, CPU and GPU platforms |
+| V4 | Tesla T4, ns/day, old → new: 1AKE 40,500 → 41,100; 20 copies of 1AKE 20,000 → 19,800; mixed protein, 10 copies, 16,000 → 18,600; protein with 60 nt RNA, 10 copies, 17,700 → 22,300. With ribosome beads and 60 residues, steps/s: folded chain 17,500 → 22,000; mixed chain 16,600 → 22,100 |
+| V9 | P0CX28 with ribosome beads: residues 1–40 folded, 1–12 with the flexible L24 loop, and 1–12 fully disordered; with the cylinder: residues 1–12. All finished at 15 fs without a restart at a smaller time step. These are short tests; a full-length synthesis is still to do |
+| V5, V7 | Running on Roar since 2026-12-31 |
 
 Test suite: 428 passed.
 

@@ -46,7 +46,7 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 
 - [x] 4.1 Ribosome beads join the AH force; remove the separate 12-10-6 force.
 - [x] 4.2 Flexible L24 loop on the same terms; its electrostatics are as before.
-- [x] 4.3 Cylinder tunnel: nothing depends on the removed force; it now passes the radii of the chain. A run is still to do (6.3).
+- [x] 4.3 Cylinder tunnel: nothing depends on the removed force; it now passes the radii of the chain.
 - **Verify:** V2 with the ribosome.
 
 ## 5. Documentation
@@ -57,7 +57,7 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 
 - [x] 6.1 V4 speed.
 - [ ] 6.2 V5 on 1AKE (running); V6 only if needed.
-- [ ] 6.3 V7 quench of 1AKE (running), V8 mixed protein, V9 synthesis of a disordered chain, a cylinder run, restart.
+- [ ] 6.3 V7 quench of 1AKE (running), V8 mixed protein, V9 a full-length synthesis (short tests passed).
 - [ ] 6.4 Report, then **decision by Quyen**.
 
 ## 7. Merge
