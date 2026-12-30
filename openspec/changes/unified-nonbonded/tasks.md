@@ -7,7 +7,7 @@ date: 2026-12-31
 
 # Tasks
 
-> **Status: draft for review by Quyen. Nothing is implemented.** Branch `feat/unified-nonbonded`, from `dev` (`6173292`), worktree `src/topo-unified` on Roar.
+> **Status: approved by Quyen on 2026-12-31 and implemented the same day; validation is running.** Branch `feat/unified-nonbonded`, from `dev` (`6173292`), worktree `src/topo-unified` on Roar.
 
 > **Canonical copy** in the TOPO repo, `openspec/changes/unified-nonbonded/`. The copy in the chaperna vault has the same text. The scripts and output behind the numbers are in `evidence/` of the TOPO copy.
 
@@ -18,46 +18,46 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 - [x] 0.1 Create the branch and worktree.
 - [x] 0.2 Compare the two cores; compute the strain of the native JMJD3 folded domain.
 - [x] 0.3 Write the specs.
-- [ ] 0.4 **Review by Quyen**, with an answer to the open question in `design.md`. No code before this.
+- [x] 0.4 **Review by Quyen:** approved 2026-12-31. The limit for Q (V5) is still open.
 
 ## 1. Reference energies
 
-- [ ] 1.1 Store energies and forces of the present code (`6173292`), by term, for: folded, mixed, disordered, each RNA model, protein with RNA, ribosome with a nascent chain.
+- [x] 1.1 Store energies and forces of the present code (`6173292`), by term, for: folded, mixed, disordered, each RNA model, protein with RNA, ribosome with a nascent chain.
 
 ## 2. Bead registry
 
-- [ ] 2.1 Reader and checks for bead and pair files; `bead_files` in the control file.
-- [ ] 2.2 Move the present beads into the registry under the names of D6.
-- [ ] 2.3 Table of ε and λ by kind of bead (D5), explicit pair entries, and the report.
+- [x] 2.1 Reader and checks for bead and pair files; `bead_files` in the control file.
+- [x] 2.2 Move the present beads into the registry under the names of D6.
+- [x] 2.3 Table of ε and λ by kind of bead (D5), explicit pair entries, and the report.
 - **Verify:** every present mass, charge, radius and λ is unchanged.
 
 ## 3. Forces off the ribosome
 
-- [ ] 3.1 One AH force: R from the radii of the particles, ε and λ from tables by type and kind, explicit R where given.
-- [ ] 3.2 Native term as a bond list, with charge, switch and periodic box.
-- [ ] 3.3 Same exclusions in AH and Yukawa.
-- [ ] 3.4 Remove the 12-10-6 nonbonded force and the interaction groups that split pairs.
-- [ ] 3.5 Copies: add `CustomBondForce` to `multichain.py`, which does not support it now.
-- [ ] 3.6 Energy names in the log.
-- [ ] 3.7 Correct the comments that say OpenMM takes the union of overlapping interaction groups; it counts such pairs twice.
+- [x] 3.1 One AH force: R from the radii of the particles, ε and λ from tables by type and kind, explicit R where given.
+- [x] 3.2 Native term as a bond list, with charge, switch and periodic box.
+- [x] 3.3 Same exclusions in AH and Yukawa.
+- [x] 3.4 Remove the 12-10-6 nonbonded force and the interaction groups that split pairs.
+- [x] 3.5 Copies: add `CustomBondForce` to `multichain.py`, which does not support it now.
+- [x] 3.6 Energy names in the log.
+- [x] 3.7 Correct the comments that say OpenMM takes the union of overlapping interaction groups; it counts such pairs twice.
 - **Verify:** V1, V2 and V3 off the ribosome.
 
 ## 4. Ribosome
 
-- [ ] 4.1 Ribosome beads join the AH force; remove the separate 12-10-6 force.
-- [ ] 4.2 Flexible L24 loop on the same terms, native salt bridges included.
-- [ ] 4.3 Cylinder tunnel: check that nothing depends on the removed force.
+- [x] 4.1 Ribosome beads join the AH force; remove the separate 12-10-6 force.
+- [x] 4.2 Flexible L24 loop on the same terms; its electrostatics are as before.
+- [x] 4.3 Cylinder tunnel: nothing depends on the removed force; it now passes the radii of the chain. A run is still to do (6.3).
 - **Verify:** V2 with the ribosome.
 
 ## 5. Documentation
 
-- [ ] 5.1 Model theory, "how to add a bead" with a worked example, changelog.
+- [x] 5.1 Model theory, "how to add a bead" with a worked example, changelog.
 
 ## 6. Validation simulations
 
-- [ ] 6.1 V4 speed.
-- [ ] 6.2 V5 folded proteins; V6 only if needed.
-- [ ] 6.3 V7 quench, V8 mixed protein, V9 synthesis.
+- [x] 6.1 V4 speed.
+- [ ] 6.2 V5 on 1AKE (running); V6 only if needed.
+- [ ] 6.3 V7 quench of 1AKE (running), V8 mixed protein, V9 synthesis of a disordered chain, a cylinder run, restart.
 - [ ] 6.4 Report, then **decision by Quyen**.
 
 ## 7. Merge

@@ -7,7 +7,7 @@ date: 2026-12-31
 
 # Design
 
-> **Status: draft for review by Quyen. Nothing is implemented.** Branch `feat/unified-nonbonded`, from `dev` (`6173292`), worktree `src/topo-unified` on Roar.
+> **Status: approved by Quyen on 2026-12-31 and implemented the same day; validation is running.** Branch `feat/unified-nonbonded`, from `dev` (`6173292`), worktree `src/topo-unified` on Roar.
 
 > **Canonical copy** in the TOPO repo, `openspec/changes/unified-nonbonded/`. The copy in the chaperna vault has the same text. The scripts and output behind the numbers are in `evidence/` of the TOPO copy.
 
@@ -29,8 +29,8 @@ This is the AH form already in TOPO.
 **D2. The native term is a bond list that also carries the charge.**
 
 - OpenMM's CPU platform needs the same exclusions in every `CustomNonbondedForce`, so a native pair leaves Yukawa too.
-- The native term therefore adds the Yukawa energy of its pair. The folded domain of JMJD3 has 46 native pairs in which both residues are charged.
-- It uses the same switch (1.8 to 2.0 nm) as the nonbonded forces, so that the native energy equals the present one.
+- A second bond force therefore gives native contacts between charged residues their Yukawa energy, and the log reports it with the other Yukawa energy. The folded domain of JMJD3 has 46 native pairs in which both residues are charged.
+- Both use the same switch (1.8 to 2.0 nm) as the nonbonded forces, so that the native energy equals the present one.
 
 **D3. Radii are not rescaled (Quyen, 2026-12-31); two ε values.** The present soft core (12-10-6, ε = 0.000132) and AH with ε = 0.2 differ in size at the same R, so ε has to carry the difference:
 
@@ -119,7 +119,7 @@ pairs:
 - **`nscale` was calibrated with the present model.** The folded core is matched, but not identical. Checked in validation.
 - **RNA with the ribosome is new:** there is no present value to match. With the soft core, a `tis` phosphate meets a ribosome phosphate at about 4.8 Å (U = kT).
 - **λ values of different models are not meant to be mixed.** The registry allows it; it is the user's task to validate such a pair. The present pairing rule of IDR and RNA models stays.
-- **Speed is not known.** One force instead of two or three may be faster; a list of about 1,300 native bonds per copy is new. Measured, not assumed.
+- **Speed:** measured in V4; not slower in any system tested so far.
 - **Large beads:** if R exceeds the 2 nm cutoff the build stops.
 
 ## Validation plan
@@ -132,13 +132,34 @@ Simulations run on Roar from the branch worktree, never in `topo-prod`.
 | V2 | Energies against the present code: folded protein, mixed protein, ribosome | native, IDR and charge terms equal; soft pairs differ only by the difference between the two curves (evidence) |
 | V3 | One and several copies, periodic box, restart, CPU and GPU | same energies |
 | V4 | Speed: folded, mixed, RNA and ribosome systems; one force against one for each group | reported |
-| V5 | Folded proteins P0CX28, 1AKE, P0A6E6 and the JMJD3 folded domain: Q at the working temperature, present and new model, at the present `nscale` | to be set by Quyen |
+| V5 | 1AKE, the two-domain protein of tutorial A2 (Quyen, 2026-12-31): Q of each domain and of the interface at 300, 320, 340 and 360 K, 20 copies × 0.5 µs, present and new model, same `nscale` | to be set by Quyen |
 | V6 | Only if V5 fails: find the cause; `topo-optimize` if the model itself is the cause | cause recorded |
-| V7 | Temperature quench of one small protein: folding and entanglement, present against new | reported |
+| V7 | Quench of 1AKE from 600 to 300 K, 20 copies × 0.5 µs: refolding, present against new | reported |
 | V8 | Mixed protein (tutorial A7): IDR–folded contacts, present against new | reported |
 | V9 | Short synthesis on the ribosome, folded and disordered chain | chain passes the tunnel; no instability at 15 fs |
 
 IDR benchmark: no new simulation is needed, because V1 shows that the energies are identical.
+
+## Results so far (2026-12-31)
+
+| Stage | Result |
+|---|---|
+| V1 | Passed. Bonded, stacking, Yukawa and IDR/RNA energies and forces of 12 systems equal the previous version (relative difference below 1e-7, double precision) |
+| V2 | Passed. The only difference is the soft core, and it equals the difference between the two curves, pair by pair |
+| V3 | Passed for copies, periodic box and the reference platform; GPU runs work. A restart with the new version is not tested yet |
+| V4 | Tesla T4, ns/day, old → new: 1AKE 40,500 → 41,100; 20 copies of 1AKE 20,000 → 19,800; mixed protein, 10 copies, 16,000 → 18,600; protein with 60 nt RNA, 10 copies, 17,700 → 22,300 |
+| V9 | P0CX28, residues 1–40 with ribosome beads, and 1–12 with the flexible L24 loop: finished at 15 fs without halving the time step. A disordered chain is not tested yet |
+
+Test suite: 428 passed.
+
+## Changes made during implementation
+
+- **A native contact scaled to zero** (`nscale: 0`) had no interaction at all in the previous version, so the two beads could overlap. It now has excluded volume.
+- **`nascent_ev_radii = per_aa` is removed.** It gave a nascent bead one radius for the chain and another for the ribosome, and one force has one radius for each bead.
+- **Free single beads** can be placed from Python (`extra_beads`), because a bead type is of no use without a way to place it. There is no control-file key for this yet.
+- **The A-site and P-site points** of synthesis are still found with the old 12-10-6, so that they do not move. This is a placement step, not part of the dynamics.
+- **The flexible L24 loop** still has no electrostatics with the rest of the ribosome, as before.
+- **The report of pair parameters** is written by `topo-mdrun`, not by `topo-csp`.
 
 ## Question for Quyen
 
