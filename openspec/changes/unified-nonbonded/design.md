@@ -137,7 +137,7 @@ Simulations run on Roar from the branch worktree, never in `topo-prod`.
 | V7 | Quench of 1AKE from 600 to 300 K, 20 copies × 0.5 µs: refolding, present against new | reported |
 | V8 | Mixed protein (tutorial A7): IDR–folded contacts, present against new | reported |
 | V9 | Synthesis on the ribosome: short runs of a folded and a disordered chain, then P0CX28 at full length, present against new | chain passes the tunnel; no instability at 15 fs |
-| V10 | RNA (Quyen, 2026-12-31): each of the three models alone (35 nt, 50 copies × 0.3 µs) and with P0CX28, residues 1–20 disordered (20 copies × 0.3 µs, 15 nm box), present against new | differences within the noise |
+| V10 | RNA (Quyen, 2026-12-31): each of the three models alone (30 nt, 50 copies × 0.3 µs) and with P0CX28, residues 1–20 disordered (20 copies × 0.3 µs, 15 nm box), present against new | differences within the noise |
 
 IDR benchmark: no new simulation is needed, because V1 shows that the energies are identical.
 
@@ -146,15 +146,15 @@ IDR benchmark: no new simulation is needed, because V1 shows that the energies a
 | Stage | Result |
 |---|---|
 | V1 | Passed. Bonded, stacking, Yukawa and IDR/RNA energies and forces of 12 systems equal the previous version (relative difference below 1e-7, double precision) |
-| V2 | Passed. The only difference is the soft core, and it equals the difference between the two curves, pair by pair |
+| V2 | Passed. The only difference is the soft core, and it equals the difference between the two curves, summed over the pairs of each conformation. Since the review, the forces on every bead are compared as well |
 | V3 | Passed: copies, periodic box, restart, and the Reference, CPU and GPU platforms |
 | V4 | Tesla T4, ns/day, old → new: 1AKE 40,500 → 41,100; 20 copies of 1AKE 20,000 → 19,800; mixed protein, 10 copies, 16,000 → 18,600; protein with 60 nt RNA, 10 copies, 17,700 → 22,300. With ribosome beads and 60 residues, steps/s: folded chain 17,500 → 22,000; mixed chain 16,600 → 22,100 |
-| V9 | P0CX28 with ribosome beads: residues 1–40 folded, 1–12 with the flexible L24 loop, and 1–12 fully disordered; with the cylinder: residues 1–12. All finished at 15 fs without a restart at a smaller time step. These are short tests; a full-length synthesis is still to do |
+| V9 | P0CX28 with ribosome beads: residues 1–40 folded, 1–12 with the flexible L24 loop, and 1–12 fully disordered; with the cylinder: residues 1–12. All finished at 15 fs without a restart at a smaller time step. These are short tests; the full-length synthesis is below |
 | V5 | 1AKE: no difference found, see the table below |
 | V7 | Quench of 1AKE: all 20 copies refold in both versions; mean time 40.9 ns (old) and 41.6 ns (new), difference 0.7 ns [−13, +15] |
 | V8 | P28566, 10 copies × 0.3 µs: Q 0.958 in both; IDR residues touching the fold 5.73 and 5.70, difference −0.04 [−0.19, +0.11] |
-| V9, full length | One synthesis of P0CX28 for each version finished without a smaller time step. One run cannot be compared; 10 for each version are running |
-| V10 | RNA alone: Rg and end-to-end distance agree for all three models (differences below 0.3%). With protein: agreement for `calvados2` and `hps_urry`. With `tis`, one of six quantities differs: 19.1 (old) and 19.6 (new) residues in contact, difference 0.50 [0.18, 0.83], p = 0.003 among 24 comparisons. Repeats with three new seeds are running |
+| V9, full length | Ten syntheses of P0CX28 for each version, all finished without a smaller time step. Q at the start of the release 0.334 (old) and 0.328 (new), difference −0.007 [−0.025, +0.011]; Q in the last 20% of the release 0.389 and 0.391, difference +0.002 [−0.067, +0.082]. One chain of ten passes Q = 0.5 in each version, and none reaches 0.8, so folding after release is not tested |
+| V10 | RNA alone: Rg and end-to-end distance agree for all three models (differences below 0.3%). With protein: agreement for `calvados2` and `hps_urry`. For `tis`, seed 1 gave 0.50 more residues in contact with the new version (p = 0.003 among 24 comparisons). Three new seeds, 60 copies for each version, do not repeat it: 19.28 and 19.33, difference +0.05 [−0.13, +0.22] |
 
 Test suite: 428 passed.
 
@@ -182,11 +182,12 @@ Test suite: 428 passed.
 
 ## Question for Quyen
 
-1. **V5:** how much may Q differ? Proposed: mean Q within 0.02 of the present model for each domain.
+None.
 
 ## Answered (Quyen, 2026-12-31)
 
 - Radii are not rescaled.
+- **Limit for V5:** mean Q within 0.02 of the present model for each domain is enough to keep `nscale`. 1AKE passes at 300, 320 and 360 K; at 340 K the interval is too wide to test it.
 - One AH force with parameters by kind of bead, not one force for each group.
 - One name for each amino acid; folded, disordered and ribosomal are kinds.
 - One RNA model in a system. RNA beads keep their short names; only the ribosome beads get their own.
@@ -195,7 +196,7 @@ Test suite: 428 passed.
 
 ### Reviewer comments (2026-12-31)
 
-By a separate agent in the reviewer role (`agents/reviewer.md` of the chaperna vault), on `c7fc127` against `6173292`. No comment is acted on until Quyen has decided.
+By a separate agent in the reviewer role (`agents/reviewer.md` of the chaperna vault), on `c7fc127` against `6173292`. Quyen agreed to R1–R7 and answered R8 on 2026-12-31; see the answers below.
 
 **Verdict:** no major error. In every setup tested, each pair is counted once, and the energies differ from the old code only by the intended change of the soft core.
 
@@ -209,3 +210,14 @@ By a separate agent in the reviewer role (`agents/reviewer.md` of the chaperna v
 - **R8 (question for Quyen): is V5 enough to keep `nscale`?** It passes the proposed limit of 0.02 at 300, 320 and 360 K. At 340 K the interval is too wide to test it.
 
 **Not checked:** GPU and mixed precision, contacts in V8, full-length synthesis, pressure coupling with several chains.
+
+### Answers to the reviewer (2026-12-31)
+
+- **R1:** described in `outputs.rst` and the changelog. New test with 1AKE cut into two chains.
+- **R2:** corrected in the four places.
+- **R3:** both limits are stated under "Adding a bead". The code is unchanged: a pair entry is not meant to act on native contacts.
+- **R4:** a key given twice, a value that is not a number and an empty pair entry stop the build. A λ above 2 or below −2 gives a warning.
+- **R5:** pairs of ribosome beads are in the report and the cutoff check if one of the two types has a mobile bead.
+- **R6:** V2 and V10 corrected. The log of the cylinder run that finished is `rest/cyl/run.log` in the scratch folder.
+- **R7:** all listed cases are now tests. The reference file was made again with `6173292`; its earlier entries are identical.
+- **R8:** accepted by Quyen, limit 0.02.

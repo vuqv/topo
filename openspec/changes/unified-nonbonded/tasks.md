@@ -7,7 +7,7 @@ date: 2026-12-31
 
 # Tasks
 
-> **Status: approved by Quyen on 2026-12-31 and implemented the same day; validation is running.** Branch `feat/unified-nonbonded`, from `dev` (`6173292`), worktree `src/topo-unified` on Roar.
+> **Status: approved by Quyen on 2026-12-31 and implemented the same day; the validation has passed; the merge is open.** Branch `feat/unified-nonbonded`, from `dev` (`6173292`), worktree `src/topo-unified` on Roar.
 
 > **Canonical copy** in the TOPO repo, `openspec/changes/unified-nonbonded/`. The copy in the chaperna vault has the same text. The scripts and output behind the numbers are in `evidence/` of the TOPO copy.
 
@@ -18,7 +18,7 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 - [x] 0.1 Create the branch and worktree.
 - [x] 0.2 Compare the two cores; compute the strain of the native JMJD3 folded domain.
 - [x] 0.3 Write the specs.
-- [x] 0.4 **Review by Quyen:** approved 2026-12-31. The limit for Q (V5) is still open.
+- [x] 0.4 **Review by Quyen:** approved 2026-12-31. Limit for Q (V5): 0.02, accepted the same day.
 
 ## 1. Reference energies
 
@@ -58,7 +58,8 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 - [x] 6.1 V4 speed.
 - [x] 6.2 V5 on 1AKE: no difference found, so V6 is not needed.
 - [x] 6.3 V7 quench of 1AKE, V8 mixed protein, V10 RNA alone.
-- [ ] 6.3b V9 full-length synthesis, 10 runs for each version, and V10 repeats of `tis` with protein (running).
+- [x] 6.3b V9 full-length synthesis, 10 runs for each version, and V10 repeats of `tis` with protein: no difference found.
+- [x] 6.3c Review (R1–R8 in `design.md`): all comments answered.
 - [ ] 6.4 Report, then **decision by Quyen**.
 
 ## 7. Merge

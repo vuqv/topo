@@ -58,12 +58,21 @@ A bead type SHALL be added with a YAML file named in the control file (`bead_fil
 - **WHEN** mass, charge or Rmin/2 is missing
 - **THEN** the build stops with an error that names the bead and the value
 
+#### Scenario: Mistake in the file
+- **WHEN** a key is given twice, a value is not a finite number, or a pair entry is empty
+- **THEN** the build stops with an error that names the file and the entry
+- **AND** a λ above 2 or below −2 gives a warning
+
 ### Requirement: Pair parameters
 R, ε and λ of a pair SHALL each be taken from the first source that gives it: an explicit pair entry, the table by kind of bead (which may refer to the λ table of the chosen model), the default (R = sum of the two Rmin/2, ε = 0.8368 kJ/mol, λ = 0).
 
 #### Scenario: Partial entry
 - **WHEN** a pair entry gives only λ
 - **THEN** R and ε of that pair are the defaults
+
+#### Scenario: Native contact
+- **WHEN** a pair entry names two residue types that are in native contact in the structure
+- **THEN** the native contact keeps its 12-10-6 from the structure, and only the other pairs of these types change
 
 #### Scenario: New bead near the ribosome
 - **WHEN** a new bead without pair entries meets a ribosome bead
@@ -93,3 +102,7 @@ The build SHALL stop with an error if R of any pair present is larger than the c
 #### Scenario: Large bead
 - **WHEN** a bead with Rmin/2 = 1.5 nm is present twice
 - **THEN** the build stops and names the pair, R and the cutoff
+
+#### Scenario: Mobile ribosome beads
+- **WHEN** two bead types of kind `ribosome` are present and at least one has a mobile bead
+- **THEN** the pair is in the report and in the cutoff check
