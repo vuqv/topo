@@ -5,6 +5,15 @@ All notable changes to TOPO are documented here. The format is loosely based on
 
 ## [Unreleased]
 
+## [2026.4] — 2026-12-31
+
+Headline: **RNA chains, alone or with a protein** (`tis`, `calvados2`, `hps_urry`), **late starts
+of a synthesis from equilibrated templates**, and **flexible bonds by default**.
+
+This is the last release in which folded, disordered, RNA and ribosome pairs have separate
+short-range forces. The next one evaluates all pairs that are not native contacts with one
+Ashbaugh-Hatch force. Checkpoints cannot be moved between the two.
+
 ### Added
 - **Cold-start templates for a synthesis that begins above `L0 = 1`.** The first
   `L0` residues are read from an equilibrated template -- the last residues of a
@@ -134,6 +143,8 @@ All notable changes to TOPO are documented here. The format is loosely based on
   minimizes when asked to.
 - `tcoupl = no` stops with a clear error when the control file is read. It was accepted before, and
   every such run failed later with a `TypeError`.
+- Multi-copy runs (`n_copies` > 1) with `pbc = yes` failed at start-up, because the
+  copied system lost its periodic box.
 
 ### Docs
 - `usage/model_theory` describes the three RNA models, their pairing with the IDR models, their
@@ -167,10 +178,6 @@ All notable changes to TOPO are documented here. The format is loosely based on
   em dashes and bold inside sentences were removed, and tutorial titles now use a
   colon ("Tutorial A.1: ..."). No commands, keys, numbers or technical statements
   were changed.
-
-### Fixed
-- Multi-copy runs (`n_copies` > 1) with `pbc = yes` failed at start-up, because the
-  copied system lost its periodic box.
 
 ## [2026.3] — 2026-07-21
 

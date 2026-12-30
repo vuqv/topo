@@ -251,7 +251,7 @@ AGENTS.md        Entry point for AI agents (points to the protocol)
 If TOPO contributed to your work, please cite it (and give the repo a ⭐):
 
 > Vu, Q. (2026). *TOPO: a unified coarse-grained model for globular and
-> disordered proteins* (Version 2026.2) [Computer software]. Zenodo.
+> disordered proteins* (Version 2026.4) [Computer software]. Zenodo.
 > https://doi.org/10.5281/zenodo.21360706
 
 The DOI above is the concept DOI: it always resolves to the latest release.
