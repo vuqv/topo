@@ -18,7 +18,7 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 - [x] 0.1 Create the branch and worktree.
 - [x] 0.2 Compare the two cores; compute the strain of the native JMJD3 folded domain.
 - [x] 0.3 Write the specs.
-- [ ] 0.4 **Review by Quyen**, with answers to the three questions in `design.md`. No code before this.
+- [ ] 0.4 **Review by Quyen**, with answers to the two open questions in `design.md`. No code before this.
 
 ## 1. Reference energies
 
@@ -28,17 +28,18 @@ All code tasks are in the TOPO repo, on `feat/unified-nonbonded`. Each group is 
 
 - [ ] 2.1 Reader and checks for bead and pair files; `bead_files` in the control file.
 - [ ] 2.2 Move the present beads into the registry under the names of D6.
-- [ ] 2.3 Pair rule of D5, with the two groups of the soft core, and the report.
+- [ ] 2.3 Table of ε and λ by kind of bead (D5), explicit pair entries, and the report.
 - **Verify:** every present mass, charge, radius and λ is unchanged.
 
 ## 3. Forces off the ribosome
 
-- [ ] 3.1 One AH force: R from the radii of the particles, ε, λ and explicit R from tables by type.
+- [ ] 3.1 One AH force: R from the radii of the particles, ε and λ from tables by type and kind, explicit R where given.
 - [ ] 3.2 Native term as a bond list, with charge, switch and periodic box.
 - [ ] 3.3 Same exclusions in AH and Yukawa.
 - [ ] 3.4 Remove the 12-10-6 nonbonded force and the interaction groups that split pairs.
 - [ ] 3.5 Copies: add `CustomBondForce` to `multichain.py`, which does not support it now.
 - [ ] 3.6 Energy names in the log.
+- [ ] 3.7 Correct the comments that say OpenMM takes the union of overlapping interaction groups; it counts such pairs twice.
 - **Verify:** V1, V2 and V3 off the ribosome.
 
 ## 4. Ribosome

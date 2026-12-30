@@ -25,7 +25,7 @@ TOPO evaluates short-range pairs with three forces and two functional forms:
 
 - The last two rows are only excluded volume. AH with λ = 0 does the same job.
 - Each new kind of bead now needs changes in several places in the code.
-- The name `P` means two beads: the `tis` phosphate (Rmin/2 = 1.89 Å) and the ribosome phosphate (6.45 Å).
+- The name `P` means three beads: `tis` (Rmin/2 = 1.89 Å), `calvados2` (3.90 Å) and the ribosome (6.45 Å).
 
 ## What changes
 
@@ -33,6 +33,7 @@ TOPO evaluates short-range pairs with three forces and two functional forms:
 - **12-10-6 is kept for native contacts only**, as a list, with R and ε from the structure as now.
 - **Yukawa** is unchanged.
 - **All radii stay as they are** (Quyen, 2026-12-31).
+- **Parameters by kind of bead:** one table gives ε and λ for each pair of kinds (`idr`, `folded`, `rna`, `ribosome`).
 - **ε = 0.2 kcal/mol by default, and 0.00092 for two groups of pairs:** folded–folded, and ribosome with any bead. In AH, 0.00092 gives the same core as the present 12-10-6 with 0.000132.
 - **Bead registry:** each bead has a unique name and its own mass, charge and Rmin/2. A new bead is added with a file, without code.
 
