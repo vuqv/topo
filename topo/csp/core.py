@@ -55,7 +55,7 @@ import topo
 from topo import engine
 from topo.core.system import system as TopoSystem
 from topo.csp.ribosome import (Ribosome, load_ribosome, append_ribosome,
-                                       append_flexible_l24_loop,
+                                       append_flexible_l24_loop, nonbonded_method,
                                        add_trna_tether, add_tunnel_wall,
                                        TRNA_TETHER_BOND_NM,
                                        TUNNEL_WALL_K)
@@ -918,6 +918,8 @@ class RunParams:
     trna_tether: bool = False
     # Files with new bead types and pair parameters (topo.parameters.beads).
     bead_files: Optional[List[str]] = None
+    # How pairs are found with a ribosome: auto, groups or list (topo.csp.ribosome.nonbonded_method).
+    nonbonded_method: str = "auto"
     # O'Brien's one-sided planar tunnel wall on the nascent chain -- keeps beads
     # at x >= tunnel_wall_x0, so the chain can only extrude forward (+x, toward the
     # exit) and cannot fold back past the synthesis point into the truncated-ribosome
@@ -1040,6 +1042,20 @@ def _make_cfg(out_dir: Path, sub_pdb: str, seed_pdb: str,
 # --------------------------------------------------------------------------
 # Single length step
 # --------------------------------------------------------------------------
+def recorded_nonbonded_method(runinfo: Path) -> str:
+    """Nonbonded method of the last run recorded in a run-info file.
+
+    Runs of earlier versions have no record; they used interaction groups.
+    """
+    method = "groups"
+    if Path(runinfo).is_file():
+        for line in Path(runinfo).read_text().splitlines():
+            key, _, value = line.partition(":")
+            if key.strip() == "nonbonded_method":
+                method = value.strip()
+    return method
+
+
 def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarray,
                p_anchor: np.ndarray, a_anchor: np.ndarray,
                prev_final: Optional[np.ndarray], out_root: Path,
@@ -1190,7 +1206,12 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
 
     # 3b. append the rigid ribosome (mass-0 scenery + cross-interactions).
     if ribo is not None:
-        _, ribo_idx = append_ribosome(cgModel, ribo)
+        method = nonbonded_method(params.nonbonded_method, cgModel.n_atoms,
+                                  flexible_loop=params.ribo_free_seg is not None)
+        if restart:
+            # A checkpoint belongs to the system that wrote it.
+            method = recorded_nonbonded_method(out_dir / "traj_runinfo.log")
+        _, ribo_idx = append_ribosome(cgModel, ribo, method=method)
         # Optional: free a loop of one ribosomal protein (ribo_free_mask) as a
         # topo-style Go loop; the rest of the ribosome stays mass-0 scenery.
         if params.ribo_free_seg is not None:
@@ -1260,6 +1281,8 @@ def run_length(L: int, *, full_pdb: str, R_full: np.ndarray, eps_full: np.ndarra
         cfg.runinfo_path = str(runinfo_shared)
         cfg.runinfo_append = runinfo_shared.is_file()
         cfg.runinfo_title = out_dir.name
+        cfg.runinfo_extra = {"nonbonded_method": cgModel.nonbonded_method,
+                             "mobile_beads": cgModel.n_atoms}
         cfg.runinfo_section = f"run: {label}" if label else "run"
         cfg.runinfo_result_section = f"result: {label}" if label else "result"
 

@@ -13,10 +13,12 @@ and wires the two ribosome <-> nascent-chain interactions, following the RNC des
 3. **Electrostatics:** the ribosome charges (rRNA phosphates -1e, charged residues +-1e) join the
    Yukawa force.
 
-Both forces are restricted to ``{nascent}x{nascent}`` and ``{nascent}x{ribosome}``: pairs inside
-the rigid ribosome are constant and never computed (DESIGN §2.2).
+Pairs inside the rigid ribosome are constant and never appear in an energy. With the method
+``groups`` both forces are restricted to ``{nascent}x{nascent}`` and ``{nascent}x{ribosome}``. With
+``list``, faster for many mobile beads, they use OpenMM's neighbour list, and the constant is taken
+out again; see :func:`nonbonded_method`.
 
-The ribosome is held rigid, so **no intra-ribosome forces are ever computed**.
+The ribosome is held rigid, so forces between its beads never move anything.
 Because the nascent chain uses flexible bonds (no constraints) and the ribosome
 has none, no distance constraint ever involves a mass-0 particle, so the
 ``mass-0`` freezing needs no special constraint handling.
@@ -63,6 +65,13 @@ _IMPROPER_ENERGY = ("0.5*k*min(dtheta, 2*pi-dtheta)^2; dtheta = abs(theta-theta0
 # PTC-optimized A/P target points (the lower of their x) and passed in explicitly, so
 # there is no module-level default for it -- only the wall stiffness k has one.
 TUNNEL_WALL_K = 16736.0        # E = 1/2 k (x-x0)^2, kJ/mol/nm^2; 2 * 20 kcal/mol/A^2 * 418.4
+
+
+# How the nonbonded forces find their pairs, see nonbonded_method().
+NONBONDED_METHODS = ("auto", "groups", "list")
+# Mobile beads from which the neighbour list is faster. Measured on a T4 with JMJD3 on the
+# truncated human 60S: 6,600 and 6,500 steps/s at 800 residues.
+LIST_MIN_MOBILE = 800
 
 
 @dataclass
@@ -184,12 +193,60 @@ def load_ribosome(pdb_file: str, model: str = "topo") -> Ribosome:
                     names, resnames, resids, segids)
 
 
-def append_ribosome(nascent_model, ribo: Ribosome) -> Tuple[List[int], List[int]]:
+def nonbonded_method(choice: str, n_mobile: int, flexible_loop: bool = False) -> str:
+    """``"groups"`` or ``"list"`` for a system with ``n_mobile`` mobile beads.
+
+    Both give the same forces on the mobile beads and the same energies.
+
+    - ``groups``: interaction groups. Pairs of ribosome beads are not evaluated, and the cost
+      grows with the number of mobile beads.
+    - ``list``: OpenMM's neighbour list. Pairs of ribosome beads are evaluated too, and the cost
+      depends little on the number of mobile beads.
+
+    ``auto`` takes ``list`` from :data:`LIST_MIN_MOBILE` mobile beads. A flexible ribosomal loop
+    (:func:`append_flexible_l24_loop`) has pair rules of its own and needs ``groups``.
+    """
+    if choice not in NONBONDED_METHODS:
+        raise ValueError(f"nonbonded_method = {choice!r}; expected one of "
+                         f"{', '.join(NONBONDED_METHODS)}.")
+    if flexible_loop:
+        if choice == "list":
+            raise ValueError("nonbonded_method = list cannot be used with ribo_free_mask; "
+                             "use auto or groups.")
+        return "groups"
+    if choice == "auto":
+        return "list" if n_mobile >= LIST_MIN_MOBILE else "groups"
+    return choice
+
+
+def fixed_charge_energy(yukawa, ribo: Ribosome) -> float:
+    """Yukawa energy (kJ/mol) between the beads of the rigid ribosome, a constant.
+
+    Constants, cutoff and switching function are read from ``yukawa``, the force of the model.
+    """
+    from scipy.spatial import cKDTree
+    const = {yukawa.getGlobalParameterName(i): yukawa.getGlobalParameterDefaultValue(i)
+             for i in range(yukawa.getNumGlobalParameters())}
+    cutoff = yukawa.getCutoffDistance().value_in_unit(unit.nanometer)
+    switch = yukawa.getSwitchingDistance().value_in_unit(unit.nanometer)
+    q = np.asarray(ribo.charges, dtype=float)
+    charged = np.flatnonzero(q)
+    x, q = ribo.coords_nm[charged], q[charged]
+    i, j = cKDTree(x).query_pairs(cutoff, output_type="ndarray").reshape(-1, 2).T
+    r = np.linalg.norm(x[i] - x[j], axis=1)
+    t = np.clip((r - switch) / (cutoff - switch), 0.0, 1.0)
+    s = 1.0 - t ** 3 * (10.0 - 15.0 * t + 6.0 * t * t)      # OpenMM's switching function
+    u = const["factor"] * q[i] * q[j] / const["epsilon_r"] / r * np.exp(-r / const["lD"])
+    return float((s * u).sum())
+
+
+def append_ribosome(nascent_model, ribo: Ribosome,
+                    method: str = "groups") -> Tuple[List[int], List[int]]:
     """Append the rigid ribosome to a built nascent model (system + topology).
 
     Mutates ``nascent_model`` in place (its ``.system`` and ``.topology``): appends mass-0
-    (fixed) particles, adds them to the Ashbaugh-Hatch and Yukawa forces, restricts both forces
-    to pairs with a nascent bead, and extends the topology with one chain per segID.
+    (fixed) particles, adds them to the Ashbaugh-Hatch and Yukawa forces, takes the pairs of two
+    ribosome beads out of the energy, and extends the topology with one chain per segID.
 
     A nascent bead, folded or disordered, has excluded volume and charge toward the ribosome and
     no other attraction. The parameters are O'Brien's, calibrated as a set.
@@ -203,6 +260,9 @@ def append_ribosome(nascent_model, ribo: Ribosome) -> Tuple[List[int], List[int]
         The built nascent model whose ``.system`` and ``.topology`` are mutated.
     ribo : Ribosome
         The parsed rigid ribosome (coords, per-bead Rmin/2, charges, topology).
+    method : str, optional
+        ``"groups"`` (default), ``"list"`` or ``"auto"``, see :func:`nonbonded_method`. The method
+        used is stored in ``nascent_model.nonbonded_method``.
 
     Returns
     -------
@@ -215,6 +275,7 @@ def append_ribosome(nascent_model, ribo: Ribosome) -> Tuple[List[int], List[int]
     N = L + M
     nascent_idx = list(range(L))
     ribo_idx = list(range(L, N))
+    method = nonbonded_method(method, L)
 
     # 1. Rigid (mass-0) ribosome particles. OpenMM does not integrate mass-0
     #    particles, so they stay fixed; no constraints involve them.
@@ -223,6 +284,7 @@ def append_ribosome(nascent_model, ribo: Ribosome) -> Tuple[List[int], List[int]
 
     # 2. Ashbaugh-Hatch force: the new bead types go into its tables.
     ah = nascent_model.ah_force
+    nascent_model.pair_table.ribosome_is_fixed = method == "list"
     for name, rmin_2 in zip(ribo.types, ribo.Rmin_2_nm):
         ah.addParticle([nascent_model.pair_table.code(name, "ribosome"), rmin_2])
     nascent_model.updatePairTables()
@@ -232,13 +294,25 @@ def append_ribosome(nascent_model, ribo: Ribosome) -> Tuple[List[int], List[int]
     for q in ribo.charges:
         yukawa.addParticle((q,))
 
-    # 4. No pairs inside the ribosome. The two groups must not overlap: OpenMM evaluates a pair
-    #    once for each group that contains it.
+    # 4. No energy from pairs inside the ribosome.
     for force in (ah, yukawa):
         if force.getNumInteractionGroups():
             raise RuntimeError("append_ribosome: the force is already restricted to groups.")
-        force.addInteractionGroup(nascent_idx, nascent_idx)
-        force.addInteractionGroup(nascent_idx, ribo_idx)
+        if method == "groups":
+            # The two groups must not overlap: OpenMM evaluates a pair once for each group that
+            # contains it.
+            force.addInteractionGroup(nascent_idx, nascent_idx)
+            force.addInteractionGroup(nascent_idx, ribo_idx)
+    if method == "list":
+        # The pairs are evaluated. Their Ashbaugh-Hatch epsilon is zero (step 2); their Yukawa
+        # energy is a constant, subtracted by a term in the same force group. Everything that
+        # reads an energy (log, stability check, minimizer) then sees the right one.
+        constant = mm.CustomExternalForce("-ribosome_charge_energy")
+        constant.addGlobalParameter("ribosome_charge_energy", fixed_charge_energy(yukawa, ribo))
+        constant.addParticle(0, [])                       # one term, whatever the particle
+        constant.setForceGroup(yukawa.getForceGroup())
+        system.addForce(constant)
+    nascent_model.nonbonded_method = method
 
     # 5. Topology: append a ribosome chain per segID, grouping beads into residues.
     _append_topology(topology, ribo)
@@ -657,6 +731,8 @@ def append_flexible_l24_loop(nascent_model, ribo: Ribosome, ribo_idx: List[int],
     # The loop keeps the kind ``ribosome``. As before, it has no electrostatics with the rest of
     # the ribosome; its charges act on the nascent chain only.
     ah = nascent_model.ah_force
+    if not ah.getNumInteractionGroups():
+        raise RuntimeError("append_flexible_l24_loop needs append_ribosome(..., method='groups').")
     fixed_ribo = [j for j in ribo_idx if j not in free_set]
     ah.addInteractionGroup(free_sys, free_sys)
     ah.addInteractionGroup(free_sys, fixed_ribo)

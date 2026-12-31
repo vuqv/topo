@@ -216,6 +216,9 @@ class PairTable:
 
     def __init__(self, registry: BeadRegistry, lambdas: dict):
         self.registry, self.lambdas = registry, lambdas
+        # True if the force evaluates pairs of fixed ribosome beads (topo.csp.ribosome): their
+        # epsilon in the force is then zero, because their energy is a constant.
+        self.ribosome_is_fixed = False
         self.types = []
         self._code = {}
 
@@ -261,6 +264,8 @@ class PairTable:
         for i in range(n):
             for j in range(i + 1):
                 e, l, r, _ = self.pair(i, j)
+                if self.ribosome_is_fixed and self.types[i][1] == self.types[j][1] == "ribosome":
+                    e = 0.0
                 epsilon[i, j] = epsilon[j, i] = e
                 lam[i, j] = lam[j, i] = l
                 rmin[i, j] = rmin[j, i] = r or 0.0

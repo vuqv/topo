@@ -273,6 +273,7 @@ def setup_simulation(cfg, built: BuiltSystem,
         title=getattr(cfg, 'runinfo_title', None),
         append=getattr(cfg, 'runinfo_append', False),
         section_label=getattr(cfg, 'runinfo_section', None),
+        extra=getattr(cfg, 'runinfo_extra', None),
     )
     if not getattr(cfg, 'quiet', False):
         print(f"[tracking] writing run metadata to {runinfo_path}")

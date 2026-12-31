@@ -146,7 +146,7 @@ def write_section(path: str, section_name: str, kv_pairs: dict, mode: str = "a")
 def write_run_start(path: str, *, control_file, checkpoint_file, restart,
                     steps_planned, simulation, use_gpu, ppn,
                     coord_source=None, vel_source=None, title=None,
-                    append=False, section_label=None) -> None:
+                    append=False, section_label=None, extra=None) -> None:
     """
     Write the banner + ``[run]``/``[software]``/``[hardware]`` (and ``[gpu]``)
     provenance sections, overwriting any existing file.
@@ -191,6 +191,8 @@ def write_run_start(path: str, *, control_file, checkpoint_file, restart,
     title : str, optional
         Short banner label (e.g. ``"L=8 · stage 3"``). When omitted, a context is
         derived from the output directory (e.g. ``"L_008/stage_3"``).
+    extra : dict, optional
+        More lines for the run section.
     """
     try:
         import parmed as pmd
@@ -209,6 +211,7 @@ def write_run_start(path: str, *, control_file, checkpoint_file, restart,
         "checkpoint_file": checkpoint_file if checkpoint_file is not None else "(none)",
         "init_coords": coord_source if coord_source is not None else "unknown",
         "init_velocities": vel_source if vel_source is not None else "unknown",
+        **(extra or {}),
     }
     write_section(path, section_label or "run", run)
 
