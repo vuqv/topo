@@ -7,7 +7,7 @@ date: 2026-12-31
 
 # Tasks
 
-> **Status: implemented on the branch at Quyen's request (2026-12-31), before the review of this spec. Not merged, not pushed; the review may still change it.** Branch `feat/csp-neighbour-list`, from `dev` (`cf71a6a`), worktree `src/topo-nlist` on Roar.
+> **Status: implemented on 2026-12-31, approved by Quyen and merged into `dev` on 2027-01-01, not into `main`.** Branch `feat/csp-neighbour-list`, from `dev` (`cf71a6a`).
 
 > **Canonical copy** in the TOPO repo, `openspec/changes/csp-neighbour-list/`. The copy in the chaperna vault has the same text.
 
@@ -15,7 +15,7 @@ date: 2026-12-31
 
 - [x] 0.1 Measure speed and energies on a006 conformations.
 - [x] 0.2 Write the spec.
-- [ ] 0.3 **Review by Quyen** and answers to the questions in `design.md`.
+- [x] 0.3 **Review by Quyen** and answers to the questions in `design.md`.
 - [x] 0.4 Branch and worktree `feat/csp-neighbour-list` from `dev`; copy the spec and the evidence.
 
 ## 1. Code
@@ -38,4 +38,4 @@ date: 2026-12-31
 - [x] 3.1 `synthesis_control` in the docs, changelog.
 - [x] 3.1b Comment at `LIST_MIN_MOBILE`: how 800 was measured, optimize the number for other projects.
 - [ ] 3.1c The benchmark recipe in the docs (`synthesis_control`).
-- [ ] 3.2 **Decision by Quyen** on the merge into `dev`; then delete branch and worktree.
+- [x] 3.2 **Decision by Quyen** on the merge into `dev`; then delete branch and worktree.

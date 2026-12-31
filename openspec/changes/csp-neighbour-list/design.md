@@ -7,7 +7,7 @@ date: 2026-12-31
 
 # Design
 
-> **Status: implemented on the branch at Quyen's request (2026-12-31), before the review of this spec. Not merged, not pushed; the review may still change it.** Branch `feat/csp-neighbour-list`, from `dev` (`cf71a6a`), worktree `src/topo-nlist` on Roar.
+> **Status: implemented on 2026-12-31, approved by Quyen and merged into `dev` on 2027-01-01, not into `main`.** Branch `feat/csp-neighbour-list`, from `dev` (`cf71a6a`).
 
 > **Canonical copy** in the TOPO repo, `openspec/changes/csp-neighbour-list/`. The copy in the chaperna vault has the same text.
 
@@ -117,7 +117,7 @@ These extra pairs must not change anything. That needs three points:
 
 ## Decisions
 
-All are proposals until Quyen has reviewed them.
+Approved by Quyen, 2027-01-01.
 
 **D1. Where.** Only in `append_ribosome`, the one place that adds the two groups. With `list` it does not add them.
 
@@ -210,11 +210,6 @@ V9, mean ± standard error of six copies, last 15 ns of a 30 ns release (`v9.py`
 ## Accepted cost: ribosome–ribosome pairs
 
 - `list` also computes pairs of two fixed ribosome beads within 2 nm: about 0.1 ms per step with the truncated 60S, more than half of the step at 1,682 residues, and most of the step (about 0.9 ms) with the whole 80S. This work is wasted and accepted in this change (Quyen, 2027-01-01).
-- **Best idea so far (Claude, not part of this change): load only the ribosome beads near the chain,** and choose them again as the chain moves. Beads beyond the 2 nm cutoff exert no force.
-    - On a006 trajectories (JMJD3, 800–1,680 residues, no RNA) the beads within 5 nm of the chain are 21–28% of the 80S and 55–78% of the truncated 60S (`near.py`).
-    - Expected speed, from the measured cost per bead: about 4 times faster for the whole 80S, 1.3 times for the truncated 60S. Not tested.
-    - The choice must be renewed within a stage: in most stages the chain came near beads that were outside the 5 nm at its start.
-- In the vault's `TODO.md` since 2027-01-01.
 
 ## Risks
 
