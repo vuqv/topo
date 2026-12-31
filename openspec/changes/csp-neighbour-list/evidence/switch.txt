@@ -1,0 +1,16 @@
+RNA 0 nt, mobile 365, 60S_trunc 5784, groups: 11646 steps/s
+RNA 0 nt, mobile 365, 60S_trunc 5784, list  : 6919 steps/s
+RNA 60 nt, mobile 546, 60S_trunc 5784, groups: 8386 steps/s
+RNA 60 nt, mobile 546, 60S_trunc 5784, list  : 6709 steps/s
+RNA 120 nt, mobile 726, 60S_trunc 5784, groups: 6380 steps/s
+RNA 120 nt, mobile 726, 60S_trunc 5784, list  : 6665 steps/s
+RNA 220 nt, mobile 1026, 60S_trunc 5784, groups: 4808 steps/s
+RNA 220 nt, mobile 1026, 60S_trunc 5784, list  : 6502 steps/s
+RNA 0 nt, mobile 365, 80S_full 32074, groups: 3072 steps/s
+RNA 0 nt, mobile 365, 80S_full 32074, list  : 1175 steps/s
+RNA 60 nt, mobile 546, 80S_full 32074, groups: 2171 steps/s
+RNA 60 nt, mobile 546, 80S_full 32074, list  : 1193 steps/s
+RNA 120 nt, mobile 726, 80S_full 32074, groups: 1730 steps/s
+RNA 120 nt, mobile 726, 80S_full 32074, list  : 1172 steps/s
+RNA 220 nt, mobile 1026, 80S_full 32074, groups: 1255 steps/s
+RNA 220 nt, mobile 1026, 80S_full 32074, list  : 1174 steps/s

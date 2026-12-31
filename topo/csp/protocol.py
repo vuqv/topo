@@ -61,7 +61,7 @@ from topo.csp.core import (COLD_START_ANGLE_DEG, RunParams,
                                        precompute_contacts,
                                        run_length, optimal_ptc_targets,
                                        warn_old_force_constant)
-from topo.csp.ribosome import (load_ribosome, anchor_coord)
+from topo.csp.ribosome import load_ribosome, anchor_coord, nonbonded_method
 from topo.utils.config import read_ini, strtobool
 from topo.csp import kinetics
 from topo.csp import resume as resume_mod
@@ -722,6 +722,11 @@ def read_csp_config(config_file: str, verbose: bool = True) -> CSPConfig:
         raise ValueError(f"{config_file}: nascent_ev_radii = {opt('nascent_ev_radii')} is no longer "
                          f"supported; remove the line. Only 'kb' is left.")
     p.bead_files = (opt("bead_files") or "").replace(",", " ").split() or None
+    p.nonbonded_method = (opt("nonbonded_method") or "auto").strip().lower()
+    try:
+        nonbonded_method(p.nonbonded_method, 0, flexible_loop=opt("ribo_free_mask") is not None)
+    except ValueError as error:
+        raise ValueError(f"{config_file}: {error}") from None
     # C-terminus restraint mode. Default OFF = the validated position-restraint path.
     # `trna_tether = yes` switches to O'Brien's full tRNA tether (bond + 2 angles +
     # improper, A-site stages 1-2 / P-site stage 3).

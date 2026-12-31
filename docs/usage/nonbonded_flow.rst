@@ -534,21 +534,21 @@ Synthesis on the ribosome
 
 #. Ribosome beads. :func:`~topo.csp.ribosome.append_ribosome` appends the ribosome beads with
    mass 0, so the integrator does not move them. They join the Ashbaugh–Hatch force with the kind
-   ``ribosome`` and the Debye–Hückel force with their charges. Both forces are then restricted to
-   pairs with a nascent bead:
+   ``ribosome`` and the Debye–Hückel force with their charges. Pairs of two ribosome beads are then
+   taken out of the energy, in one of two ways (``nonbonded_method``, :doc:`synthesis_control`):
 
    .. literalinclude:: ../../topo/csp/ribosome.py
       :language: python
       :caption: topo/csp/ribosome.py
       :start-at: ah = nascent_model.ah_force
-      :end-at: force.addInteractionGroup(nascent_idx, ribo_idx)
+      :end-at: system.addForce(constant)
       :lineno-match:
       :dedent:
 
    A nascent–ribosome pair has :math:`\lambda = 0` and the soft :math:`\varepsilon`, for folded and
    disordered residues. There are no native contacts between the nascent chain and the ribosome.
 
-#. Ribosome–ribosome pairs are not evaluated. The exception is a
+#. Ribosome–ribosome pairs have no energy in either method. The exception is a
    ribosomal-protein loop freed with ``ribo_free_mask`` (:ref:`flexible-loop`).
    For that loop, :func:`~topo.csp.ribosome.append_flexible_l24_loop` adds the
    groups loop × loop and loop × frozen ribosome to the Ashbaugh–Hatch force, and

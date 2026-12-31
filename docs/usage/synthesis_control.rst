@@ -282,6 +282,9 @@ per residue the whole codon dwell is one segment, not a three-way split.)
    * - ``bead_files``
      - path(s) (*none*)
      - Files with new bead types and pair parameters. See :ref:`bead-registry`.
+   * - ``nonbonded_method``
+     - ``auto`` | ``groups`` | ``list`` (``auto``)
+     - How the pairs of the nonbonded forces are found. All three give the same energies and forces. ``groups``: each mobile bead against the whole ribosome; faster for few mobile beads. ``list``: OpenMM's neighbour list; faster for many. ``auto`` chooses at every length: ``list`` from 800 mobile beads, ``groups`` below, and always ``groups`` with ``ribo_free_mask``, which does not work with ``list``. ``restart = yes`` keeps the method of the run that wrote the checkpoint.
    * - ``trna_tether``
      - bool (``no``)
      - How the growing C-terminus is held at the PTC. ``no`` (default) pins the C-terminal bead to a fixed point in space (the A-/P-site target, harmonic, stiffness ``restraint_k``): position only, no orientation. ``yes`` instead couples it to the actual tRNA beads with O'Brien's full peptidyl-tRNA linkage (bond + 2 orienting angles + improper + a backbone angle), which controls position *and* orientation so the chain threads out N-first instead of balling up at the PTC. See the note below.

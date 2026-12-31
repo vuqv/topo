@@ -1,0 +1,19 @@
+constant ribosome energy 5460.397 kJ/mol from 31845 charged pairs, 0.01 s; ribosome 5795
+r001 L    60 | steps/s groups  21264 list   6996 | context 1.7 1.1 s, minimize 0.0 0.0 s | energy 455.273 455.273, difference -0.0004 kJ/mol | force difference 3.4e-05 of 9.8e+02
+r001 L   200 | steps/s groups  13260 list   6676 | context 0.4 0.4 s, minimize 0.0 0.0 s | energy 824.652 824.651, difference -0.0004 kJ/mol | force difference 1.1e-05 of 1.1e+03
+   Reference platform (double): energy difference +3.48e-11, force difference 7.1e-14
+r001 L   400 | steps/s groups  11207 list   6578 | context 1.6 1.1 s, minimize 0.0 0.0 s | energy 2108.054 2108.054, difference -0.0004 kJ/mol | force difference 3.2e-05 of 1.4e+03
+r001 L   600 | steps/s groups   8029 list   6416 | context 1.7 1.1 s, minimize 0.0 0.0 s | energy 3775.834 3775.833, difference -0.0004 kJ/mol | force difference 2.7e-05 of 1.4e+03
+r001 L   900 | steps/s groups   5593 list   6267 | context 1.7 1.2 s, minimize 0.0 0.0 s | energy 6206.334 6206.333, difference -0.0004 kJ/mol | force difference 2.3e-05 of 1.4e+03
+r001 L  1200 | steps/s groups   4261 list   6151 | context 1.7 1.2 s, minimize 0.0 0.0 s | energy 8258.579 8258.579, difference -0.0003 kJ/mol | force difference 1.1e-03 of 1.6e+03
+r001 L  1400 | steps/s groups   3870 list   6090 | context 1.8 1.1 s, minimize 0.1 0.0 s | energy 9321.374 9321.373, difference -0.0004 kJ/mol | force difference 4.1e-05 of 1.4e+03
+r001 L  1682 | steps/s groups   3063 list   5780 | context 0.6 0.6 s, minimize 0.0 0.0 s | energy 9038.157 9038.156, difference -0.0004 kJ/mol | force difference 3.2e-05 of 1.3e+03
+constant ribosome energy 5460.397 kJ/mol from 31845 charged pairs, 0.01 s; ribosome 5795
+r004 L   200 | steps/s groups  13269 list   6907 | context 1.8 1.1 s, minimize 0.0 0.0 s | energy 826.396 826.395, difference -0.0004 kJ/mol | force difference 4.4e-05 of 1.3e+03
+   Reference platform (double): energy difference +3.00e-11, force difference 4.5e-13
+r004 L   300 | steps/s groups  13038 list   6650 | context 1.6 1.1 s, minimize 0.0 0.0 s | energy 1495.526 1495.526, difference -0.0004 kJ/mol | force difference 5.4e-05 of 1.1e+03
+r004 L   500 | steps/s groups   9548 list   6654 | context 1.6 1.1 s, minimize 0.0 0.0 s | energy 2949.373 2949.372, difference -0.0004 kJ/mol | force difference 3.4e-05 of 1.2e+03
+r004 L   700 | steps/s groups   7376 list   6588 | context 1.6 1.0 s, minimize 0.0 0.0 s | energy 4567.352 4567.352, difference -0.0004 kJ/mol | force difference 6.5e-04 of 1.1e+03
+r004 L   800 | steps/s groups   6585 list   6540 | context 1.6 1.2 s, minimize 0.0 0.0 s | energy 5266.715 5266.715, difference -0.0004 kJ/mol | force difference 1.5e-04 of 1.3e+03
+r004 L  1000 | steps/s groups   5169 list   6380 | context 1.6 1.2 s, minimize 0.0 0.0 s | energy 6652.752 6652.752, difference -0.0004 kJ/mol | force difference 1.1e-04 of 1.2e+03
+r004 L  1682 | steps/s groups   3265 list   6031 | context 1.7 1.1 s, minimize 0.1 0.0 s | energy 8903.619 8903.618, difference -0.0004 kJ/mol | force difference 4.1e-05 of 1.2e+03

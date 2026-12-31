@@ -20,6 +20,10 @@ All notable changes to TOPO are documented here. The format is loosely based on
   for OpenMM and are wrapped into the box together. Coordinates in the `.dcd` can lie outside the
   box after the chains dissociate; energies are not affected.
 - `nascent_ev_radii = per_aa` is removed; a nascent bead has one radius.
+- **Faster synthesis on a ribosome** (`topo-csp`): from 800 mobile beads the nonbonded forces use
+  OpenMM's neighbour list instead of interaction groups. JMJD3 at 1,682 residues on the truncated
+  human 60S runs 1.9 times faster on a T4. Energies and forces are the same; rounding differs, so a
+  trajectory is not repeated step by step. `nonbonded_method = groups` gives the previous method.
 - The ribosome beads `P`, `R` and `BR` are called `RIBO_P`, `RIBO_R` and `RIBO_BR` in
   `model_parameters`. Ribosome PDB files do not change.
 
@@ -28,6 +32,11 @@ All notable changes to TOPO are documented here. The format is loosely based on
   `extra_beads` of `buildCoarseGrainModel` places free single beads. `<outname>_pairs.csv` lists
   the parameters of every pair of bead types in a run. See "Adding a bead" in
   `docs/usage/model_theory.rst`.
+- `nonbonded_method = auto | groups | list` in `csp.ini`. `traj_runinfo.log` records the method and
+  the number of mobile beads of every stage.
+
+### Removed
+- `P0CX28_clean_stride.dat` in the top folder, left by a test and committed by mistake.
 
 ## [2026.4] — 2026-12-31
 
