@@ -7,7 +7,7 @@ date: 2026-12-31
 
 # Design
 
-> **Status: draft for review by Quyen, 2026-12-31. Nothing is implemented.** Branch `feat/csp-neighbour-list`, from `dev` (`cf71a6a`), worktree `src/topo-nlist` on Roar.
+> **Status: implemented on the branch at Quyen's request (2026-12-31), before the review of this spec. Not merged, not pushed; the review may still change it.** Branch `feat/csp-neighbour-list`, from `dev` (`cf71a6a`), worktree `src/topo-nlist` on Roar.
 
 > **Canonical copy** in the TOPO repo, `openspec/changes/csp-neighbour-list/`. The copy in the chaperna vault has the same text.
 
@@ -145,11 +145,36 @@ All are proposals until Quyen has reviewed them.
 | V8 | Speed in a real synthesis at 900, 1,200 and 1,682 residues, with output | within 10% of the table above |
 | V9 | Several copies of a short synthesis with each method (P0CX28) | Q and Rg agree within the noise |
 
+### Results (2026-12-31)
+
+Commit `066a64a`; T4 of the interactive sessions. The test suite passes (474 tests, 16 of them new).
+
+| | Result |
+|---|---|
+| V1 | Pass: folded, mixed and disordered chain, protein with RNA |
+| V2 | Pass: the tests against stored energies of the earlier version are unchanged |
+| V3 | Pass |
+| V4 | Pass, within single precision |
+| V5 | Pass |
+| V6 | Pass: JMJD3 795 → 805 with `auto`. `groups` to 799, `list` from 800. No smaller time step. Killed during residue 801 and resumed |
+| V7 | Pass: release restarted from the checkpoint with `nonbonded_method = groups` in the file; it kept the recorded `list` |
+| V8 | Pass, table below |
+| V9 | Running: six copies of P0CX28 with each method |
+
+Speed inside a real `topo-csp` run of JMJD3, 10× schedule, stage 3 of three residues, with output:
+
+| Residues | `groups` (steps/s) | `list` (steps/s) | Ratio |
+|---|---:|---:|---:|
+| 900–902 | 5,730 | 6,330 | 1.1 |
+| 1,200–1,202 | 4,400 | 6,240 | 1.4 |
+| 1,680–1,682 | 3,280 | 6,120 | 1.9 |
+
+**Size of the change:** about 130 lines added in `topo/`, of which about half are comments and docstrings; the estimate was 30–50.
+
 ## Risks
 
 - **Other GPUs.** The switch at 800 was measured on a T4. On another GPU it may be elsewhere; the key allows a change, and the results do not depend on it.
 - **Two ways to compute the same energy.** Both must be kept correct. V1 stays in the test suite.
-- **Only measured with short runs** of 60,000 steps. V8 closes this gap.
 
 ## Questions for Quyen
 

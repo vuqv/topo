@@ -7,7 +7,7 @@ date: 2026-12-31
 
 # Ribosome synthesis: nonbonded method
 
-> **Status: draft for review by Quyen, 2026-12-31. Nothing is implemented.** Branch `feat/csp-neighbour-list`, from `dev` (`cf71a6a`), worktree `src/topo-nlist` on Roar.
+> **Status: implemented on the branch at Quyen's request (2026-12-31), before the review of this spec. Not merged, not pushed; the review may still change it.** Branch `feat/csp-neighbour-list`, from `dev` (`cf71a6a`), worktree `src/topo-nlist` on Roar.
 
 > **Canonical copy** in the TOPO repo, `openspec/changes/csp-neighbour-list/`. The copy in the chaperna vault has the same text.
 
