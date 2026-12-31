@@ -42,7 +42,7 @@ The switch at 800 mobile beads was measured on **one GPU model, the T4**. A wron
 
 - Six such runs of JMJD3 (V8) took about 15 minutes on a T4.
 - Starting at L > 1 needs the cold-start file of the ribosome (`<ribosome stem>_coldstart.pdb`).
-- **Proposed, not implemented:** a key `list_min_mobile` (default 800) in `csp.ini`, so that `auto` can use the measured value.
+- The number is `LIST_MIN_MOBILE` in `topo/csp/ribosome.py`, with a comment that says how it was measured and when to measure again. A key for it in `csp.ini` is not planned now.
 
 ## How it works now
 
@@ -207,6 +207,11 @@ V9, mean ± standard error of six copies, last 15 ns of a 30 ns release (`v9.py`
 
 **Size of the change:** about 130 lines added in `topo/`, of which about half are comments and docstrings; the estimate was 30–50.
 
+## Possible optimization
+
+- `list` also computes pairs of two fixed ribosome beads within 2 nm: about 0.1 ms per step with the truncated 60S, more than half of the step at 1,682 residues, and most of the step (about 0.9 ms) with the whole 80S. This work is wasted.
+- To investigate: a pair search without fixed–fixed pairs, or fewer ribosome beads. In the vault's `TODO.md` since 2027-01-01.
+
 ## Risks
 
 - **Other GPUs.** The switch at 800 was measured on a T4 only. See "Be aware: 800 is not universal"; the results do not depend on it.
@@ -214,10 +219,10 @@ V9, mean ± standard error of six copies, last 15 ns of a 30 ns release (`v9.py`
 
 ## Questions for Quyen
 
-1. **Switch:** automatic at 800 mobile beads as the default, with a new key `list_min_mobile` to change the number? Suggested: yes to both.
-2. **a006:** stay on `main` until its runs are complete? Suggested: yes. Quyen decides later (2026-12-31).
+1. **a006:** stay on `main` until its runs are complete? Suggested: yes. Quyen decides later (2026-12-31).
 
 ## Answered (Quyen, 2026-12-31)
 
 - **Order:** this comes before the mobile RNA, on its own branch.
 - **Benchmark:** each big project runs it first.
+- **Switch (2027-01-01):** 800 residues of the nascent chain is the default with a ribosome; a shorter chain uses `groups` only.

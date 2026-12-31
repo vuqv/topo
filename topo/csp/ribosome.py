@@ -69,8 +69,21 @@ TUNNEL_WALL_K = 16736.0        # E = 1/2 k (x-x0)^2, kJ/mol/nm^2; 2 * 20 kcal/mo
 
 # How the nonbonded forces find their pairs, see nonbonded_method().
 NONBONDED_METHODS = ("auto", "groups", "list")
-# Mobile beads from which the neighbour list is faster. Measured on a T4 with JMJD3 on the
-# truncated human 60S: 6,600 and 6,500 steps/s at 800 residues.
+# Default length of the nascent chain from which "auto" uses the neighbour list; a shorter chain
+# uses interaction groups. All mobile beads count, today the residues of the chain.
+#
+# NOTE for other projects that use a ribosome: this number affects speed only, never the results,
+# and it was measured for one case: JMJD3 on the truncated human 60S (5,795 beads), Tesla T4,
+# 6,600 (groups) and 6,500 steps/s (list) at 800 residues. The whole 80S (32,074 beads) crosses
+# near 1,100 mobile beads; other GPU models have not been tested. Before a big project, time both
+# methods at a few chain lengths on the GPU of the production runs, then keep "auto", set
+# nonbonded_method in csp.ini, or change this number. Recipe:
+# openspec/changes/csp-neighbour-list/design.md, "Be aware: 800 is not universal".
+#
+# Possible optimization: "list" also evaluates pairs of two fixed ribosome beads within the
+# cutoff, about 0.1 ms per step with the truncated 60S and most of the step with the whole 80S.
+# That work is wasted. A pair search without fixed-fixed pairs, or fewer ribosome beads, would
+# avoid it.
 LIST_MIN_MOBILE = 800
 
 
