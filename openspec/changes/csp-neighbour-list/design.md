@@ -185,7 +185,7 @@ Commit `066a64a`; T4 of the interactive sessions. The test suite passes (474 tes
 | V6 | Pass: JMJD3 795 → 805 with `auto`. `groups` to 799, `list` from 800. No smaller time step. Killed during residue 801 and resumed |
 | V7 | Pass: release restarted from the checkpoint with `nonbonded_method = groups` in the file; it kept the recorded `list` |
 | V8 | Pass, table below |
-| V9 | Running: six copies of P0CX28 with each method |
+| V9 | Pass, but a weak test (below): six copies of P0CX28 with each method agree in Q and Rg |
 
 Speed inside a real `topo-csp` run of JMJD3, 10× schedule, stage 3 of three residues, with output:
 
@@ -194,6 +194,16 @@ Speed inside a real `topo-csp` run of JMJD3, 10× schedule, stage 3 of three res
 | 900–902 | 5,730 | 6,330 | 1.1 |
 | 1,200–1,202 | 4,400 | 6,240 | 1.4 |
 | 1,680–1,682 | 3,280 | 6,120 | 1.9 |
+
+V9, mean ± standard error of six copies, last 15 ns of a 30 ns release (`v9.py`):
+
+| | `groups` | `list` | Difference |
+|---|---:|---:|---:|
+| Q | 0.327 ± 0.005 | 0.333 ± 0.006 | 0.006 ± 0.008 |
+| Rg (nm) | 2.79 ± 0.10 | 2.90 ± 0.13 | 0.11 ± 0.16 |
+
+- No run needed a smaller time step.
+- **Limit:** with the 50 times faster schedule the protein is still mostly unfolded, so V9 does not test folding. That both methods give the same physics rests on V1.
 
 **Size of the change:** about 130 lines added in `topo/`, of which about half are comments and docstrings; the estimate was 30–50.
 
