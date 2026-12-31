@@ -33,6 +33,9 @@
 # Reference-run log file (a plain file named "log", not *.log)
 **/continuous_synthesis/log
 
+# STRIDE output that a run or test started here leaves behind
+/*_stride.dat
+
 # --- Scratch sandbox for exploratory simulation runs (never committed) ---
 /sandbox/
 

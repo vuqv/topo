@@ -30,6 +30,11 @@ AH = "Ashbaugh-Hatch Energy"
 T = 310.0
 
 
+@pytest.fixture(autouse=True)
+def in_tmp_path(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)                  # STRIDE writes its cache here
+
+
 def domain(tmp_path, kind):
     if KINDS[kind] == 0:
         return None
