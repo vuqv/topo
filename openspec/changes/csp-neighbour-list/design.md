@@ -18,6 +18,32 @@ date: 2026-12-31
 - **Same physics:** identical energies in double precision (difference 3 × 10⁻¹¹ kJ/mol).
 - **Worth it above about 800 mobile beads.** Below that the present method is faster and stays.
 
+## Be aware: 800 is not universal
+
+The switch at 800 mobile beads was measured on **one GPU model, the T4**. A wrong value costs speed only; forces and energies are the same with both methods.
+
+| What changes | Effect on the switch | Evidence |
+|---|---|---|
+| Protein or conformation | small | about 800 for JMJD3 on a006 conformations; about 700 for P28566 with RNA, extended start |
+| Ribosome size | moderate | about 700–800 with the truncated 60S (5,795 beads); about 1,100 with the whole 80S (32,074) |
+| GPU model | **not known** | only the T4 was tested |
+| Other organisms | expected small | their truncated files are of similar size or somewhat smaller; not tested |
+
+- **Why ribosome size matters little:** it slows both methods. With 5.5 times more beads, `groups` became 4.4 times slower and `list` 5.9 times (1,500 mobile beads).
+- **With RNA** its beads count as mobile, three for each nucleotide in `tis`.
+
+**Run the benchmark first for each big project** (Quyen, 2026-12-31), and again for a new GPU model or ribosome file:
+
+1. Take the `csp.ini` of the project. Choose three or four lengths, for example 500, 800, 1,200 and the full length.
+2. For each length L, set `L0 = L`, `L_max = L + 2` (at the full length, start two residues earlier) and `ejection_steps = 0`. Make one run with `nonbonded_method = groups` and one with `list`, on the GPU of the production runs, with nothing else on it.
+3. Compare the steps/s of stage 3, printed for every length (steps divided by seconds).
+4. Keep `auto` if the methods cross near 800. Otherwise set the faster one with `nonbonded_method`.
+5. Record GPU, ribosome file, lengths and speeds in the notes of the project.
+
+- Six such runs of JMJD3 (V8) took about 15 minutes on a T4.
+- Starting at L > 1 needs the cold-start file of the ribosome (`<ribosome stem>_coldstart.pdb`).
+- **Proposed, not implemented:** a key `list_min_mobile` (default 800) in `csp.ini`, so that `auto` can use the measured value.
+
 ## How it works now
 
 The system has L mobile beads (the protein) and M fixed ones (the ribosome, 5,795 for the truncated human 60S). Two forces act on pairs of beads:
@@ -173,14 +199,15 @@ Speed inside a real `topo-csp` run of JMJD3, 10× schedule, stage 3 of three res
 
 ## Risks
 
-- **Other GPUs.** The switch at 800 was measured on a T4. On another GPU it may be elsewhere; the key allows a change, and the results do not depend on it.
+- **Other GPUs.** The switch at 800 was measured on a T4 only. See "Be aware: 800 is not universal"; the results do not depend on it.
 - **Two ways to compute the same energy.** Both must be kept correct. V1 stays in the test suite.
 
 ## Questions for Quyen
 
-1. **Switch:** automatic at 800 mobile beads as the default? Suggested: yes.
+1. **Switch:** automatic at 800 mobile beads as the default, with a new key `list_min_mobile` to change the number? Suggested: yes to both.
 2. **a006:** stay on `main` until its runs are complete? Suggested: yes. Quyen decides later (2026-12-31).
 
 ## Answered (Quyen, 2026-12-31)
 
 - **Order:** this comes before the mobile RNA, on its own branch.
+- **Benchmark:** each big project runs it first.

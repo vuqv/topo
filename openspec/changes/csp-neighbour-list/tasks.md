@@ -36,4 +36,5 @@ date: 2026-12-31
 ## 3. Finish
 
 - [x] 3.1 `synthesis_control` in the docs, changelog.
+- [ ] 3.1b If approved: key `list_min_mobile`; the benchmark recipe in the docs (`synthesis_control`).
 - [ ] 3.2 **Decision by Quyen** on the merge into `dev`; then delete branch and worktree.
