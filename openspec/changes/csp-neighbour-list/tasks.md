@@ -36,6 +36,6 @@ date: 2026-12-31
 ## 3. Finish
 
 - [x] 3.1 `synthesis_control` in the docs, changelog.
-- [x] 3.1b Comment at `LIST_MIN_MOBILE`: how 800 was measured, benchmark first, possible optimization.
+- [x] 3.1b Comment at `LIST_MIN_MOBILE`: how 800 was measured, optimize the number for other projects.
 - [ ] 3.1c The benchmark recipe in the docs (`synthesis_control`).
 - [ ] 3.2 **Decision by Quyen** on the merge into `dev`; then delete branch and worktree.

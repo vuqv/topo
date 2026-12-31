@@ -42,7 +42,7 @@ The switch at 800 mobile beads was measured on **one GPU model, the T4**. A wron
 
 - Six such runs of JMJD3 (V8) took about 15 minutes on a T4.
 - Starting at L > 1 needs the cold-start file of the ribosome (`<ribosome stem>_coldstart.pdb`).
-- The number is `LIST_MIN_MOBILE` in `topo/csp/ribosome.py`, with a comment that says how it was measured and when to measure again. A key for it in `csp.ini` is not planned now.
+- The number is `LIST_MIN_MOBILE` in `topo/csp/ribosome.py`, with a comment that says how it was measured and that other projects should consider optimizing it. A key for it in `csp.ini` is not planned now.
 
 ## How it works now
 
@@ -207,10 +207,14 @@ V9, mean ± standard error of six copies, last 15 ns of a 30 ns release (`v9.py`
 
 **Size of the change:** about 130 lines added in `topo/`, of which about half are comments and docstrings; the estimate was 30–50.
 
-## Possible optimization
+## Accepted cost: ribosome–ribosome pairs
 
-- `list` also computes pairs of two fixed ribosome beads within 2 nm: about 0.1 ms per step with the truncated 60S, more than half of the step at 1,682 residues, and most of the step (about 0.9 ms) with the whole 80S. This work is wasted.
-- To investigate: a pair search without fixed–fixed pairs, or fewer ribosome beads. In the vault's `TODO.md` since 2027-01-01.
+- `list` also computes pairs of two fixed ribosome beads within 2 nm: about 0.1 ms per step with the truncated 60S, more than half of the step at 1,682 residues, and most of the step (about 0.9 ms) with the whole 80S. This work is wasted and accepted in this change (Quyen, 2027-01-01).
+- **Best idea so far (Claude, not part of this change): load only the ribosome beads near the chain,** and choose them again as the chain moves. Beads beyond the 2 nm cutoff exert no force.
+    - On a006 trajectories (JMJD3, 800–1,680 residues, no RNA) the beads within 5 nm of the chain are 21–28% of the 80S and 55–78% of the truncated 60S (`near.py`).
+    - Expected speed, from the measured cost per bead: about 4 times faster for the whole 80S, 1.3 times for the truncated 60S. Not tested.
+    - The choice must be renewed within a stage: in most stages the chain came near beads that were outside the 5 nm at its start.
+- In the vault's `TODO.md` since 2027-01-01.
 
 ## Risks
 
