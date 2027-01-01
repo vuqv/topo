@@ -541,9 +541,12 @@ Synthesis on the ribosome
       :language: python
       :caption: topo/csp/ribosome.py
       :start-at: ah = nascent_model.ah_force
-      :end-at: system.addForce(constant)
+      :end-at: keep_bead_order(system, ribo_idx
       :lineno-match:
       :dedent:
+
+   :func:`~topo.csp.ribosome.keep_bead_order` adds bonds of zero energy between consecutive
+   ribosome beads. They only keep OpenMM from reordering the beads, which would slow the list down.
 
    A nascent–ribosome pair has :math:`\lambda = 0` and the soft :math:`\varepsilon`, for folded and
    disordered residues. There are no native contacts between the nascent chain and the ribosome.

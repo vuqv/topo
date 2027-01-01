@@ -11,21 +11,41 @@ date: 2026-12-31
 
 > **Canonical copy** in the TOPO repo, `openspec/changes/csp-neighbour-list/`. The copy in the chaperna vault has the same text.
 
+> **Update, 2027-01-02, for review by Quyen: the list kept the ribosome beads in a bad order.** Branch `fix/csp-list-bead-order`. The list is now 1.3 to 2.5 times faster and the switch is at **600** instead of 800. See "Order of the ribosome beads". Speeds and days in the other sections were measured before this.
+
 ## In short
 
 - **Now:** TOPO gives OpenMM two sets of beads and asks for all pairs between them. The work grows with chain length.
 - **Proposed:** OpenMM finds the pairs that are close to each other, by itself. The work hardly depends on chain length.
 - **Same physics:** identical energies in double precision (difference 3 × 10⁻¹¹ kJ/mol).
-- **Worth it above about 800 mobile beads.** Below that the present method is faster and stays.
+- **Worth it above about 600 mobile beads** (800 before the correction of 2027-01-02). Below that the present method is faster and stays.
 
-## Be aware: 800 is not universal
+## Order of the ribosome beads (2027-01-02)
 
-The switch at 800 mobile beads was measured on **one GPU model, the T4**. A wrong value costs speed only; forces and energies are the same with both methods.
+**Finding.** OpenMM computes pairs in blocks of 32 consecutive beads, which is fast when the beads of a block are close together. On a GPU it reorders beads to keep the blocks compact, but it may only swap identical molecules. Each fixed bead is a molecule of its own, and the ribosome has 23 kinds of bead. Each kind is reordered by itself, so the blocks become spread out.
+
+**Correction.** `append_ribosome` adds bonds of zero energy between consecutive ribosome beads, with `list` only. The ribosome is then one molecule, and OpenMM keeps the order of the file. Energies and forces do not change.
+
+Speed of JMJD3 without RNA on a T4, in steps/s; before the correction from `topo-csp` runs, after it from `order_test.py`:
+
+| Ribosome | Beads | Residues | `groups` | `list` before | `list` after | Switch before | Switch after |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Truncated 60S | 5,795 | 1,682 | 3,300 | 6,200 | 8,100 | 810 | 530 |
+| Whole 60S | 21,236 | 1,682 | 1,200 | 1,200 | 3,100 | 1,620 | 590 |
+| Whole 80S | 32,074 | 1,682 | 850 | 1,100 | 2,200 | 1,310 | 590 |
+
+- **Tests that point to the order:** sorting the beads in space without the bonds does not help, and a random order is the slowest.
+- **One switch for all three:** the cost of `groups` grows with mobile times fixed beads and that of `list` with fixed beads, so the number of fixed beads nearly cancels.
+- **Not tested yet:** systems with RNA, other GPU models, and continuing a release checkpoint of an older `list` run.
+
+## Be aware: 600 is not universal
+
+The switch at 600 mobile beads was measured on **one GPU model, the T4**. A wrong value costs speed only; forces and energies are the same with both methods.
 
 | What changes | Effect on the switch | Evidence |
 |---|---|---|
-| Protein or conformation | small | about 800 for JMJD3 on a006 conformations; about 700 for P28566 with RNA, extended start |
-| Ribosome size | moderate | about 700–800 with the truncated 60S (5,795 beads); about 1,100 with the whole 80S (32,074) |
+| Protein or conformation | small | before the correction: about 800 for JMJD3 on a006 conformations; about 700 for P28566 with RNA, extended start |
+| Ribosome size | small | 530 with the truncated 60S (5,795 beads), 590 with the whole 60S (21,236) and the whole 80S (32,074) |
 | GPU model | **not known** | only the T4 was tested |
 | Other organisms | expected small | their truncated files are of similar size or somewhat smaller; not tested |
 
@@ -34,10 +54,10 @@ The switch at 800 mobile beads was measured on **one GPU model, the T4**. A wron
 
 **Run the benchmark first for each big project** (Quyen, 2026-12-31), and again for a new GPU model or ribosome file:
 
-1. Take the `csp.ini` of the project. Choose three or four lengths, for example 500, 800, 1,200 and the full length.
+1. Take the `csp.ini` of the project. Choose three or four lengths, for example 400, 600, 800 and the full length.
 2. For each length L, set `L0 = L`, `L_max = L + 2` (at the full length, start two residues earlier) and `ejection_steps = 0`. Make one run with `nonbonded_method = groups` and one with `list`, on the GPU of the production runs, with nothing else on it.
 3. Compare the steps/s of stage 3, printed for every length (steps divided by seconds).
-4. Keep `auto` if the methods cross near 800. Otherwise set the faster one with `nonbonded_method`.
+4. Keep `auto` if the methods cross near 600. Otherwise set the faster one with `nonbonded_method`.
 5. Record GPU, ribosome file, lengths and speeds in the notes of the project.
 
 - Six such runs of JMJD3 (V8) took about 15 minutes on a T4.
@@ -132,15 +152,14 @@ Approved by Quyen, 2027-01-01.
 
 | Value | Meaning |
 |---|---|
-| `auto` (default) | `list` from 800 mobile beads, otherwise `groups` |
+| `auto` (default) | `list` from 600 mobile beads, otherwise `groups` |
 | `groups` | always as now |
 | `list` | always the neighbour list |
 
 - Mobile beads are protein plus RNA. The choice is made at the start of each length. TOPO builds a new system there anyway, so the change costs no extra time and the coordinates continue as usual.
-- **Example, 2,000 residues without RNA:** residues 1–799 with `groups`, 800–2,000 and the release with `list`.
+- **Example, 2,000 residues without RNA:** residues 1–599 with `groups`, 600–2,000 and the release with `list`.
 - **With RNA** the message counts too (three beads for each nucleotide in `tis`), so a long message gives `list` from the start. The count falls as the message is read; a short system can therefore go back to `groups`.
 - One fixed number, not a timing at the start: the same input then always gives the same choice.
-- With the whole 80S the best switch is nearer 1,100. Using 800 costs speed only between 800 and 1,100 beads, at most about 30%.
 
 **D5. Flexible L24 loop: always `groups`.** This option frees a loop of one ribosomal protein and adds groups of its own, with rules that a plain list cannot express. `list` together with the loop stops with a message.
 
@@ -213,7 +232,7 @@ V9, mean ± standard error of six copies, last 15 ns of a 30 ns release (`v9.py`
 
 ## Risks
 
-- **Other GPUs.** The switch at 800 was measured on a T4 only. See "Be aware: 800 is not universal"; the results do not depend on it.
+- **Other GPUs.** The switch at 600 was measured on a T4 only. See "Be aware: 600 is not universal"; the results do not depend on it.
 - **Two ways to compute the same energy.** Both must be kept correct. V1 stays in the test suite.
 
 ## Questions for Quyen
@@ -224,4 +243,4 @@ V9, mean ± standard error of six copies, last 15 ns of a 30 ns release (`v9.py`
 
 - **Order:** this comes before the mobile RNA, on its own branch.
 - **Benchmark:** each big project runs it first.
-- **Switch (2027-01-01):** 800 residues of the nascent chain is the default with a ribosome; a shorter chain uses `groups` only.
+- **Switch (2027-01-01; 600 proposed on 2027-01-02):** 800 residues of the nascent chain is the default with a ribosome; a shorter chain uses `groups` only.

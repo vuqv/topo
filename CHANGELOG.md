@@ -20,9 +20,10 @@ All notable changes to TOPO are documented here. The format is loosely based on
   for OpenMM and are wrapped into the box together. Coordinates in the `.dcd` can lie outside the
   box after the chains dissociate; energies are not affected.
 - `nascent_ev_radii = per_aa` is removed; a nascent bead has one radius.
-- **Faster synthesis on a ribosome** (`topo-csp`): from 800 mobile beads the nonbonded forces use
+- **Faster synthesis on a ribosome** (`topo-csp`): from 600 mobile beads the nonbonded forces use
   OpenMM's neighbour list instead of interaction groups. JMJD3 at 1,682 residues on the truncated
-  human 60S runs 1.9 times faster on a T4. Energies and forces are the same; rounding differs, so a
+  human 60S runs 2.5 times faster on a T4. The ribosome beads keep the order of their file
+  (`keep_bead_order`), without which the list is 1.3 to 2.5 times slower. Energies and forces are the same; rounding differs, so a
   trajectory is not repeated step by step. `nonbonded_method = groups` gives the previous method.
 - The ribosome beads `P`, `R` and `BR` are called `RIBO_P`, `RIBO_R` and `RIBO_BR` in
   `model_parameters`. Ribosome PDB files do not change.

@@ -39,3 +39,11 @@ date: 2026-12-31
 - [x] 3.1b Comment at `LIST_MIN_MOBILE`: how 800 was measured, optimize the number for other projects.
 - [ ] 3.1c The benchmark recipe in the docs (`synthesis_control`).
 - [x] 3.2 **Decision by Quyen** on the merge into `dev`; then delete branch and worktree.
+
+## 4. Order of the ribosome beads (2027-01-02)
+
+- [x] 4.1 `keep_bead_order` in `append_ribosome`, with a test.
+- [x] 4.2 Switch 600, comment at `LIST_MIN_MOBILE`, docs, changelog, spec.
+- [ ] 4.3 JMJD3 across the switch in a real `topo-csp` run, with a resume.
+- [ ] 4.4 Speed in real `topo-csp` runs on the three ribosomes.
+- [ ] 4.5 **Review by Quyen**, merge into `dev`.
