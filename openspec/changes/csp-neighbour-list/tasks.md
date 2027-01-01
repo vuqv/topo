@@ -44,6 +44,6 @@ date: 2026-12-31
 
 - [x] 4.1 `keep_bead_order` in `append_ribosome`, with a test.
 - [x] 4.2 Switch 600, comment at `LIST_MIN_MOBILE`, docs, changelog, spec.
-- [ ] 4.3 JMJD3 across the switch in a real `topo-csp` run, with a resume.
-- [ ] 4.4 Speed in real `topo-csp` runs on the three ribosomes.
+- [x] 4.3 JMJD3 across the switch in a real `topo-csp` run, with a resume.
+- [x] 4.4 Speed in real `topo-csp` runs on the three ribosomes.
 - [ ] 4.5 **Review by Quyen**, merge into `dev`.

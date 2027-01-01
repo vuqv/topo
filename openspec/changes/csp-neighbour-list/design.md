@@ -36,6 +36,9 @@ Speed of JMJD3 without RNA on a T4, in steps/s; before the correction from `topo
 
 - **Tests that point to the order:** sorting the beads in space without the bonds does not help, and a random order is the slowest.
 - **One switch for all three:** the cost of `groups` grows with mobile times fixed beads and that of `list` with fixed beads, so the number of fixed beads nearly cancels.
+- **Real `topo-csp` runs** (commit `8e14ac0`, T4, 64–133 s timed for each length): 9,080 and 7,920 steps/s on the truncated 60S at 600 and 1,682 residues, 3,200 and 3,010 on the whole 60S, 2,270 and 2,140 on the whole 80S.
+- **Across the switch** (JMJD3 598 → 602, `auto`): `groups` to 599, `list` from 600, no stability warning. Killed during residue 601 and resumed.
+- **Length of a timing run:** 15,000 timed steps give the same speed as 95,000–195,000 within 2%. The first 5,000 steps and the setup are not counted.
 - **Not tested yet:** systems with RNA, other GPU models, and continuing a release checkpoint of an older `list` run.
 
 ## Be aware: 600 is not universal
