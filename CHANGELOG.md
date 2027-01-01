@@ -25,6 +25,12 @@ All notable changes to TOPO are documented here. The format is loosely based on
   human 60S runs 2.5 times faster on a T4. The ribosome beads keep the order of their file
   (`keep_bead_order`), without which the list is 1.3 to 2.5 times slower. Energies and forces are the same; rounding differs, so a
   trajectory is not repeated step by step. `nonbonded_method = groups` gives the previous method.
+- **PTC targets** (`optimal_ptc_targets`), the two points where the C-terminus is held: only ribosome
+  beads within 3 nm are used, which takes about a minute with a whole 80S instead of many, and the best
+  results of the search are refined until they converge. Before, the search stopped early on the human and
+  *N. crassa* ribosomes, and its result changed with the last digits of the energy: for human by up to 1 A
+  between ribosome files and TOPO versions. The human targets move by about 1 A, those of *N. crassa* by
+  1.5 A, and those of yeast and *E. coli* by less than 0.1 A. A resumed run keeps the targets in its `dwell_times.dat`.
 - The ribosome beads `P`, `R` and `BR` are called `RIBO_P`, `RIBO_R` and `RIBO_BR` in
   `model_parameters`. Ribosome PDB files do not change.
 

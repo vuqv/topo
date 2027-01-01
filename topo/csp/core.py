@@ -131,8 +131,16 @@ def _ptc_bead_index(ribo, segid: str, resid: int, name: str) -> int:
     raise ValueError(f"ribosome bead {segid}:{resid}@{name} not found.")
 
 
+# Only ribosome beads this close (nm) to the R bead of one of the two tRNAs are used to find the PTC
+# targets, which lie within 0.5 nm of these beads. The rest adds almost nothing to the excluded
+# volume, and summing over it took minutes with a whole 80S.
+PTC_BEAD_RANGE_NM = 3.0
+# So many of the best ends of the search for the PTC targets are refined.
+_PTC_REFINE = 12
+
+
 def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
-                        n_starts: int = 60
+                        n_starts: int = 60, bead_range_nm: float = PTC_BEAD_RANGE_NM
                         ) -> Tuple[np.ndarray, np.ndarray]:
     """Optimal A-site / P-site C-terminus restraint **target points** (nm).
 
@@ -183,6 +191,9 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
         conservative **superset** of the simulation EV, not identical to it.
     n_starts : int, optional
         Number of deterministic multistart initial orientations (default 60).
+    bead_range_nm : float, optional
+        Ribosome beads farther than this from both tRNA R beads are left out of the excluded
+        volume (default :data:`PTC_BEAD_RANGE_NM`).
 
     Returns
     -------
@@ -209,8 +220,12 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
     # time), and 0.5 nm > every AA's Rmin/2 (max TRP 0.382 nm), so the seed clears the wall
     # for every residue. Conservative superset of the sim EV, not identical.
     R_pair = aa_rmin_2_nm + RBr                              # pair contact dist (nm), sum rule
-    mA = np.ones(ribo.n, bool); mA[iRA] = False             # O'Brien exclusions
-    mP = np.ones(ribo.n, bool); mP[iRP] = False
+    near = np.minimum(np.linalg.norm(RB - RA, axis=1),
+                      np.linalg.norm(RB - RP, axis=1)) <= bead_range_nm
+    mA = near.copy(); mA[iRA] = False                       # O'Brien exclusions
+    mP = near.copy(); mP[iRP] = False
+    beads_A, R_A = RB[mA], R_pair[mA]
+    beads_P, R_P = RB[mP], R_pair[mP]
     ka, eps = _PTC_ANGLE_K_KJ, _PTC_EPS_KJ               # kJ/mol/rad^2 , kJ/mol
     kb = RESTRAINT_K_KJ                                      # tRNA bond k of 1/2 k x^2 (kJ/mol/nm^2)
 
@@ -248,16 +263,16 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
         m = np.cross(n1, b2 / np.linalg.norm(b2))
         return np.arctan2(m.dot(n2), n1.dot(n2))
 
-    def _ev(pt, mask):                                      # excluded volume (kJ/mol)
+    def _ev(pt, beads, R):                                     # excluded volume (kJ/mol)
         """O'Brien 12-10-6 excluded-volume energy of one seed point vs. the ribosome.
 
         Parameters
         ----------
         pt : numpy.ndarray
             ``(3,)`` seed coordinate (nm) whose burial is scored.
-        mask : numpy.ndarray
-            Boolean mask over ribosome beads to sum over (the point's own tRNA R
-            bead is excluded, per O'Brien).
+        beads, R : numpy.ndarray
+            Coordinates and contact distances (nm) of the ribosome beads to sum over (the
+            point's own tRNA R bead is excluded, per O'Brien).
 
         Returns
         -------
@@ -268,8 +283,7 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
         # O'Brien 12-10-6, summed over
         # ribosome beads. Minimizing it places the seed at the least-buried point of the
         # actual wall (the -18/+4 terms give a negligible eps-deep attractive tail).
-        d = np.linalg.norm(RB[mask] - pt, axis=1)
-        x = R_pair[mask] / d
+        x = R / np.linalg.norm(beads - pt, axis=1)
         return np.sum(eps * (13.0 * x ** 12 - 18.0 * x ** 10 + 4.0 * x ** 6))
 
     d2r = np.deg2rad
@@ -312,14 +326,14 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
         E += h * (_ang(A, RA, PA) - d2r(106)) ** 2 + h * (_ang(A, RA, U2A) - d2r(127)) ** 2
         E += h * (_ang(P, RP, PP) - d2r(117)) ** 2 + h * (_ang(P, RP, U2P) - d2r(130)) ** 2
         E += h * (_dih(A, RA, PA, U2A) - d2r(128)) ** 2 + h * (_dih(P, RP, PP, U2P) - d2r(-161)) ** 2
-        return E + _ev(A, mA) + _ev(P, mP)
+        return E + _ev(A, beads_A, R_A) + _ev(P, beads_P, R_P)
 
     # Deterministic full-sphere (Fibonacci) multistart over the new-residue offset
     # direction: covers out-of-plane orientations so the global minimum is found
     # robustly and unit-invariantly (a planar ring of starts misses it and makes the
     # result depend on the variable scale). The previous residue is seeded toward the
-    # P-tRNA. Keep the lowest-objective feasible solution.
-    best = None
+    # P-tRNA.
+    ends = []
     golden = np.pi * (1.0 + 5.0 ** 0.5)
     for t in range(n_starts):
         z = 1.0 - 2.0 * (t + 0.5) / n_starts
@@ -329,11 +343,34 @@ def optimal_ptc_targets(ribo, *, aa_rmin_2_nm: float = 0.5,
         sP = sA + _PTC_PEPTIDE_NM * (RP - sA) / np.linalg.norm(RP - sA)
         r = minimize(_obj, np.concatenate([sA, sP]), method="SLSQP",
                      constraints=cons, options={"maxiter": 300, "ftol": 1e-12})
-        if r.success and (best is None or r.fun < best.fun):
-            best = r
+        if np.all(np.isfinite(r.x)) and np.isfinite(r.fun):
+            ends.append((float(r.fun), r.x))
+    # SLSQP often stops before the minimum: the restraints are so stiff that the energy has a
+    # narrow curved valley. On the human 60S its result was 0.5-1 A off and changed with the last
+    # digits of the energy, so with the ribosome file and the TOPO version. The best ends are therefore refined without derivatives, in variables that keep
+    # the peptide bond exact: A, and the direction from A to P.
+    def _points(v):
+        return np.concatenate([v[:3], v[:3] + _PTC_PEPTIDE_NM * v[3:] / np.linalg.norm(v[3:])])
+
+    def _bounded(v):
+        x = _points(v)
+        return _obj(x) + 1e7 * (min(0.0, x[0] - RA[0]) ** 2 + min(0.0, x[3] - RP[0]) ** 2)
+
+    best = None
+    for _, x in sorted(ends, key=lambda end: end[0])[:_PTC_REFINE]:
+        v, energy = np.concatenate([x[:3], (x[3:] - x[:3]) / _PTC_PEPTIDE_NM]), np.inf
+        for _ in range(12):
+            r = minimize(_bounded, v, method="Nelder-Mead",
+                         options={"maxiter": 6000, "maxfev": 6000, "xatol": 1e-8, "fatol": 1e-8,
+                                  "adaptive": True})
+            v, gain, energy = r.x, energy - r.fun, r.fun
+            if gain < 1e-6:
+                break
+        if np.isfinite(energy) and (best is None or energy < best[0]):
+            best = (energy, _points(v))
     if best is None:
         raise RuntimeError("optimal_ptc_targets: no feasible restraint geometry found.")
-    return best.x[:3], best.x[3:]                           # nm (already)
+    return best[1][:3], best[1][3:]                         # nm (already)
 
 
 # --------------------------------------------------------------------------
