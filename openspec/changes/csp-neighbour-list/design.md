@@ -11,7 +11,7 @@ date: 2026-12-31
 
 > **Canonical copy** in the TOPO repo, `openspec/changes/csp-neighbour-list/`. The copy in the chaperna vault has the same text.
 
-> **Update, 2027-01-02, for review by Quyen: the list kept the ribosome beads in a bad order.** Branch `fix/csp-list-bead-order`. The list is now 1.3 to 2.5 times faster and the switch is at **600** instead of 800. See "Order of the ribosome beads". Speeds and days in the other sections were measured before this.
+> **Update, 2027-01-02, approved by Quyen and merged into `dev`: the list kept the ribosome beads in a bad order.** Branch `fix/csp-list-bead-order`. The list is now 1.3 to 2.5 times faster and the switch is at **600** instead of 800. See "Order of the ribosome beads". Speeds and days in the other sections were measured before this.
 
 ## In short
 
@@ -246,4 +246,4 @@ V9, mean ± standard error of six copies, last 15 ns of a 30 ns release (`v9.py`
 
 - **Order:** this comes before the mobile RNA, on its own branch.
 - **Benchmark:** each big project runs it first.
-- **Switch (2027-01-01; 600 proposed on 2027-01-02):** 800 residues of the nascent chain is the default with a ribosome; a shorter chain uses `groups` only.
+- **Switch (2027-01-01; 600 since 2027-01-02):** 800 residues of the nascent chain is the default with a ribosome; a shorter chain uses `groups` only.
