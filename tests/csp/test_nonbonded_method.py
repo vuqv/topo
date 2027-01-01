@@ -114,6 +114,20 @@ def test_constant_is_openmm_energy(built):
     assert ribosome.fixed_charge_energy(model.yukawaForce, ribo) == pytest.approx(expected, abs=1e-6)
 
 
+def test_ribosome_is_one_molecule(built):
+    """With the list, OpenMM must not reorder the ribosome beads; the bonds that prevent it do nothing."""
+    model, x = built("folded", "list")
+    n, m = model.n_atoms, len(x) - model.n_atoms
+    bonds = [f for f in model.system.getForces() if f.getName() == "KeepRibosomeOrder"]
+    assert len(bonds) == 1 and bonds[0].getNumBonds() == m - 1
+    assert [bonds[0].getBondParameters(k)[:2] for k in (0, m - 2)] == [[n, n + 1], [n + m - 2, n + m - 1]]
+    molecules = mm.Context(model.system, mm.VerletIntegrator(0.001),
+                           mm.Platform.getPlatformByName("Reference")).getMolecules()
+    assert sorted(len(k) for k in molecules)[-1] == m
+    names = [f.getName() for f in built("folded", "groups")[0].system.getForces()]
+    assert "KeepRibosomeOrder" not in names
+
+
 def test_cpu_platform(built):
     (a, x), (b, _) = built("mixed", "groups"), built("mixed", "list")
     e, _, f = evaluate(a.system, x)

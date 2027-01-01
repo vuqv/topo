@@ -14,16 +14,24 @@ date: 2026-12-31
 ## ADDED Requirements
 
 ### Requirement: Choice of the method
-`topo-csp` SHALL read `nonbonded_method` with the values `auto`, `groups` and `list`; the default SHALL be `auto`. With `auto` it SHALL use `list` at a length with 800 or more mobile beads and `groups` below.
+`topo-csp` SHALL read `nonbonded_method` with the values `auto`, `groups` and `list`; the default SHALL be `auto`. With `auto` it SHALL use `list` at a length with 600 or more mobile beads and `groups` below.
 
 #### Scenario: Growing chain
-- **WHEN** a synthesis with `auto` goes from 799 to 800 mobile beads
+- **WHEN** a synthesis with `auto` goes from 599 to 600 mobile beads
 - **THEN** the stages of the new length use `list`
 - **AND** the coordinates continue as at any other length
 
 #### Scenario: Unknown value
 - **WHEN** the key has another value
 - **THEN** the run stops before any system is built and names the allowed values
+
+### Requirement: Order of the ribosome beads
+With `list`, the fixed beads of the ribosome SHALL form one molecule for OpenMM, so that their order is that of the structure file. The force that does this SHALL have no energy.
+
+#### Scenario: Neighbour list with a ribosome
+- **WHEN** a system is built with `list`
+- **THEN** OpenMM reports all ribosome beads as one molecule
+- **AND** energies and forces equal those of `groups`
 
 ### Requirement: Same physics
 Both methods SHALL give the same total energy, the same energy of each term and the same forces on mobile beads, within rounding. The energy between fixed ribosome beads SHALL NOT appear in any reported energy.

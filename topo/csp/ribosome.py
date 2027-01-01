@@ -74,16 +74,16 @@ NONBONDED_METHODS = ("auto", "groups", "list")
 # today the residues of the chain.
 #
 # NOTE for other projects that use a ribosome: consider optimizing this number. It affects speed
-# only, never the results, and it was measured for one case: JMJD3 on the truncated human 60S
-# (5,795 beads), Tesla T4, 6,600 (groups) and 6,500 steps/s (list) at 800 residues. The whole 80S
-# (32,074 beads) crosses near 1,100 mobile beads; other GPU models have not been tested. Before a
+# only, never the results. Measured for JMJD3 without RNA on a Tesla T4: the two methods cross at
+# 530 residues with the truncated human 60S (5,795 beads), 590 with the whole 60S (21,236) and 590
+# with the whole 80S (32,074). Other GPU models and systems with RNA have not been tested. Before a
 # big project, time both methods at a few chain lengths on the GPU of the production runs, then
 # keep "auto", set nonbonded_method in csp.ini, or change this number. Recipe:
-# openspec/changes/csp-neighbour-list/design.md, "Be aware: 800 is not universal".
+# openspec/changes/csp-neighbour-list/design.md, "Be aware: 600 is not universal".
 #
 # Why short chains are slower with "list": it also evaluates pairs of two fixed ribosome beads, a
-# constant cost that is accepted (about 0.1 ms per step with the truncated 60S).
-LIST_MIN_MOBILE = 800
+# cost that does not depend on the chain length.
+LIST_MIN_MOBILE = 600
 
 
 @dataclass
@@ -252,6 +252,24 @@ def fixed_charge_energy(yukawa, ribo: Ribosome) -> float:
     return float((s * u).sum())
 
 
+def keep_bead_order(system, indices: List[int], force_group: int = 0) -> None:
+    """Keep OpenMM from reordering these beads. Speed only: the added force has no energy.
+
+    OpenMM's neighbour list works on blocks of 32 consecutive beads and is fast when a block is
+    compact. On a GPU it reorders the beads to keep the blocks compact, but it may only swap
+    identical molecules, and a bead without bonds is a molecule of its own. The ribosome has more
+    than 20 kinds of bead. Each kind is reordered by itself, so the blocks become spread out. Bonds
+    of zero energy make the ribosome one molecule, which keeps the order of the structure file,
+    where neighbours along a chain are close in space.
+    """
+    bonds = mm.CustomBondForce("0*r")
+    bonds.setName("KeepRibosomeOrder")
+    for i, j in zip(indices[:-1], indices[1:]):
+        bonds.addBond(i, j, [])
+    bonds.setForceGroup(force_group)
+    system.addForce(bonds)
+
+
 def append_ribosome(nascent_model, ribo: Ribosome,
                     method: str = "groups") -> Tuple[List[int], List[int]]:
     """Append the rigid ribosome to a built nascent model (system + topology).
@@ -324,6 +342,7 @@ def append_ribosome(nascent_model, ribo: Ribosome,
         constant.addParticle(0, [])                       # one term, whatever the particle
         constant.setForceGroup(yukawa.getForceGroup())
         system.addForce(constant)
+        keep_bead_order(system, ribo_idx, yukawa.getForceGroup())
     nascent_model.nonbonded_method = method
 
     # 5. Topology: append a ribosome chain per segID, grouping beads into residues.

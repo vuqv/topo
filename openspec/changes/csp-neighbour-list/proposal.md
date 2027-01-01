@@ -25,7 +25,7 @@ date: 2026-12-31
 ## What does not change
 
 - The force field: every force on the protein and every reported energy.
-- Runs with fewer than 800 mobile beads.
+- Runs with fewer than 600 mobile beads.
 - `topo-mdrun`, `topo-cylinder` and TOPO `main`.
 
 ## Impact
